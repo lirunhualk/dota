@@ -1,0 +1,822 @@
+import {
+  CORE_POSITIONS,
+  HERO_CLASSES,
+  LANE_PATHS,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  TEAM_SPAWNS,
+} from "./config";
+import type {
+  AbilitySlot,
+  CoreState,
+  CreepState,
+  GameState,
+  HeroState,
+  Team,
+  TowerState,
+  Vec2,
+} from "./types";
+
+export interface Camera {
+  x: number;
+  y: number;
+}
+
+export interface Viewport {
+  width: number;
+  height: number;
+}
+
+export interface RenderIntent {
+  aiming: AbilitySlot | null;
+  mouseWorld: Vec2 | null;
+}
+
+const TEAM_COLORS: Record<Team, { main: string; dim: string; glow: string }> = {
+  verdant: {
+    main: "#63d39b",
+    dim: "#1d6d4e",
+    glow: "rgba(99, 211, 155, .32)",
+  },
+  ember: {
+    main: "#ff775d",
+    dim: "#8f352d",
+    glow: "rgba(255, 119, 93, .32)",
+  },
+};
+
+const CLASS_GLYPHS: Record<HeroState["heroClass"], string> = {
+  guardian: "盾",
+  ranger: "弓",
+  arcanist: "星",
+};
+
+const clamp = (value: number, min: number, max: number): number =>
+  Math.max(min, Math.min(max, value));
+
+export const worldToScreen = (
+  point: Vec2,
+  camera: Camera,
+  viewport: Viewport,
+): Vec2 => ({
+  x: point.x - camera.x + viewport.width / 2,
+  y: point.y - camera.y + viewport.height / 2,
+});
+
+export const screenToWorld = (
+  point: Vec2,
+  camera: Camera,
+  viewport: Viewport,
+): Vec2 => ({
+  x: clamp(point.x + camera.x - viewport.width / 2, 0, MAP_WIDTH),
+  y: clamp(point.y + camera.y - viewport.height / 2, 0, MAP_HEIGHT),
+});
+
+export const clampCamera = (
+  camera: Camera,
+  viewport: Viewport,
+): Camera => {
+  const halfWidth = Math.min(viewport.width / 2, MAP_WIDTH / 2);
+  const halfHeight = Math.min(viewport.height / 2, MAP_HEIGHT / 2);
+  return {
+    x: clamp(camera.x, halfWidth, MAP_WIDTH - halfWidth),
+    y: clamp(camera.y, halfHeight, MAP_HEIGHT - halfHeight),
+  };
+};
+
+const visible = (
+  point: Vec2,
+  radius: number,
+  camera: Camera,
+  viewport: Viewport,
+): boolean => {
+  const screen = worldToScreen(point, camera, viewport);
+  return (
+    screen.x > -radius &&
+    screen.y > -radius &&
+    screen.x < viewport.width + radius &&
+    screen.y < viewport.height + radius
+  );
+};
+
+const seededForest = (() => {
+  let value = 0x6f135e21;
+  const points: Array<Vec2 & { size: number; tone: number }> = [];
+  for (let index = 0; index < 150; index += 1) {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    const x = 80 + (value % (MAP_WIDTH - 160));
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    const y = 80 + (value % (MAP_HEIGHT - 160));
+    const laneDistance = Math.min(
+      ...Object.values(LANE_PATHS).flatMap((path) =>
+        path.map((node) => Math.hypot(node.x - x, node.y - y)),
+      ),
+    );
+    if (laneDistance > 145) {
+      points.push({
+        x,
+        y,
+        size: 9 + (value % 10),
+        tone: value % 3,
+      });
+    }
+  }
+  return points;
+})();
+
+const roundedRect = (
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+) => {
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+};
+
+const drawHealthBar = (
+  context: CanvasRenderingContext2D,
+  center: Vec2,
+  width: number,
+  health: number,
+  maxHealth: number,
+  team: Team,
+  yOffset: number,
+) => {
+  const ratio = clamp(health / Math.max(1, maxHealth), 0, 1);
+  const x = center.x - width / 2;
+  const y = center.y - yOffset;
+  roundedRect(context, x, y, width, 5, 2);
+  context.fillStyle = "rgba(0, 0, 0, .72)";
+  context.fill();
+  if (ratio > 0) {
+    roundedRect(context, x + 1, y + 1, Math.max(1, (width - 2) * ratio), 3, 1);
+    context.fillStyle =
+      ratio < 0.28 ? "#ff5757" : TEAM_COLORS[team].main;
+    context.fill();
+  }
+};
+
+const drawTerrain = (
+  context: CanvasRenderingContext2D,
+  camera: Camera,
+  viewport: Viewport,
+) => {
+  const topLeft = screenToWorld({ x: 0, y: 0 }, camera, viewport);
+  const gradient = context.createLinearGradient(
+    0,
+    0,
+    viewport.width,
+    viewport.height,
+  );
+  gradient.addColorStop(0, "#14291c");
+  gradient.addColorStop(0.48, "#102219");
+  gradient.addColorStop(1, "#291713");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, viewport.width, viewport.height);
+
+  context.save();
+  context.globalAlpha = 0.14;
+  context.strokeStyle = "#b7cbb8";
+  context.lineWidth = 1;
+  const grid = 100;
+  for (
+    let worldX = Math.floor(topLeft.x / grid) * grid;
+    worldX < topLeft.x + viewport.width + grid;
+    worldX += grid
+  ) {
+    const screenX = worldToScreen(
+      { x: worldX, y: 0 },
+      camera,
+      viewport,
+    ).x;
+    context.beginPath();
+    context.moveTo(screenX, 0);
+    context.lineTo(screenX, viewport.height);
+    context.stroke();
+  }
+  for (
+    let worldY = Math.floor(topLeft.y / grid) * grid;
+    worldY < topLeft.y + viewport.height + grid;
+    worldY += grid
+  ) {
+    const screenY = worldToScreen(
+      { x: 0, y: worldY },
+      camera,
+      viewport,
+    ).y;
+    context.beginPath();
+    context.moveTo(0, screenY);
+    context.lineTo(viewport.width, screenY);
+    context.stroke();
+  }
+  context.restore();
+
+  const riverStart = worldToScreen({ x: 150, y: 0 }, camera, viewport);
+  const riverEnd = worldToScreen(
+    { x: MAP_WIDTH - 120, y: MAP_HEIGHT },
+    camera,
+    viewport,
+  );
+  context.save();
+  context.lineCap = "round";
+  context.strokeStyle = "rgba(44, 98, 111, .58)";
+  context.lineWidth = 150;
+  context.beginPath();
+  context.moveTo(riverStart.x, riverStart.y);
+  context.lineTo(riverEnd.x, riverEnd.y);
+  context.stroke();
+  context.strokeStyle = "rgba(110, 176, 178, .12)";
+  context.lineWidth = 104;
+  context.stroke();
+  context.restore();
+
+  context.save();
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  for (const [lane, path] of Object.entries(LANE_PATHS)) {
+    context.strokeStyle =
+      lane === "mid" ? "rgba(185, 162, 114, .26)" : "rgba(169, 150, 105, .22)";
+    context.lineWidth = lane === "mid" ? 58 : 68;
+    context.beginPath();
+    path.forEach((point, index) => {
+      const screen = worldToScreen(point, camera, viewport);
+      if (index === 0) context.moveTo(screen.x, screen.y);
+      else context.lineTo(screen.x, screen.y);
+    });
+    context.stroke();
+    context.strokeStyle = "rgba(232, 208, 149, .08)";
+    context.lineWidth = 3;
+    context.stroke();
+  }
+  context.restore();
+
+  for (const tree of seededForest) {
+    if (!visible(tree, tree.size, camera, viewport)) continue;
+    const screen = worldToScreen(tree, camera, viewport);
+    context.beginPath();
+    context.arc(screen.x + 3, screen.y + 5, tree.size, 0, Math.PI * 2);
+    context.fillStyle = "rgba(0, 0, 0, .22)";
+    context.fill();
+    context.beginPath();
+    context.arc(screen.x, screen.y, tree.size, 0, Math.PI * 2);
+    context.fillStyle =
+      tree.tone === 0 ? "#183f29" : tree.tone === 1 ? "#214a30" : "#1a3827";
+    context.fill();
+    context.beginPath();
+    context.arc(
+      screen.x - tree.size * 0.2,
+      screen.y - tree.size * 0.28,
+      tree.size * 0.54,
+      0,
+      Math.PI * 2,
+    );
+    context.fillStyle = "rgba(93, 148, 94, .16)";
+    context.fill();
+  }
+
+  for (const team of ["verdant", "ember"] as const) {
+    const spawn = worldToScreen(TEAM_SPAWNS[team], camera, viewport);
+    const colors = TEAM_COLORS[team];
+    const baseGradient = context.createRadialGradient(
+      spawn.x,
+      spawn.y,
+      20,
+      spawn.x,
+      spawn.y,
+      210,
+    );
+    baseGradient.addColorStop(0, colors.glow);
+    baseGradient.addColorStop(1, "transparent");
+    context.fillStyle = baseGradient;
+    context.beginPath();
+    context.arc(spawn.x, spawn.y, 210, 0, Math.PI * 2);
+    context.fill();
+  }
+};
+
+const drawCore = (
+  context: CanvasRenderingContext2D,
+  core: CoreState,
+  camera: Camera,
+  viewport: Viewport,
+) => {
+  if (!visible(core.position, core.radius + 40, camera, viewport)) return;
+  const screen = worldToScreen(core.position, camera, viewport);
+  const colors = TEAM_COLORS[core.team];
+  context.save();
+  context.translate(screen.x, screen.y);
+  context.shadowBlur = core.shielded ? 25 : 13;
+  context.shadowColor = colors.main;
+  context.fillStyle = colors.dim;
+  context.strokeStyle = colors.main;
+  context.lineWidth = 3;
+  context.beginPath();
+  for (let index = 0; index < 6; index += 1) {
+    const angle = -Math.PI / 2 + (index * Math.PI) / 3;
+    const x = Math.cos(angle) * core.radius;
+    const y = Math.sin(angle) * core.radius;
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  }
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+  context.fillStyle = "#eef7eb";
+  context.font = "700 17px Georgia";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(core.shielded ? "◇" : "◆", 0, 1);
+  if (core.shielded) {
+    context.strokeStyle = `${colors.main}aa`;
+    context.lineWidth = 2;
+    context.setLineDash([5, 5]);
+    context.beginPath();
+    context.arc(0, 0, core.radius + 18, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.restore();
+  drawHealthBar(
+    context,
+    screen,
+    core.radius * 2.2,
+    core.health,
+    core.maxHealth,
+    core.team,
+    core.radius + 17,
+  );
+};
+
+const drawTower = (
+  context: CanvasRenderingContext2D,
+  tower: TowerState,
+  camera: Camera,
+  viewport: Viewport,
+) => {
+  if (!tower.alive || !visible(tower.position, 58, camera, viewport)) return;
+  const screen = worldToScreen(tower.position, camera, viewport);
+  const colors = TEAM_COLORS[tower.team];
+  context.save();
+  context.translate(screen.x, screen.y);
+  context.fillStyle = "rgba(0, 0, 0, .28)";
+  context.beginPath();
+  context.ellipse(3, 15, 29, 14, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = colors.dim;
+  context.strokeStyle = colors.main;
+  context.lineWidth = 2;
+  roundedRect(context, -16, -24, 32, 48, 5);
+  context.fill();
+  context.stroke();
+  context.beginPath();
+  context.moveTo(-23, -20);
+  context.lineTo(0, -41);
+  context.lineTo(23, -20);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#d9e8d8";
+  context.font = "700 9px ui-monospace";
+  context.textAlign = "center";
+  context.fillText(`T${tower.tier}`, 0, 2);
+  context.restore();
+  drawHealthBar(
+    context,
+    screen,
+    54,
+    tower.health,
+    tower.maxHealth,
+    tower.team,
+    49,
+  );
+};
+
+const drawCreep = (
+  context: CanvasRenderingContext2D,
+  creep: CreepState,
+  camera: Camera,
+  viewport: Viewport,
+) => {
+  if (!creep.alive || !visible(creep.position, 28, camera, viewport)) return;
+  const screen = worldToScreen(creep.position, camera, viewport);
+  const colors = TEAM_COLORS[creep.team];
+  const size =
+    creep.creepType === "siege" ? 11 : creep.creepType === "ranged" ? 8 : 9;
+  context.save();
+  context.translate(screen.x, screen.y);
+  context.fillStyle = "rgba(0, 0, 0, .32)";
+  context.beginPath();
+  context.ellipse(2, size + 2, size + 4, size * 0.55, 0, 0, Math.PI * 2);
+  context.fill();
+  context.fillStyle = colors.dim;
+  context.strokeStyle = colors.main;
+  context.lineWidth = 1.5;
+  if (creep.creepType === "ranged") {
+    context.beginPath();
+    context.moveTo(0, -size - 2);
+    context.lineTo(size + 2, size);
+    context.lineTo(-size - 2, size);
+    context.closePath();
+  } else if (creep.creepType === "siege") {
+    roundedRect(context, -size - 2, -size, (size + 2) * 2, size * 2, 3);
+  } else {
+    context.beginPath();
+    context.arc(0, 0, size, 0, Math.PI * 2);
+  }
+  context.fill();
+  context.stroke();
+  context.restore();
+  drawHealthBar(
+    context,
+    screen,
+    23,
+    creep.health,
+    creep.maxHealth,
+    creep.team,
+    19,
+  );
+};
+
+const drawHero = (
+  context: CanvasRenderingContext2D,
+  hero: HeroState,
+  camera: Camera,
+  viewport: Viewport,
+  isPlayer: boolean,
+) => {
+  if (!hero.alive || !visible(hero.position, 60, camera, viewport)) return;
+  const screen = worldToScreen(hero.position, camera, viewport);
+  const colors = TEAM_COLORS[hero.team];
+  context.save();
+  context.translate(screen.x, screen.y);
+  if (isPlayer) {
+    context.strokeStyle = "#f0d68b";
+    context.lineWidth = 2;
+    context.setLineDash([4, 3]);
+    context.beginPath();
+    context.ellipse(0, 13, hero.radius + 9, (hero.radius + 9) * 0.48, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+  }
+  context.fillStyle = "rgba(0, 0, 0, .38)";
+  context.beginPath();
+  context.ellipse(3, 15, hero.radius + 3, hero.radius * 0.5, 0, 0, Math.PI * 2);
+  context.fill();
+  context.shadowBlur = isPlayer ? 18 : 9;
+  context.shadowColor = colors.main;
+  const bodyGradient = context.createRadialGradient(
+    -8,
+    -10,
+    3,
+    0,
+    0,
+    hero.radius + 5,
+  );
+  bodyGradient.addColorStop(0, "#dce9d9");
+  bodyGradient.addColorStop(0.18, colors.main);
+  bodyGradient.addColorStop(1, colors.dim);
+  context.fillStyle = bodyGradient;
+  context.strokeStyle = isPlayer ? "#f2d883" : colors.main;
+  context.lineWidth = isPlayer ? 2.5 : 1.5;
+  context.beginPath();
+  context.arc(0, 0, hero.radius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+  context.fillStyle = "#f6f9f2";
+  context.font = "700 13px 'Microsoft YaHei UI'";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(CLASS_GLYPHS[hero.heroClass], 0, 0);
+  context.restore();
+  drawHealthBar(
+    context,
+    screen,
+    48,
+    hero.health,
+    hero.stats.maxHealth,
+    hero.team,
+    hero.radius + 15,
+  );
+  context.fillStyle = isPlayer ? "#f0d68b" : "rgba(230, 238, 228, .82)";
+  context.font = `${isPlayer ? 700 : 500} 9px 'Microsoft YaHei UI'`;
+  context.textAlign = "center";
+  context.fillText(
+    `${hero.name} · ${hero.level}`,
+    screen.x,
+    screen.y - hero.radius - 21,
+  );
+
+  const statusOffset = hero.statuses.length > 0 ? hero.radius + 12 : 0;
+  if (statusOffset > 0) {
+    context.fillStyle = "rgba(228, 188, 98, .8)";
+    context.font = "8px ui-monospace";
+    context.fillText(
+      hero.statuses
+        .slice(0, 2)
+        .map((status) => status.type.slice(0, 3).toUpperCase())
+        .join(" "),
+      screen.x,
+      screen.y + statusOffset,
+    );
+  }
+};
+
+const drawEffects = (
+  context: CanvasRenderingContext2D,
+  state: GameState,
+  camera: Camera,
+  viewport: Viewport,
+) => {
+  for (const effect of state.scheduledEffects) {
+    const screen = worldToScreen(effect.position, camera, viewport);
+    const remaining = Math.max(0, effect.executeAt - state.time);
+    context.save();
+    context.strokeStyle = "rgba(255, 137, 82, .85)";
+    context.fillStyle = "rgba(255, 95, 62, .1)";
+    context.lineWidth = 2;
+    context.setLineDash([7, 5]);
+    context.beginPath();
+    context.arc(screen.x, screen.y, effect.radius, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.setLineDash([]);
+    context.fillStyle = "#ffd0b6";
+    context.font = "700 11px ui-monospace";
+    context.textAlign = "center";
+    context.fillText(remaining.toFixed(1), screen.x, screen.y + 4);
+    context.restore();
+  }
+};
+
+const drawIntent = (
+  context: CanvasRenderingContext2D,
+  state: GameState,
+  camera: Camera,
+  viewport: Viewport,
+  intent: RenderIntent,
+) => {
+  const player = state.heroes.find((hero) => hero.id === state.playerHeroId);
+  if (!player?.alive) return;
+  if (player.order.type === "move" && player.order.destination) {
+    const target = worldToScreen(player.order.destination, camera, viewport);
+    context.strokeStyle = "rgba(240, 214, 139, .7)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(target.x, target.y, 9, 0, Math.PI * 2);
+    context.moveTo(target.x - 13, target.y);
+    context.lineTo(target.x + 13, target.y);
+    context.moveTo(target.x, target.y - 13);
+    context.lineTo(target.x, target.y + 13);
+    context.stroke();
+  }
+  if (intent.aiming && intent.mouseWorld) {
+    const ability =
+      HERO_CLASSES[player.heroClass].abilities[intent.aiming];
+    const playerScreen = worldToScreen(player.position, camera, viewport);
+    const offset = {
+      x: intent.mouseWorld.x - player.position.x,
+      y: intent.mouseWorld.y - player.position.y,
+    };
+    const offsetLength = Math.hypot(offset.x, offset.y);
+    const scaleToRange =
+      offsetLength > ability.range && offsetLength > 0
+        ? ability.range / offsetLength
+        : 1;
+    const targetWorld = {
+      x: player.position.x + offset.x * scaleToRange,
+      y: player.position.y + offset.y * scaleToRange,
+    };
+    const target = worldToScreen(targetWorld, camera, viewport);
+    context.save();
+    context.strokeStyle = "rgba(240, 214, 139, .8)";
+    context.fillStyle = "rgba(240, 214, 139, .08)";
+    context.lineWidth = 2;
+    context.setLineDash([5, 4]);
+    if (player.heroClass === "ranger" && intent.aiming === "Q") {
+      context.lineWidth = Math.max(4, ability.radius * 2);
+      context.globalAlpha = 0.18;
+      context.beginPath();
+      context.moveTo(playerScreen.x, playerScreen.y);
+      context.lineTo(target.x, target.y);
+      context.stroke();
+      context.globalAlpha = 1;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(playerScreen.x, playerScreen.y);
+      context.lineTo(target.x, target.y);
+      context.stroke();
+    } else {
+      context.beginPath();
+      context.arc(
+        target.x,
+        target.y,
+        ability.radius > 0
+          ? ability.radius
+          : ability.targetMode === "unit"
+            ? 24
+            : 13,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+      context.stroke();
+    }
+    context.globalAlpha = 0.45;
+    context.beginPath();
+    context.arc(
+      playerScreen.x,
+      playerScreen.y,
+      ability.range,
+      0,
+      Math.PI * 2,
+    );
+    context.stroke();
+    context.restore();
+  }
+};
+
+export const renderBattle = (
+  context: CanvasRenderingContext2D,
+  state: GameState,
+  camera: Camera,
+  viewport: Viewport,
+  intent: RenderIntent,
+) => {
+  context.clearRect(0, 0, viewport.width, viewport.height);
+  drawTerrain(context, camera, viewport);
+  for (const core of state.cores) drawCore(context, core, camera, viewport);
+  for (const tower of state.towers)
+    drawTower(context, tower, camera, viewport);
+  for (const creep of state.creeps)
+    drawCreep(context, creep, camera, viewport);
+  for (const hero of state.heroes) {
+    drawHero(
+      context,
+      hero,
+      camera,
+      viewport,
+      hero.id === state.playerHeroId,
+    );
+  }
+  drawEffects(context, state, camera, viewport);
+  drawIntent(context, state, camera, viewport, intent);
+
+  const boundsTopLeft = worldToScreen({ x: 0, y: 0 }, camera, viewport);
+  context.strokeStyle = "rgba(227, 237, 224, .2)";
+  context.lineWidth = 3;
+  context.strokeRect(
+    boundsTopLeft.x,
+    boundsTopLeft.y,
+    MAP_WIDTH,
+    MAP_HEIGHT,
+  );
+};
+
+const minimapPoint = (
+  point: Vec2,
+  viewport: Viewport,
+): Vec2 => ({
+  x: (point.x / MAP_WIDTH) * viewport.width,
+  y: (point.y / MAP_HEIGHT) * viewport.height,
+});
+
+export const minimapToWorld = (
+  point: Vec2,
+  viewport: Viewport,
+): Vec2 => ({
+  x: clamp((point.x / viewport.width) * MAP_WIDTH, 0, MAP_WIDTH),
+  y: clamp((point.y / viewport.height) * MAP_HEIGHT, 0, MAP_HEIGHT),
+});
+
+export const renderMinimap = (
+  context: CanvasRenderingContext2D,
+  state: GameState,
+  camera: Camera,
+  mainViewport: Viewport,
+  viewport: Viewport,
+) => {
+  const background = context.createLinearGradient(
+    0,
+    0,
+    viewport.width,
+    viewport.height,
+  );
+  background.addColorStop(0, "#153324");
+  background.addColorStop(1, "#361b17");
+  context.fillStyle = background;
+  context.fillRect(0, 0, viewport.width, viewport.height);
+
+  context.save();
+  context.lineCap = "round";
+  for (const path of Object.values(LANE_PATHS)) {
+    context.strokeStyle = "rgba(217, 196, 144, .24)";
+    context.lineWidth = 4;
+    context.beginPath();
+    path.forEach((point, index) => {
+      const mini = minimapPoint(point, viewport);
+      if (index === 0) context.moveTo(mini.x, mini.y);
+      else context.lineTo(mini.x, mini.y);
+    });
+    context.stroke();
+  }
+  context.restore();
+
+  for (const team of ["verdant", "ember"] as const) {
+    const point = minimapPoint(CORE_POSITIONS[team], viewport);
+    context.fillStyle = TEAM_COLORS[team].main;
+    context.fillRect(point.x - 4, point.y - 4, 8, 8);
+  }
+  for (const tower of state.towers) {
+    if (!tower.alive) continue;
+    const point = minimapPoint(tower.position, viewport);
+    context.fillStyle = TEAM_COLORS[tower.team].main;
+    context.fillRect(point.x - 2.5, point.y - 2.5, 5, 5);
+  }
+  for (const creep of state.creeps) {
+    if (!creep.alive) continue;
+    const point = minimapPoint(creep.position, viewport);
+    context.fillStyle = TEAM_COLORS[creep.team].main;
+    context.globalAlpha = 0.45;
+    context.fillRect(point.x - 0.8, point.y - 0.8, 1.6, 1.6);
+  }
+  context.globalAlpha = 1;
+  for (const hero of state.heroes) {
+    if (!hero.alive) continue;
+    const point = minimapPoint(hero.position, viewport);
+    context.beginPath();
+    context.arc(
+      point.x,
+      point.y,
+      hero.id === state.playerHeroId ? 4 : 2.5,
+      0,
+      Math.PI * 2,
+    );
+    context.fillStyle =
+      hero.id === state.playerHeroId ? "#f2d67d" : TEAM_COLORS[hero.team].main;
+    context.fill();
+  }
+
+  const left = clamp(
+    ((camera.x - mainViewport.width / 2) / MAP_WIDTH) * viewport.width,
+    0,
+    viewport.width,
+  );
+  const top = clamp(
+    ((camera.y - mainViewport.height / 2) / MAP_HEIGHT) * viewport.height,
+    0,
+    viewport.height,
+  );
+  context.strokeStyle = "rgba(242, 232, 199, .72)";
+  context.lineWidth = 1;
+  context.strokeRect(
+    left,
+    top,
+    Math.min(
+      viewport.width - left,
+      (mainViewport.width / MAP_WIDTH) * viewport.width,
+    ),
+    Math.min(
+      viewport.height - top,
+      (mainViewport.height / MAP_HEIGHT) * viewport.height,
+    ),
+  );
+};
+
+export const pickEnemy = (
+  state: GameState,
+  position: Vec2,
+  radius = 34,
+  unitsOnly = false,
+) => {
+  const player = state.heroes.find((hero) => hero.id === state.playerHeroId);
+  if (!player) return undefined;
+  const candidates = [
+    ...state.heroes,
+    ...state.creeps,
+    ...(unitsOnly ? [] : state.towers),
+    ...(unitsOnly ? [] : state.cores),
+  ].filter(
+    (entity) =>
+      entity.alive &&
+      entity.team !== player.team &&
+      Math.hypot(
+        entity.position.x - position.x,
+        entity.position.y - position.y,
+      ) <= entity.radius + radius,
+  );
+  return candidates.sort(
+    (left, right) =>
+      Math.hypot(
+        left.position.x - position.x,
+        left.position.y - position.y,
+      ) -
+      Math.hypot(
+        right.position.x - position.x,
+        right.position.y - position.y,
+      ),
+  )[0];
+};
