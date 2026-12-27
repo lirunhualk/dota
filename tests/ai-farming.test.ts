@@ -44,3 +44,25 @@ test("low health retreat still overrides a reachable last hit",()=>{
   assert.equal(far.health,30);
   assert.equal(hero.lastHitCount,0);
 });
+
+test("AI recovering from low health does not abandon retreat after crossing the entry threshold",()=>{
+  const {state,hero,far}=fixture();
+  hero.health=hero.stats.maxHealth*.25;
+  stepGame(state,FIXED_STEP_SECONDS);
+  assert.equal(hero.aiState,"retreat");
+  hero.health=hero.stats.maxHealth*.31;hero.aiDecisionRemaining=0;hero.attackCooldown=0;
+  stepGame(state,FIXED_STEP_SECONDS);
+  assert.equal(hero.aiState,"retreat");
+  assert.equal(hero.order.type,"move");
+  assert.equal(far.health,30);
+  hero.health=hero.stats.maxHealth*.66;hero.aiDecisionRemaining=0;
+  stepGame(state,FIXED_STEP_SECONDS);
+  assert.equal(hero.aiState,"farm");
+  assert.equal(far.alive,false);
+});
+test("fresh healthy AI remains active above the retreat threshold",()=>{
+  const {state,hero,far}=fixture();
+  hero.aiState="farm";hero.health=hero.stats.maxHealth*.45;
+  stepGame(state,FIXED_STEP_SECONDS);
+  assert.equal(hero.aiState,"farm");assert.equal(far.alive,false);
+});

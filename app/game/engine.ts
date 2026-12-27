@@ -1865,7 +1865,10 @@ const updateAI = (state: GameState, hero: HeroState): void => {
 
   tryAIShopping(state, hero);
   const healthRatio = hero.health / hero.stats.maxHealth;
-  if (healthRatio < 0.3) {
+  // A hero already disengaging must heal past a separate recovery
+  // threshold. Crossing 30% for a single regen tick is not a safe re-entry.
+  // A healthy hero that was not retreating keeps the original 30% threshold.
+  if (healthRatio < 0.3 || (hero.aiState === "retreat" && healthRatio < 0.65)) {
     setAIState(hero, "retreat");
     if (healthRatio < 0.2) tryAIEscapeAbility(state, hero);
     moveOrder(hero, CORE_POSITIONS[hero.team]);
