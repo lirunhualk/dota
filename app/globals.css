@@ -1433,3 +1433,19 @@ button {
   .quick-controls { top: 78px; }
   .event-feed { max-width: min(300px, 36vw); }
 }
+
+.command-attack-move {
+  border: 1px solid rgba(228, 188, 98, .3);
+  border-radius: 4px;
+  background: rgba(228, 188, 98, .08);
+  color: #d7c694;
+  padding: 1px 5px;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.command-attack-move.active { background: #59401c; color: #ffe3ad; border-color: #e4bc62; }
+.command-attack-move:disabled { opacity: .5; }
+@media (min-width: 601px) and (max-width: 1200px) {
+  .command-hint { gap: 7px; }
+}

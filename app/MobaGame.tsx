@@ -19,6 +19,7 @@ import {
   createGameState,
   drainEvents,
   issueAttack,
+  issueAttackMove,
   issueMove,
   stepGame,
   stopHero,
@@ -36,6 +37,8 @@ import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeS
 import { collectCombatVisuals, type CombatVisual } from "./game/combat-visuals";
 import type {
   AbilitySlot,
+  AimMode,
+  UnitOrder,
   CommandResult,
   GameEvent,
   GameState,
@@ -66,6 +69,7 @@ interface TestBridge {
     timeScale: number;
     cursor: Vec2 | null;
     pointerLocked: boolean;
+    order: UnitOrder | null;
     visuals: {kind:string;from:Vec2;to:Vec2;start:number}[];
     player: {
       position: Vec2;
@@ -248,7 +252,7 @@ export function MobaGame() {
   const [paused, setPaused] = useState(false);
   const [timeScale, setTimeScale] = useState<number>(DEFAULT_TIME_SCALE);
   const [pointerLocked,setPointerLocked]=useState(false);
-  const [aiming, setAiming] = useState<AbilitySlot | null>(null);
+  const [aiming, setAiming] = useState<AimMode | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [feed, setFeed] = useState<FeedEntry[]>([]);
@@ -367,7 +371,7 @@ export function MobaGame() {
         },
         {
           id: (feedSerialRef.current += 1),
-          text: "右键移动，Q/W/E/R 施法，B 打开商店",
+          text: "右键移动，A 攻击移动，Q/W/E/R 施法",
         },
       ]);
       setPaused(false);
@@ -395,6 +399,14 @@ export function MobaGame() {
     },
     [notify],
   );
+
+  const beginAttackMove=useCallback(()=>{
+    const state=stateRef.current,hero=getPlayer(state);
+    if(!state||state.status!=="playing"||!hero?.alive){notify("当前无法下达攻击移动指令");return;}
+    aimingRef.current="attackMove";
+    setAiming("attackMove");
+    canvasRef.current?.focus({preventScroll:true});
+  },[notify]);
 
   const beginAbility = useCallback(
     (slot: AbilitySlot) => {
@@ -654,7 +666,7 @@ export function MobaGame() {
       if (isInteractive && key !== "Escape") return;
       if ((shopOpen || helpOpen) && key !== "Escape") return;
       if (
-        ["Q", "W", "E", "R", "B", "P", "S", " ", "Escape"].includes(key) ||
+        ["Q", "W", "E", "R", "A", "B", "P", "S", " ", "Escape"].includes(key) ||
         key.startsWith("Arrow")
       ) {
         event.preventDefault();
@@ -679,7 +691,13 @@ export function MobaGame() {
         setAiming(null);
         return;
       }
+      if(key==="A"){
+        beginAttackMove();
+        return;
+      }
       if (key === "S" && stateRef.current) {
+        aimingRef.current=null;
+        setAiming(null);
         perform(stopHero(stateRef.current), "已停止当前指令");
         return;
       }
@@ -710,7 +728,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, helpOpen, perform, screen, shopOpen]);
+  }, [beginAbility, beginAttackMove, helpOpen, perform, screen, shopOpen]);
 
   useEffect(() => {
     const dialog = helpOpen
@@ -767,6 +785,7 @@ export function MobaGame() {
           timeScale:timeScaleRef.current,
           cursor:mouseScreenRef.current?{...mouseScreenRef.current}:null,
           pointerLocked:pointerLockedRef.current,
+          order:currentPlayer?{...currentPlayer.order,...(currentPlayer.order.destination?{destination:{...currentPlayer.order.destination}}:{})}:null,
           visuals:combatVisualsRef.current.map(v=>({kind:v.kind,from:{...v.from},to:{...v.to},start:v.start})),
           player: currentPlayer
             ? {
@@ -856,6 +875,14 @@ export function MobaGame() {
     if (event.button !== 0 || !aimingRef.current) return;
 
     const slot = aimingRef.current;
+    if(slot==="attackMove"){
+      const target=pickEnemy(state,position.world,32);
+      const result=target?issueAttack(state,target.id):issueAttackMove(state,position.world);
+      if(perform(result,result.ok?(target?"已锁定攻击目标":"攻击移动：沿途交战"):undefined)){
+        aimingRef.current=null;setAiming(null);
+      }
+      return;
+    }
     const currentPlayer = getPlayer(state);
     if (!currentPlayer) return;
     const ability = HERO_CLASSES[currentPlayer.heroClass].abilities[slot];
@@ -881,10 +908,18 @@ export function MobaGame() {
     const canvas = minimapRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    cameraRef.current = minimapToWorld(
+    const destination = minimapToWorld(
       { x: event.clientX - rect.left, y: event.clientY - rect.top },
       { width: rect.width, height: rect.height },
     );
+    if(aimingRef.current==="attackMove"&&stateRef.current){
+      if(perform(issueAttackMove(stateRef.current,destination),"攻击移动：小地图目的地")){
+        aimingRef.current=null;setAiming(null);
+      }
+      canvasRef.current?.focus({preventScroll:true});
+      return;
+    }
+    cameraRef.current=destination;
   };
 
   const score = useMemo(() => {
@@ -1112,7 +1147,7 @@ export function MobaGame() {
         )}
         {aiming && (
           <div className="targeting-banner" data-testid="targeting-status">
-            {heroDefinition.abilities[aiming].name}：左键选择目标 ·
+            {aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
             右键或 Esc 取消
           </div>
         )}
@@ -1225,6 +1260,12 @@ export function MobaGame() {
                 <span>
                   <kbd>右键</kbd> 移动/攻击
                 </span>
+                <button type="button" className={`command-attack-move${aiming==="attackMove"?" active":""}`}
+                  data-testid="attack-move-toggle" aria-pressed={aiming==="attackMove"}
+                  title="A 后左键地面：沿途攻击；点击敌人：锁定攻击"
+                  onClick={beginAttackMove} disabled={!player.alive||state.status!=="playing"}>
+                  <kbd>A</kbd> 攻击移动
+                </button>
                 <span>
                   <kbd>S</kbd> 停止
                 </span>
@@ -1377,7 +1418,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>移动与攻击</b>
                   <span>
-                    右键地面移动，右键敌方单位锁定攻击。S
+                    右键地面纯移动，右键敌方单位锁定攻击。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
                     停止，空格回到英雄；鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>

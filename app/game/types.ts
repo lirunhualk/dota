@@ -79,7 +79,8 @@ export interface HeroClassDefinition {
   itemBuild: ShopItemId[];
 }
 
-export type UnitOrderType = "idle" | "move" | "attack";
+export type UnitOrderType = "idle" | "move" | "attack" | "attackMove";
+export type AimMode = AbilitySlot | "attackMove";
 
 export interface UnitOrder {
   type: UnitOrderType;
@@ -356,6 +357,7 @@ export interface GameState {
 
 export type PlayerCommand =
   | { type: "move"; position: Vec2 }
+  | { type: "attackMove"; position: Vec2 }
   | { type: "attack"; targetId: EntityId }
   | {
       type: "cast";

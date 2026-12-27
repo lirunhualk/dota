@@ -63,6 +63,30 @@ def main():
             page.keyboard.press("Space");page.wait_for_timeout(100);assert snap()["camera"]["x"]<width/2+10
             btn=page.get_by_test_id("pause-toggle").bounding_box();locked_click(btn["x"]+btn["width"]/2,btn["y"]+btn["height"]/2)
             expect(page.get_by_test_id("pause-toggle")).to_contain_text("暂停")
+            # New A order through actual locked click and small-map input:
+            # attack-move retains its world destination; S cancels it.
+            page.keyboard.press("Space")
+            page.keyboard.press("a")
+            expect(page.get_by_test_id("targeting-status")).to_contain_text("攻击移动")
+            locked_click(width*.55,height*.46)
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='attackMove'")
+            move_order=snap()["order"]
+            assert move_order["destination"] is not None
+            if args.artifacts:
+                args.artifacts.mkdir(parents=True,exist_ok=True)
+                page.screenshot(path=str(args.artifacts/f"attack-move-{width}.png"))
+            page.keyboard.press("s")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='idle'")
+            page.keyboard.press("a")
+            expect(page.get_by_test_id("targeting-status")).to_contain_text("攻击移动")
+            mm=page.get_by_test_id("minimap").bounding_box()
+            locked_click(mm["x"]+mm["width"]*.6,mm["y"]+mm["height"]*.4)
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='attackMove'")
+            destination=snap()["order"]["destination"]
+            assert abs(destination["x"]-1920)<60 and abs(destination["y"]-880)<60,destination
+            page.keyboard.press("s")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='idle'")
+            page.keyboard.press("Space")
             # Native locked right click issues an order using virtual world position.
             locked_click(width*.55,height*.46,"right")
             page.wait_for_timeout(100);assert "order=move" in page.get_by_test_id("debug-summary").inner_text()
@@ -83,7 +107,7 @@ def main():
             page.mouse.move(width-1,height/2);page.wait_for_timeout(300);a=snap();page.wait_for_timeout(300);c=snap();assert c["camera"]["x"]>a["camera"]["x"]+80
             page.mouse.move(width/2,height/2);page.wait_for_timeout(100);a=snap();page.wait_for_timeout(200);c=snap();assert abs(a["camera"]["x"]-c["camera"]["x"])<3
             assert not errors,errors
-            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"skillBeamCast":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
+            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
             page.close()
         print(json.dumps({"chromium":b.version,"results":results},ensure_ascii=False,indent=2),flush=True);b.close()
 

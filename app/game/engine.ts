@@ -1023,6 +1023,34 @@ const updateHeroOrder = (
 ): void => {
   if (!hero.alive || isStunned(hero)) return;
 
+  // Ground attack-move retains its destination while engaging enemies
+  // already in actual attack range. It deliberately does not pursue beyond
+  // attack range, so a retreating target cannot drag the hero off-course.
+  if (hero.order.type === "attackMove" && hero.order.destination) {
+    const legal = (entity: TargetableEntity): boolean =>
+      entity.alive && entity.team !== hero.team &&
+      !(entity.kind === "core" && entity.shielded) &&
+      inAttackRange(hero.position, hero.stats.attackRange, entity, hero.radius);
+    const previous = findEntity(state, hero.order.targetId);
+    const target = previous && legal(previous)
+      ? previous
+      : nearestEntity(hero.position, enemyEntities(state, hero.team).filter(legal));
+    if (target) {
+      hero.order.targetId = target.id;
+      performHeroAttack(state, hero, target);
+      return;
+    }
+    delete hero.order.targetId;
+    const movement = moveToward(
+      hero.position,
+      hero.order.destination,
+      effectiveMoveSpeed(hero.stats.moveSpeed, hero.statuses) * dt,
+    );
+    hero.position = clampPosition(movement.position);
+    if (movement.arrived) hero.order = { type: "idle" };
+    return;
+  }
+
   if (hero.order.type === "move" && hero.order.destination) {
     const result = moveToward(
       hero.position,
@@ -2059,6 +2087,17 @@ export function issueMove(
   return { ok: true };
 }
 
+export function issueAttackMove(state:GameState,position:Vec2):CommandResult {
+  const hero=playerHero(state);
+  if(!hero)return reject(state,"attackMove","找不到玩家英雄");
+  if(state.status!=="playing")return reject(state,"attackMove","比赛已经结束");
+  if(!hero.alive)return reject(state,"attackMove","英雄尚未复活");
+  if(!Number.isFinite(position.x)||!Number.isFinite(position.y))
+    return reject(state,"attackMove","攻击移动位置无效");
+  hero.order={type:"attackMove",destination:clampPosition(position)};
+  return {ok:true};
+}
+
 export function issueAttack(
   state: GameState,
   targetId: EntityId,
@@ -2136,6 +2175,8 @@ export function applyPlayerCommand(
       return issueMove(state, command.position);
     case "attack":
       return issueAttack(state, command.targetId);
+    case "attackMove":
+      return issueAttackMove(state, command.position);
     case "cast":
       return castAbility(state, command.slot, command.target);
     case "buy":

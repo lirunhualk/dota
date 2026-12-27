@@ -8,7 +8,7 @@ import {
   TEAM_SPAWNS,
 } from "./config";
 import type {
-  AbilitySlot,
+  AimMode,
   CoreState,
   CreepState,
   GameState,
@@ -29,7 +29,7 @@ export interface Viewport {
 }
 
 export interface RenderIntent {
-  aiming: AbilitySlot | null;
+  aiming: AimMode | null;
   mouseWorld: Vec2 | null;
   combatVisuals?: readonly CombatVisual[];
 }
@@ -635,22 +635,63 @@ const drawIntent = (
 ) => {
   const player = state.heroes.find((hero) => hero.id === state.playerHeroId);
   if (!player?.alive) return;
-  if (player.order.type === "move" && player.order.destination) {
-    const target = worldToScreen(player.order.destination, camera, viewport);
-    context.strokeStyle = "rgba(240, 214, 139, .7)";
-    context.lineWidth = 1;
-    context.beginPath();
-    context.arc(target.x, target.y, 9, 0, Math.PI * 2);
-    context.moveTo(target.x - 13, target.y);
-    context.lineTo(target.x + 13, target.y);
-    context.moveTo(target.x, target.y - 13);
-    context.lineTo(target.x, target.y + 13);
+  const playerScreen=worldToScreen(player.position,camera,viewport);
+  const destinationMarker=(target:Vec2,attackMove:boolean,preview=false)=>{
+    const screen=worldToScreen(target,camera,viewport);
+    context.save();
+    context.strokeStyle=attackMove?"rgba(255,184,95,.9)":"rgba(240,214,139,.7)";
+    context.lineWidth=attackMove?2:1;
+    if(attackMove){
+      context.setLineDash([6,6]);
+      context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);context.lineTo(screen.x,screen.y);context.stroke();
+      context.setLineDash([]);
+    }
+    context.beginPath();context.arc(screen.x,screen.y,attackMove?12:9,0,Math.PI*2);
+    for(let i=0;i<4;i++){
+      const angle=i*Math.PI/2,inner=attackMove?8:10,outer=attackMove?18:13;
+      context.moveTo(screen.x+Math.cos(angle)*inner,screen.y+Math.sin(angle)*inner);
+      context.lineTo(screen.x+Math.cos(angle)*outer,screen.y+Math.sin(angle)*outer);
+    }
     context.stroke();
+    if(attackMove||preview){
+      context.fillStyle="#ffd495";context.font="700 11px sans-serif";context.textAlign="center";
+      context.fillText(preview?"攻击移动目标":"攻击移动",screen.x,screen.y+26);
+    }
+    context.restore();
+  };
+  if((player.order.type==="move"||player.order.type==="attackMove")&&player.order.destination)
+    destinationMarker(player.order.destination,player.order.type==="attackMove");
+
+  const targetMarker=(target:{position:Vec2;radius:number},preview=false)=>{
+    const screen=worldToScreen(target.position,camera,viewport);
+    context.save();context.strokeStyle=preview?"#ffd495":"#ff8f75";
+    context.lineWidth=2;context.setLineDash([5,5]);context.globalAlpha=.65;
+    context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);context.lineTo(screen.x,screen.y);context.stroke();
+    context.setLineDash([]);context.globalAlpha=1;
+    const radius=target.radius+8;context.beginPath();context.arc(screen.x,screen.y,radius,0,Math.PI*2);context.stroke();
+    context.fillStyle=preview?"#ffd495":"#ffb0a0";context.font="700 11px sans-serif";context.textAlign="center";
+    context.fillText(preview?"锁定目标":"攻击目标",screen.x,screen.y+radius+12);
+    context.restore();
+  };
+  if((player.order.type==="attack"||player.order.type==="attackMove")&&player.order.targetId){
+    const active=[...state.heroes,...state.creeps,...state.towers,...state.cores]
+      .find(entity=>entity.id===player.order.targetId&&entity.alive&&entity.team!==player.team);
+    if(active&&!(active.kind==="core"&&active.shielded))targetMarker(active);
   }
-  if (intent.aiming && intent.mouseWorld) {
+  if(intent.aiming==="attackMove"&&intent.mouseWorld){
+    const target=pickEnemy(state,intent.mouseWorld,32);
+    if(target?.kind==="core"&&target.shielded){
+      const screen=worldToScreen(target.position,camera,viewport);
+      context.save();context.strokeStyle="#a6b1ba";context.lineWidth=2;
+      context.beginPath();context.arc(screen.x,screen.y,target.radius+8,0,Math.PI*2);context.stroke();
+      context.fillStyle="#d4dae0";context.font="700 12px sans-serif";context.textAlign="center";
+      context.fillText("核心受护盾保护",screen.x,screen.y+target.radius+17);context.restore();
+    }else if(target)targetMarker(target,true);
+    else destinationMarker(intent.mouseWorld,true,true);
+  }
+  if (intent.aiming && intent.aiming!=="attackMove" && intent.mouseWorld) {
     const ability =
       HERO_CLASSES[player.heroClass].abilities[intent.aiming];
-    const playerScreen = worldToScreen(player.position, camera, viewport);
     const offset = {
       x: intent.mouseWorld.x - player.position.x,
       y: intent.mouseWorld.y - player.position.y,
