@@ -248,6 +248,10 @@ export type GameEvent =
       type: "attack";
       sourceId: EntityId;
       targetId: EntityId;
+      sourcePosition: Vec2;
+      targetPosition: Vec2;
+      sourceTeam: Team;
+      attackStyle: "melee" | "arrow" | "orb" | "siege" | "tower";
     })
   | (EventBase & {
       type: "damage";
@@ -255,6 +259,8 @@ export type GameEvent =
       targetId: EntityId;
       amount: number;
       damageType: "physical" | "magic" | "pure";
+      targetPosition: Vec2;
+      targetRadius: number;
     })
   | (EventBase & {
       type: "heal";
@@ -277,13 +283,18 @@ export type GameEvent =
       slot: AbilitySlot;
       abilityName: string;
       targetId?: EntityId;
-      position?: Vec2;
+      position: Vec2;
+      sourcePosition: Vec2;
+      sourceTeam: Team;
+      heroClass: HeroClass;
     })
   | (EventBase & {
       type: "abilityImpact";
       sourceId: EntityId;
       abilityName: string;
       position: Vec2;
+      radius: number;
+      sourceTeam: Team;
     })
   | (EventBase & {
       type: "purchase";

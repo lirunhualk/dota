@@ -596,6 +596,8 @@ const applyDamage = (
     targetId: target.id,
     amount,
     damageType,
+    targetPosition: cloneVec(target.position),
+    targetRadius: target.radius,
   });
 
   if (target.health <= 0) handleDeath(state, target, sourceId);
@@ -882,7 +884,11 @@ const performHeroAttack = (
   target: TargetableEntity,
 ): void => {
   if (hero.attackCooldown > 0 || !target.alive) return;
-  emit(state, { type: "attack", sourceId: hero.id, targetId: target.id });
+  emit(state, {
+    type: "attack", sourceId: hero.id, targetId: target.id,
+    sourcePosition: cloneVec(hero.position), targetPosition: cloneVec(target.position),
+    sourceTeam: hero.team, attackStyle: hero.heroClass === "guardian" ? "melee" : hero.heroClass === "ranger" ? "arrow" : "orb",
+  });
   const structureMultiplier =
     target.kind === "tower" || target.kind === "core"
       ? lateGameSiegeMultiplier(state.time)
@@ -909,7 +915,11 @@ const performCreepAttack = (
   target: TargetableEntity,
 ): void => {
   if (creep.attackCooldown > 0 || !target.alive) return;
-  emit(state, { type: "attack", sourceId: creep.id, targetId: target.id });
+  emit(state, {
+    type: "attack", sourceId: creep.id, targetId: target.id,
+    sourcePosition: cloneVec(creep.position), targetPosition: cloneVec(target.position),
+    sourceTeam: creep.team, attackStyle: creep.creepType === "melee" ? "melee" : creep.creepType === "siege" ? "siege" : "arrow",
+  });
   const siegeBuildingMultiplier =
     creep.creepType === "siege" &&
     (target.kind === "tower" || target.kind === "core")
@@ -935,7 +945,11 @@ const performTowerAttack = (
   target: TargetableEntity,
 ): void => {
   if (tower.attackCooldown > 0 || !target.alive) return;
-  emit(state, { type: "attack", sourceId: tower.id, targetId: target.id });
+  emit(state, {
+    type: "attack", sourceId: tower.id, targetId: target.id,
+    sourcePosition: cloneVec(tower.position), targetPosition: cloneVec(target.position),
+    sourceTeam: tower.team, attackStyle: "tower",
+  });
   applyDamage(
     state,
     target,
@@ -1498,6 +1512,9 @@ const castAbilityForHero = (
     abilityName: ability.name,
     targetId: validation.unit?.id,
     position: cloneVec(validation.position),
+    sourcePosition: cloneVec(hero.position),
+    sourceTeam: hero.team,
+    heroClass: hero.heroClass,
   });
   executeAbility(
     state,
@@ -1522,6 +1539,8 @@ const processScheduledEffects = (state: GameState): void => {
       sourceId: effect.sourceId,
       abilityName: "星陨",
       position: cloneVec(effect.position),
+      sourceTeam: effect.sourceTeam,
+      radius: effect.radius,
     });
     for (const enemy of enemiesInRadius(
       state,

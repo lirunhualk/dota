@@ -1,3 +1,4 @@
+import { visualProgress, type CombatVisual } from "./combat-visuals";
 import {
   CORE_POSITIONS,
   HERO_CLASSES,
@@ -30,6 +31,7 @@ export interface Viewport {
 export interface RenderIntent {
   aiming: AbilitySlot | null;
   mouseWorld: Vec2 | null;
+  combatVisuals?: readonly CombatVisual[];
 }
 
 const TEAM_COLORS: Record<Team, { main: string; dim: string; glow: string }> = {
@@ -552,6 +554,78 @@ const drawEffects = (
   }
 };
 
+const drawCombatVisuals = (
+  context:CanvasRenderingContext2D, visuals:readonly CombatVisual[], time:number,
+  camera:Camera, viewport:Viewport,
+) => {
+  for(const visual of visuals){
+    const age=time-visual.start;
+    if(age<0||age>visual.duration)continue;
+    const progress=visualProgress(visual,time),fade=1-progress;
+    const from=worldToScreen(visual.from,camera,viewport);
+    const to=worldToScreen(visual.to,camera,viewport);
+    const margin=visual.radius+40;
+    if(Math.max(from.x,to.x)<-margin||Math.min(from.x,to.x)>viewport.width+margin||
+       Math.max(from.y,to.y)<-margin||Math.min(from.y,to.y)>viewport.height+margin)continue;
+    const x=from.x+(to.x-from.x)*progress,y=from.y+(to.y-from.y)*progress;
+    const length=Math.hypot(to.x-from.x,to.y-from.y)||1;
+    const dx=(to.x-from.x)/length,dy=(to.y-from.y)/length;
+    const line=(a:Vec2,b:Vec2,width:number,alpha:number)=>{
+      context.globalAlpha=alpha;context.lineWidth=width;
+      context.beginPath();context.moveTo(a.x,a.y);context.lineTo(b.x,b.y);context.stroke();
+    };
+    const ring=(p:Vec2,radius:number,alpha:number,width=2)=>{
+      context.globalAlpha=alpha;context.lineWidth=width;
+      context.beginPath();context.arc(p.x,p.y,Math.max(1,radius),0,Math.PI*2);context.stroke();
+    };
+    context.save();
+    context.strokeStyle=visual.color;context.fillStyle=visual.color;context.lineCap="round";
+    if(visual.kind==="impact"){
+      // This flash is tied to actual damage settlement, not visual flight.
+      ring(to,visual.radius*(0.65+progress*0.5),fade*0.75,2);
+    }else if(visual.kind==="aura"){
+      ring(from,visual.radius*(0.65+progress*0.6),fade,3);
+      ring(from,visual.radius*(0.35+progress*0.45),fade*.55);
+    }else if(visual.kind==="melee"){
+      // Directional bright slash; both endpoints stay anchored at attack tick.
+      line(from,to,2,fade*.55);
+      const cx=from.x+(to.x-from.x)*.72,cy=from.y+(to.y-from.y)*.72;
+      context.globalAlpha=fade;context.lineWidth=4;
+      context.beginPath();context.moveTo(cx-dy*16,cy+dx*16);
+      context.quadraticCurveTo(to.x,to.y,cx+dy*16,cy-dx*16);context.stroke();
+    }else if(visual.kind==="area"){
+      // Link caster to marked destination, with a visible pulsing area.
+      line(from,to,2.5,Math.max(.15,fade)*.75);
+      context.globalAlpha=fade*.13;context.beginPath();context.arc(to.x,to.y,visual.radius,0,Math.PI*2);context.fill();
+      ring(to,visual.radius,Math.max(.2,fade)*.9,3);
+      ring(to,visual.radius*(.18+.82*progress),fade*.65);
+    }else if(visual.kind==="dash"){
+      line(from,to,visual.radius,fade*.16);line(from,to,3,fade*.8);ring(from,24,fade*.65);ring(to,24,fade);
+    }else if(visual.kind==="meteor"){
+      line(from,to,10,fade*.9);ring(to,visual.radius*(.55+.45*progress),fade,4);
+      context.globalAlpha=fade*.22;context.beginPath();context.arc(to.x,to.y,visual.radius,0,Math.PI*2);context.fill();
+    }else{
+      const head={x,y};
+      const tailLength=Math.min(length,visual.kind==="beam"?130:visual.kind==="tower"?70:42);
+      const tail={x:head.x-dx*Math.min(tailLength,length*progress),y:head.y-dy*Math.min(tailLength,length*progress)};
+      // A dim full ray identifies attacker/target immediately; the bright
+      // moving head and trail make direction visually unmistakable.
+      line(from,to,visual.kind==="beam"?visual.radius*1.15:1.5,fade*.22);
+      line(tail,head,visual.kind==="beam"?8:visual.radius*1.35,.85*fade+.14);
+      context.globalAlpha=Math.max(.2,fade);
+      context.fillStyle="#fff2ce";context.beginPath();context.arc(head.x,head.y,Math.min(9,visual.radius+1),0,Math.PI*2);context.fill();
+    }
+    if(visual.label&&visual.kind!=="impact"){
+      context.globalAlpha=Math.max(.25,fade);context.font="700 11px sans-serif";
+      context.textAlign="center";context.lineWidth=3;context.strokeStyle="#08100b";
+      const label=visual.kind==="aura"?from:to;
+      context.strokeText(visual.label,label.x,label.y-30);
+      context.fillStyle=visual.color;context.fillText(visual.label,label.x,label.y-30);
+    }
+    context.restore();
+  }
+};
+
 const drawIntent = (
   context: CanvasRenderingContext2D,
   state: GameState,
@@ -663,6 +737,7 @@ export const renderBattle = (
     );
   }
   drawEffects(context, state, camera, viewport);
+  drawCombatVisuals(context,intent.combatVisuals??[],state.time+state.accumulator,camera,viewport);
   drawIntent(context, state, camera, viewport, intent);
 
   const boundsTopLeft = worldToScreen({ x: 0, y: 0 }, camera, viewport);

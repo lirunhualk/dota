@@ -1403,3 +1403,33 @@ button {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Browser pointer lock hides the hardware cursor; the game draws its own
+ * bounded, high-contrast cursor above the battlefield and every HUD control. */
+.cursor-locked, .cursor-locked * { cursor: none !important; }
+.virtual-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  display: block;
+  width: 18px;
+  height: 22px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px #000);
+  background: #eaf7e8;
+  clip-path: polygon(0 0, 0 100%, 28% 72%, 50% 100%, 66% 89%, 44% 61%, 100% 61%);
+}
+.virtual-cursor.targeting {
+  width: 22px;
+  height: 22px;
+  background: #ffe29b;
+  clip-path: polygon(45% 0,55% 0,55% 45%,100% 45%,100% 55%,55% 55%,55% 100%,45% 100%,45% 55%,0 55%,0 45%,45% 45%);
+  margin: -11px 0 0 -11px;
+}
+.battle-canvas:focus { outline: none; }
+
+@media (min-width: 601px) and (max-width: 1200px) {
+  .quick-controls { top: 78px; }
+  .event-feed { max-width: min(300px, 36vw); }
+}

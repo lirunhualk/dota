@@ -1,0 +1,91 @@
+"""Optional browser integration test against an already-running production game.
+
+Requires Python playwright and Chromium. Run npm run build && npm run start,
+then python scripts/verify-browser.py --url http://127.0.0.1:3000/.
+In headless CDP, relative mouse deltas are dispatched as DOM MouseEvents
+because Playwright absolute moves generate artificial OS warp-back events
+during pointer lock. Lock acquisition/release and button inputs are native.
+"""
+import argparse
+import json
+import math
+import time
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--url",default="http://127.0.0.1:3000/")
+    parser.add_argument("--chromium",default=None)
+    parser.add_argument("--artifacts",type=Path,default=None)
+    args=parser.parse_args()
+    with sync_playwright() as pl:
+        b=pl.chromium.launch(executable_path=args.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+        results=[]
+        for width,height in [(1368,912),(1024,768)]:
+            page=b.new_page(viewport={"width":width,"height":height})
+            errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+            page.goto(args.url,wait_until="networkidle")
+            page.get_by_test_id("hero-ranger").click()
+            page.get_by_test_id("start-game").click()
+            expect(page.get_by_test_id("game-ready")).to_be_visible(timeout=15000)
+            page.wait_for_function("document.pointerLockElement!==null")
+            def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().pointerLocked")
+            start=snap();print("START",width,start["cursor"],start["camera"],flush=True)
+            assert start["timeScale"]==.5 and start["pointerLocked"] and abs(start["cursor"]["x"]-width/2)<2
+            t=time.monotonic();base=snap()["time"];page.wait_for_timeout(1250);elapsed=time.monotonic()-t;change=snap()["time"]-base
+            assert .1<change/elapsed<.75,(change,elapsed)
+            # Headless CDP absolute moves generate synthetic warp-back pairs with
+            # opposite movements. Dispatch relative MouseEvents directly to the DOM
+            # while browser Pointer Lock is actually active; native button presses
+            # below remain trusted real Playwright mouse input.
+            def relative(x,y):
+                page.evaluate("([x,y])=>document.pointerLockElement.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:x,movementY:y}))",[x,y])
+            def point(x,y):
+                current=snap()["cursor"];relative(x-current["x"],y-current["y"])
+                page.wait_for_timeout(80)
+            def locked_click(x,y,button="left"):
+                point(x,y);page.mouse.down(button=button);page.mouse.up(button=button)
+            # Normalize CDP absolute cursor to its locked coordinate to avoid
+            # artificial warp-back on later mouse button events.
+            page.mouse.move(0,0);page.wait_for_timeout(100);point(width/2,height/2)
+            relative(50000,0);page.wait_for_timeout(220);a=snap()
+            assert a["cursor"]=={"x":width-1,"y":height/2},a
+            page.wait_for_timeout(450);c=snap();assert c["camera"]["x"]>a["camera"]["x"]+100,(a,c)
+            point(width/2,height/2);page.wait_for_timeout(150);a=snap();page.wait_for_timeout(220);c=snap();assert abs(c["camera"]["x"]-a["camera"]["x"])<2
+            # Actual keyboard + minimap/HUD actions still work when physical lock is active.
+            btn=page.get_by_test_id("pause-toggle").bounding_box();locked_click(btn["x"]+btn["width"]/2,btn["y"]+btn["height"]/2)
+            expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续",timeout=3000)
+            timer=snap()["tick"];page.wait_for_timeout(350);assert snap()["tick"]==timer
+            mm=page.get_by_test_id("minimap").bounding_box();locked_click(mm["x"]+mm["width"]*.5,mm["y"]+mm["height"]*.5);page.wait_for_timeout(160)
+            assert abs(snap()["camera"]["x"]-1600)<50,snap()
+            page.keyboard.press("Space");page.wait_for_timeout(100);assert snap()["camera"]["x"]<width/2+10
+            btn=page.get_by_test_id("pause-toggle").bounding_box();locked_click(btn["x"]+btn["width"]/2,btn["y"]+btn["height"]/2)
+            expect(page.get_by_test_id("pause-toggle")).to_contain_text("暂停")
+            # Native locked right click issues an order using virtual world position.
+            locked_click(width*.55,height*.46,"right")
+            page.wait_for_timeout(100);assert "order=move" in page.get_by_test_id("debug-summary").inner_text()
+            page.keyboard.press("s")
+            page.keyboard.press("Space");page.wait_for_timeout(100)
+            ss=snap();world=ss["player"]["position"];cam=ss["camera"]
+            x=world["x"]-cam["x"]+width/2+90;y=world["y"]-cam["y"]+height/2
+            page.keyboard.press("q");expect(page.get_by_test_id("targeting-status")).to_be_visible()
+            locked_click(x,y)
+            page.wait_for_timeout(100);ss=snap();assert any(v["kind"]=="beam" for v in ss["visuals"]),ss
+            assert any(math.hypot(v["to"]["x"]-v["from"]["x"],v["to"]["y"]-v["from"]["y"])>700 for v in ss["visuals"] if v["kind"]=="beam")
+            if args.artifacts:
+                args.artifacts.mkdir(parents=True,exist_ok=True)
+                page.screenshot(path=str(args.artifacts/f"combat-{width}.png"))
+            # Always escapable: browser lock released, ordinary absolute mouse edge pan works.
+            page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null")
+            page.wait_for_function("!window.__TRILANE_TEST__.snapshot().pointerLocked")
+            page.mouse.move(width-1,height/2);page.wait_for_timeout(300);a=snap();page.wait_for_timeout(300);c=snap();assert c["camera"]["x"]>a["camera"]["x"]+80
+            page.mouse.move(width/2,height/2);page.wait_for_timeout(100);a=snap();page.wait_for_timeout(200);c=snap();assert abs(a["camera"]["x"]-c["camera"]["x"])<3
+            assert not errors,errors
+            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"skillBeamCast":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
+            page.close()
+        print(json.dumps({"chromium":b.version,"results":results},ensure_ascii=False,indent=2),flush=True);b.close()
+
+if __name__=="__main__":
+    main()

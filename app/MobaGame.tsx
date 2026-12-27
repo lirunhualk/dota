@@ -24,7 +24,6 @@ import {
   stopHero,
 } from "./game/engine";
 import {
-  clampCamera,
   minimapToWorld,
   pickEnemy,
   renderBattle,
@@ -33,6 +32,8 @@ import {
   type Camera,
   type Viewport,
 } from "./game/render";
+import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, TIME_SCALES } from "./game/camera";
+import { collectCombatVisuals, type CombatVisual } from "./game/combat-visuals";
 import type {
   AbilitySlot,
   CommandResult,
@@ -61,6 +62,11 @@ interface TestBridge {
     ai: number;
     creeps: number;
     towersAlive: number;
+    camera: Camera;
+    timeScale: number;
+    cursor: Vec2 | null;
+    pointerLocked: boolean;
+    visuals: {kind:string;from:Vec2;to:Vec2;start:number}[];
     player: {
       position: Vec2;
       health: number;
@@ -240,7 +246,8 @@ export function MobaGame() {
     useState<HeroClass>("guardian");
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [paused, setPaused] = useState(false);
-  const [timeScale, setTimeScale] = useState(1);
+  const [timeScale, setTimeScale] = useState<number>(DEFAULT_TIME_SCALE);
+  const [pointerLocked,setPointerLocked]=useState(false);
   const [aiming, setAiming] = useState<AbilitySlot | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -249,6 +256,13 @@ export function MobaGame() {
 
   const stateRef = useRef<GameState | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const shellRef=useRef<HTMLElement|null>(null);
+  const virtualCursorRef=useRef<HTMLSpanElement|null>(null);
+  const pointerLockedRef=useRef(false);
+  const pointerLockPendingRef=useRef(false);
+  const modalOpenRef=useRef(false);
+  const combatVisualsRef=useRef<CombatVisual[]>([]);
+
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
   const shopDialogRef = useRef<HTMLElement | null>(null);
   const helpDialogRef = useRef<HTMLElement | null>(null);
@@ -258,7 +272,6 @@ export function MobaGame() {
   const mouseScreenRef = useRef<Vec2 | null>(null);
   const mouseInsideRef = useRef(false);
   const keysRef = useRef(new Set<string>());
-  const followHeroRef = useRef(true);
   const pausedRef = useRef(paused);
   const timeScaleRef = useRef(timeScale);
   const aimingRef = useRef(aiming);
@@ -280,6 +293,13 @@ export function MobaGame() {
   useEffect(() => {
     aimingRef.current = aiming;
   }, [aiming]);
+  useEffect(() => {
+    modalOpenRef.current=shopOpen||helpOpen;
+    if(modalOpenRef.current){
+      keysRef.current.clear();
+      mouseWorldRef.current=null;
+    }
+  },[shopOpen,helpOpen]);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -305,6 +325,26 @@ export function MobaGame() {
     }
   }, []);
 
+  const requestMouseLock=useCallback(()=>{
+    const shell=shellRef.current;
+    if(!shell||typeof shell.requestPointerLock!=="function"){
+      notify("此浏览器不支持锁定鼠标；仍可触边滚屏、使用方向键。");
+      return;
+    }
+    // Browser owns the physical cursor. A clamped virtual cursor remains
+    // free to point, click, and scroll, rather than using FPS-style control.
+    if(document.pointerLockElement===shell||pointerLockPendingRef.current)return;
+    pointerLockPendingRef.current=true;
+    mouseInsideRef.current=false;
+    try{
+      const request=shell.requestPointerLock();
+      if(request&&typeof request.catch==="function")void request.catch(()=>{
+        pointerLockPendingRef.current=false;
+        notify("鼠标未锁定，仍可触边滚屏；可点击锁鼠标重试。");
+      });
+    }catch{pointerLockPendingRef.current=false;notify("鼠标未锁定，仍可触边滚屏。");}
+  },[notify]);
+
   const startMatch = useCallback(
     (heroClass: HeroClass = selectedClass) => {
       seedSerialRef.current += 1;
@@ -315,8 +355,11 @@ export function MobaGame() {
       if (nextPlayer) {
         cameraRef.current = { ...nextPlayer.position };
       }
-      followHeroRef.current = true;
       mouseWorldRef.current = null;
+      mouseScreenRef.current=null;
+      mouseInsideRef.current=false;
+      combatVisualsRef.current=[];
+      keysRef.current.clear();
       setFeed([
         {
           id: (feedSerialRef.current += 1),
@@ -328,13 +371,15 @@ export function MobaGame() {
         },
       ]);
       setPaused(false);
-      setTimeScale(1);
+      timeScaleRef.current=DEFAULT_TIME_SCALE;
+      setTimeScale(DEFAULT_TIME_SCALE);
       setAiming(null);
       setShopOpen(false);
       setHelpOpen(false);
       setScreen("battle");
+      requestMouseLock();
     },
-    [selectedClass],
+    [selectedClass,requestMouseLock],
   );
 
   const perform = useCallback(
@@ -379,6 +424,136 @@ export function MobaGame() {
     [notify, perform],
   );
 
+  // Pointer lock is confined to this game shell, never re-acquired after
+  // Escape/blur without a new user gesture. Synthetic events target only UI
+  // elements within the shell and preserve the actual virtual coordinates.
+  useEffect(()=>{
+    const clear=()=>{
+      mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;
+      keysRef.current.clear();
+    };
+    let pressedTarget:Element|null=null;
+    const viewport=()=>{
+      const rect=(canvasRef.current??shellRef.current)?.getBoundingClientRect();
+      return rect&&rect.width>0&&rect.height>0?rect:null;
+    };
+    const update=(point:Vec2,rect:DOMRect)=>{
+      const cursor=clampCursor(point,{width:rect.width,height:rect.height});
+      mouseScreenRef.current=cursor;mouseInsideRef.current=true;
+      if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
+      return cursor;
+    };
+    const onLockChange=()=>{
+      const locked=document.pointerLockElement===shellRef.current&&!!shellRef.current;
+      const wasLocked=pointerLockedRef.current;
+      pointerLockPendingRef.current=false;pointerLockedRef.current=locked;setPointerLocked(locked);pressedTarget=null;
+      if(locked){
+        const rect=viewport();
+        if(rect)update({x:rect.width/2,y:rect.height/2},rect);
+        canvasRef.current?.focus({preventScroll:true});
+      }else{
+        if(wasLocked)setAiming(null);
+        clear();
+      }
+    };
+    const onLockError=()=>{
+      pointerLockPendingRef.current=false;
+      if(!pointerLockedRef.current)notify("鼠标未锁定；仍可触边滚屏，点击锁鼠标可以重试。");
+    };
+    const onMove=(event:MouseEvent)=>{
+      if(pointerLockPendingRef.current)return;
+      const rect=viewport();
+      if(!rect)return;
+      if(pointerLockedRef.current){
+        if(event.movementX===0&&event.movementY===0)return;
+        const point=mouseScreenRef.current??{x:rect.width/2,y:rect.height/2};
+        update(moveCursor(point,{x:event.movementX,y:event.movementY},{width:rect.width,height:rect.height}),rect);
+      }else{
+        const x=event.clientX-rect.left,y=event.clientY-rect.top;
+        if(x>=0&&y>=0&&x<rect.width&&y<rect.height)update({x,y},rect);
+        else {mouseInsideRef.current=false;mouseWorldRef.current=null;mouseScreenRef.current=null;}
+      }
+    };
+    const hitTarget=()=>{
+      const rect=viewport(),p=mouseScreenRef.current,shell=shellRef.current;
+      if(!rect||!p||!shell)return null;
+      const x=rect.left+p.x,y=rect.top+p.y;
+      const hit=document.elementFromPoint(x,y);
+      if(!hit||!shell.contains(hit))return null;
+      return {target:hit.closest("button,canvas")??hit,clientX:x,clientY:y};
+    };
+    const relay=(kind:string,hit:NonNullable<ReturnType<typeof hitTarget>>,event:MouseEvent)=>{
+      hit.target.dispatchEvent(new MouseEvent(kind,{
+        bubbles:true,cancelable:true,view:window,clientX:hit.clientX,clientY:hit.clientY,
+        button:event.button,buttons:event.buttons,
+        altKey:event.altKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,metaKey:event.metaKey,
+      }));
+    };
+    const onButton=(event:MouseEvent)=>{
+      if(!event.isTrusted||!pointerLockedRef.current)return;
+      event.preventDefault();event.stopImmediatePropagation();
+      const hit=hitTarget();
+      if(!hit){pressedTarget=null;return;}
+      // Only real left clicks activate HUD; right clicks are gameplay orders.
+      if(event.button===2){
+        if(event.type==="mousedown"&&hit.target===canvasRef.current)relay("mousedown",hit,event);
+        return;
+      }
+      if(event.button!==0)return;
+      if(event.type==="mousedown"){
+        pressedTarget=hit.target;
+        relay("mousedown",hit,event);
+        if(hit.target===canvasRef.current)canvasRef.current.focus({preventScroll:true});
+      }else{
+        relay("mouseup",hit,event);
+        if(pressedTarget===hit.target&&!(hit.target instanceof HTMLButtonElement&&hit.target.disabled))relay("click",hit,event);
+        pressedTarget=null;
+      }
+    };
+    const stopLockedClick=(event:MouseEvent)=>{
+      if(event.isTrusted&&pointerLockedRef.current&&event.target===shellRef.current){
+        event.preventDefault();event.stopImmediatePropagation();
+      }
+    };
+    const onLeave=(event:MouseEvent)=>{if(!pointerLockedRef.current&&!event.relatedTarget)clear();};
+    const release=()=>{
+      pointerLockPendingRef.current=false;
+      if(document.pointerLockElement===shellRef.current)document.exitPointerLock();
+      clear();pressedTarget=null;
+    };
+    const onVisibility=()=>{if(document.visibilityState!=="visible")release();};
+    document.addEventListener("pointerlockchange",onLockChange);
+    document.addEventListener("pointerlockerror",onLockError);
+    document.addEventListener("mousemove",onMove,true);
+    document.addEventListener("mousedown",onButton,true);
+    document.addEventListener("mouseup",onButton,true);
+    document.addEventListener("click",stopLockedClick,true);
+    document.addEventListener("contextmenu",stopLockedClick,true);
+    document.addEventListener("mouseout",onLeave);
+    document.addEventListener("visibilitychange",onVisibility);
+    window.addEventListener("blur",release);
+    return ()=>{
+      document.removeEventListener("pointerlockchange",onLockChange);
+      document.removeEventListener("pointerlockerror",onLockError);
+      document.removeEventListener("mousemove",onMove,true);
+      document.removeEventListener("mousedown",onButton,true);
+      document.removeEventListener("mouseup",onButton,true);
+      document.removeEventListener("click",stopLockedClick,true);
+      document.removeEventListener("contextmenu",stopLockedClick,true);
+      document.removeEventListener("mouseout",onLeave);
+      document.removeEventListener("visibilitychange",onVisibility);
+      window.removeEventListener("blur",release);
+      release();
+    };
+  },[notify]);
+
+  const gameStatus=gameState?.status;
+  useEffect(()=>{
+    if(screen==="menu"||(gameStatus&&gameStatus!=="playing")){
+      if(document.pointerLockElement===shellRef.current)document.exitPointerLock();
+    }
+  },[screen,gameStatus]);
+
   useEffect(() => {
     if (screen !== "battle") return;
     let animationFrame = 0;
@@ -394,8 +569,11 @@ export function MobaGame() {
 
       if (state && !pausedRef.current && state.status === "playing") {
         stepGame(state, elapsed * timeScaleRef.current);
-        const events = drainEvents(state);
-        if (events.length > 0) pushEvents(events, state);
+      }
+      if(state){
+        const events=drainEvents(state);
+        if(events.length)pushEvents(events,state);
+        combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
       }
 
       if (canvas && state) {
@@ -403,44 +581,26 @@ export function MobaGame() {
         if (prepared) {
           const { context, viewport } = prepared;
           viewportRef.current = viewport;
-          const pressed = keysRef.current;
-          const cameraSpeed = 650 * elapsed;
-          let xDirection = 0;
-          let yDirection = 0;
-          if (pressed.has("ArrowLeft")) xDirection -= 1;
-          if (pressed.has("ArrowRight")) xDirection += 1;
-          if (pressed.has("ArrowUp")) yDirection -= 1;
-          if (pressed.has("ArrowDown")) yDirection += 1;
-
-          const pointer = mouseScreenRef.current;
-          if (mouseInsideRef.current && pointer && !aimingRef.current) {
-            const edge = 16;
-            if (pointer.x < edge) xDirection -= 1;
-            if (pointer.x > viewport.width - edge) xDirection += 1;
-            if (pointer.y < edge) yDirection -= 1;
-            if (pointer.y > viewport.height - edge) yDirection += 1;
+          const pointer=mouseScreenRef.current;
+          const cursor=pointer&&mouseInsideRef.current?clampCursor(pointer,viewport):null;
+          if(cursor&&pointerLockedRef.current){
+            mouseScreenRef.current=cursor;
+            if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
           }
-          if (xDirection !== 0 || yDirection !== 0) {
-            followHeroRef.current = false;
-            const magnitude = Math.hypot(xDirection, yDirection) || 1;
-            cameraRef.current.x += (xDirection / magnitude) * cameraSpeed;
-            cameraRef.current.y += (yDirection / magnitude) * cameraSpeed;
-          } else if (followHeroRef.current) {
-            const currentPlayer = getPlayer(state);
-            if (currentPlayer?.alive) {
-              const followStrength = Math.min(1, elapsed * 8);
-              cameraRef.current.x +=
-                (currentPlayer.position.x - cameraRef.current.x) *
-                followStrength;
-              cameraRef.current.y +=
-                (currentPlayer.position.y - cameraRef.current.y) *
-                followStrength;
-            }
-          }
-          cameraRef.current = clampCamera(cameraRef.current, viewport);
+          const canScroll=state.status==="playing"&&!modalOpenRef.current;
+          const direction=canScroll?cameraDirection(cursor,viewport,keysRef.current):{x:0,y:0};
+          cameraRef.current=panCamera(cameraRef.current,viewport,direction,elapsed);
+          // Targeting must use the actual current camera, also when the mouse
+          // is stationary at an edge and scrolling under it.
+          if(cursor&&canScroll){
+            const rect=canvas.getBoundingClientRect();
+            const hit=document.elementFromPoint(rect.left+cursor.x,rect.top+cursor.y);
+            mouseWorldRef.current=hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
+          }else mouseWorldRef.current=null;
           renderBattle(context, state, cameraRef.current, viewport, {
             aiming: aimingRef.current,
             mouseWorld: mouseWorldRef.current,
+            combatVisuals:combatVisualsRef.current,
           });
         }
       }
@@ -476,6 +636,13 @@ export function MobaGame() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat && !event.key.startsWith("Arrow")) return;
       const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+      if(key==="Escape"&&pointerLockedRef.current){
+        document.exitPointerLock();
+        setAiming(null);
+        if(helpOpen)setHelpOpen(false);
+        else if(shopOpen)setShopOpen(false);
+        return;
+      }
       const target = event.target;
       const isInteractive =
         target instanceof HTMLElement &&
@@ -519,7 +686,6 @@ export function MobaGame() {
       if (key === " ") {
         const currentPlayer = getPlayer(stateRef.current);
         if (currentPlayer) cameraRef.current = { ...currentPlayer.position };
-        followHeroRef.current = true;
         return;
       }
       if (["Q", "W", "E", "R"].includes(key)) {
@@ -597,6 +763,11 @@ export function MobaGame() {
           ai: state.heroes.filter((hero) => !hero.isPlayer).length,
           creeps: state.creeps.length,
           towersAlive: state.towers.filter((tower) => tower.alive).length,
+          camera:{...cameraRef.current},
+          timeScale:timeScaleRef.current,
+          cursor:mouseScreenRef.current?{...mouseScreenRef.current}:null,
+          pointerLocked:pointerLockedRef.current,
+          visuals:combatVisualsRef.current.map(v=>({kind:v.kind,from:{...v.from},to:{...v.to},start:v.start})),
           player: currentPlayer
             ? {
                 position: { ...currentPlayer.position },
@@ -617,11 +788,14 @@ export function MobaGame() {
           stepGame(state, slice);
           remaining -= slice;
         }
-        pushEvents(drainEvents(state), state);
+        const events=drainEvents(state);
+        pushEvents(events,state);
+        combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
         setGameState(snapshotForUi(state));
       },
       setTimeScale: (scale: number) => {
-        if (![1, 2, 4].includes(scale)) return;
+        if (!TIME_SCALES.some(value=>value===scale)) return;
+        timeScaleRef.current=scale;
         setTimeScale(scale);
       },
     };
@@ -645,10 +819,10 @@ export function MobaGame() {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const point = {
+    const point = clampCursor({
       x: event.clientX - rect.left,
       y: event.clientY - rect.top,
-    };
+    },{width:rect.width,height:rect.height});
     return {
       screen: point,
       world: screenToWorld(point, cameraRef.current, {
@@ -658,19 +832,13 @@ export function MobaGame() {
     };
   };
 
-  const handlePointerMove = (event: ReactMouseEvent<HTMLCanvasElement>) => {
-    const position = pointerPosition(event);
-    if (!position) return;
-    mouseScreenRef.current = position.screen;
-    mouseWorldRef.current = position.world;
-  };
-
   const handleCanvasMouseDown = (
     event: ReactMouseEvent<HTMLCanvasElement>,
   ) => {
     const state = stateRef.current;
     const position = pointerPosition(event);
     if (!state || !position) return;
+    canvasRef.current?.focus({preventScroll:true});
     if (event.button === 2) {
       event.preventDefault();
       if (aimingRef.current) {
@@ -717,7 +885,6 @@ export function MobaGame() {
       { x: event.clientX - rect.left, y: event.clientY - rect.top },
       { width: rect.width, height: rect.height },
     );
-    followHeroRef.current = false;
   };
 
   const score = useMemo(() => {
@@ -735,7 +902,7 @@ export function MobaGame() {
 
   if (screen === "menu") {
     return (
-      <main className="game-shell menu-shell" data-testid="main-menu">
+      <main ref={shellRef} className="game-shell menu-shell" data-testid="main-menu">
         <div className="launch-screen">
           <section className="launch-copy" aria-labelledby="game-title">
             <div className="brand-mark" aria-hidden="true">
@@ -830,7 +997,8 @@ export function MobaGame() {
 
   return (
     <main
-      className="game-shell battle-shell"
+      ref={shellRef}
+      className={`game-shell battle-shell${pointerLocked?" cursor-locked":""}`}
       data-testid="game-ready"
       data-game-status={state.status}
     >
@@ -842,13 +1010,7 @@ export function MobaGame() {
           aria-label="游戏战场；右键地面移动，右键敌人攻击"
           onContextMenu={(event) => event.preventDefault()}
           onMouseDown={handleCanvasMouseDown}
-          onMouseMove={handlePointerMove}
-          onMouseEnter={() => {
-            mouseInsideRef.current = true;
-          }}
-          onMouseLeave={() => {
-            mouseInsideRef.current = false;
-          }}
+          tabIndex={0}
         />
 
         <div className="topbar" aria-label="比赛比分">
@@ -902,11 +1064,19 @@ export function MobaGame() {
             data-testid="speed-toggle"
             aria-label={`当前游戏速度 ${timeScale} 倍`}
             onClick={() =>
-              setTimeScale((value) => (value === 1 ? 2 : value === 2 ? 4 : 1))
+              setTimeScale(nextTimeScale)
             }
           >
             ×{timeScale}
           </button>
+          <button
+            type="button"
+            className={`icon-button${pointerLocked?" active":""}`}
+            data-testid="pointer-lock-toggle"
+            aria-pressed={pointerLocked}
+            title="锁定鼠标；Esc 或此按钮释放"
+            onClick={()=>pointerLockedRef.current?document.exitPointerLock():requestMouseLock()}
+          >{pointerLocked?"释放鼠标":"锁鼠标"}</button>
           <button
             type="button"
             className="icon-button"
@@ -1062,7 +1232,7 @@ export function MobaGame() {
                   <kbd>Space</kbd> 回中
                 </span>
                 <span>
-                  <kbd>方向键</kbd> 镜头
+                  <kbd>触边/方向键</kbd> 镜头
                 </span>
               </div>
             </div>
@@ -1115,6 +1285,7 @@ export function MobaGame() {
         </output>
 
         {toast && <div className="toast">{toast}</div>}
+        {pointerLocked&&<span ref={virtualCursorRef} aria-hidden="true" className={`virtual-cursor${aiming?" targeting":""}`} data-testid="virtual-cursor"/>}
 
         {shopOpen && (
           <div className="overlay" role="presentation">
@@ -1207,7 +1378,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面移动，右键敌方单位锁定攻击。S
-                    停止，空格让镜头回到你的英雄。
+                    停止，空格回到英雄；鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">
@@ -1220,7 +1391,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>推进与防守</b>
                   <span>
-                    每 20 秒三路同时出兵。跟随己方士兵进塔，避免独自承受防御塔火力。
+                    每 20 游戏秒（默认约40真实秒）三路同时出兵。跟随己方士兵进塔，避免独自承受防御塔火力。
                   </span>
                 </div>
                 <div className="help-card">
