@@ -1947,8 +1947,12 @@ const tryAIEscapeAbility = (
       clampPosition(add(hero.position, scale(homeDirection, range))),
     ).ok;
   }
-  if (hero.heroClass === "guardian" && hero.cooldowns.W <= 0) {
-    return castAbilityForHero(state, hero, "W").ok;
+  if (hero.heroClass === "guardian") {
+    // The shield still takes priority in a critical retreat. If unavailable
+    // (cooldown, mana, native legality), a real self-heal and speed boost can
+    // save the same retreat without replacing its destination or casting twice.
+    if (hero.cooldowns.W <= 0 && castAbilityForHero(state, hero, "W").ok) return true;
+    if (hero.cooldowns.E <= 0 && castAbilityForHero(state, hero, "E").ok) return true;
   }
   return false;
 };

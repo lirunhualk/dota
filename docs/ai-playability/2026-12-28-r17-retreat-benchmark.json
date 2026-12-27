@@ -1,0 +1,416 @@
+{
+  "protocol": "r17-critical-retreat-guard-v1",
+  "parentCommit": "352fef74d44b3f885af71d1b3ccb28aae9ac0dbc",
+  "parentEngineSha": "fc15f9d07d8ce786ac5ecdaed51b8e4b500179d275bc2ad6f698d98200a277e9",
+  "candidateEngineSha": "d6782f7e8b4d24cb377edfc23e31cf8ec8c46394afc669c157bcdf0232256345",
+  "horizon": 720,
+  "gates": {
+    "minimumRetreatECasts": 6,
+    "minimumExposedMatches": 3,
+    "maxDeathRatio": 1.1,
+    "minHeroDamageRatio": 0.9,
+    "minBuildingDamageRatio": 0.9
+  },
+  "controlled": [
+    {
+      "name": "shield-cooldown",
+      "parent": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 150.04666666666665,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      },
+      "candidate": {
+        "casts": [
+          "E"
+        ],
+        "healthDelta": 129.06666666666666,
+        "mana": 80.04666666666665,
+        "moveBoost": true,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      }
+    },
+    {
+      "name": "shield-mana",
+      "parent": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 72.04666666666667,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      },
+      "candidate": {
+        "casts": [
+          "E"
+        ],
+        "healthDelta": 129.06666666666666,
+        "mana": 2.046666666666667,
+        "moveBoost": true,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      }
+    },
+    {
+      "name": "shield-first",
+      "parent": {
+        "casts": [
+          "W"
+        ],
+        "healthDelta": 0.06666666666666288,
+        "mana": 125.04666666666665,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      },
+      "candidate": {
+        "casts": [
+          "W"
+        ],
+        "healthDelta": 0.06666666666666288,
+        "mana": 125.04666666666665,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      }
+    },
+    {
+      "name": "no-mana",
+      "parent": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 65.04666666666667,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      },
+      "candidate": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 65.04666666666667,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      }
+    },
+    {
+      "name": "both-cooldown",
+      "parent": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 200.04666666666665,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      },
+      "candidate": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 200.04666666666665,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      }
+    },
+    {
+      "name": "outside-critical",
+      "parent": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 200.04666666666665,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      },
+      "candidate": {
+        "casts": [],
+        "healthDelta": 0.06666666666666288,
+        "mana": 200.04666666666665,
+        "moveBoost": false,
+        "order": {
+          "type": "move",
+          "destination": {
+            "x": 245,
+            "y": 1970
+          }
+        },
+        "aiState": "retreat"
+      }
+    }
+  ],
+  "rows": [
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-1",
+      "parent": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 13.261666666668551,
+        "retreatECasts": 0,
+        "retreatWCasts": 39,
+        "deaths": 29,
+        "heroDamage": 43347.29221928494,
+        "buildingDamage": 1150.37790697706
+      },
+      "candidate": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 13.027777777779626,
+        "retreatECasts": 26,
+        "retreatWCasts": 33,
+        "deaths": 29,
+        "heroDamage": 45452.80600287309,
+        "buildingDamage": 800.4063373414059
+      }
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-2",
+      "parent": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 13.21333333333521,
+        "retreatECasts": 0,
+        "retreatWCasts": 30,
+        "deaths": 25,
+        "heroDamage": 40157.67024362567,
+        "buildingDamage": 1025.385454240107
+      },
+      "candidate": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 14.887222222224361,
+        "retreatECasts": 19,
+        "retreatWCasts": 33,
+        "deaths": 23,
+        "heroDamage": 39786.14916554166,
+        "buildingDamage": 1077.966246770197
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-1",
+      "parent": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 12.68555555555735,
+        "retreatECasts": 0,
+        "retreatWCasts": 38,
+        "deaths": 34,
+        "heroDamage": 41501.72285352473,
+        "buildingDamage": 832.325161169359
+      },
+      "candidate": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 12.236666666668391,
+        "retreatECasts": 23,
+        "retreatWCasts": 33,
+        "deaths": 33,
+        "heroDamage": 36814.57495445653,
+        "buildingDamage": 353.3491602068807
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-2",
+      "parent": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 12.48166666666843,
+        "retreatECasts": 0,
+        "retreatWCasts": 36,
+        "deaths": 40,
+        "heroDamage": 40731.64547606663,
+        "buildingDamage": 352.0602630781931
+      },
+      "candidate": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 13.3600000000019,
+        "retreatECasts": 26,
+        "retreatWCasts": 29,
+        "deaths": 28,
+        "heroDamage": 38576.62350450126,
+        "buildingDamage": 1410.438254430099
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-1",
+      "parent": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 14.818888888891017,
+        "retreatECasts": 0,
+        "retreatWCasts": 30,
+        "deaths": 25,
+        "heroDamage": 42740.19326922736,
+        "buildingDamage": 374.31065298219266
+      },
+      "candidate": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 12.922222222224054,
+        "retreatECasts": 23,
+        "retreatWCasts": 29,
+        "deaths": 29,
+        "heroDamage": 42165.15095438681,
+        "buildingDamage": 1099.3483151402104
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-2",
+      "parent": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 14.523888888890971,
+        "retreatECasts": 0,
+        "retreatWCasts": 31,
+        "deaths": 22,
+        "heroDamage": 40121.551131343476,
+        "buildingDamage": 954.3799903101602
+      },
+      "candidate": {
+        "time": 720.0000000000025,
+        "status": "playing",
+        "guardians": 4,
+        "heroMinutes": 48.00000000000731,
+        "retreatMinutes": 14.831111111113241,
+        "retreatECasts": 28,
+        "retreatWCasts": 34,
+        "deaths": 22,
+        "heroDamage": 40054.72376595025,
+        "buildingDamage": 732.3802325581934
+      }
+    }
+  ],
+  "summary": {
+    "parent": {
+      "heroMinutes": 288.0000000000439,
+      "retreatMinutes": 80.98500000001152,
+      "retreatECasts": 0,
+      "retreatWCasts": 204,
+      "deaths": 175,
+      "heroDamage": 248600.0751930728,
+      "buildingDamage": 4688.839428757072,
+      "deathsPerHeroMinute": 0.6076388888887962,
+      "heroDamagePerHeroMinute": 863.1947055313713,
+      "buildingDamagePerHeroMinute": 16.280692460959575
+    },
+    "candidate": {
+      "heroMinutes": 288.0000000000439,
+      "retreatMinutes": 81.26500000001157,
+      "retreatECasts": 145,
+      "retreatWCasts": 191,
+      "deaths": 164,
+      "heroDamage": 242850.02834770957,
+      "buildingDamage": 5473.888546446987,
+      "deathsPerHeroMinute": 0.5694444444443577,
+      "heroDamagePerHeroMinute": 843.2292650960853,
+      "buildingDamagePerHeroMinute": 19.00655745293803
+    }
+  },
+  "checks": {
+    "controlledNewE": true,
+    "controlledPriorities": true,
+    "exposure": true,
+    "deathGuard": true,
+    "heroDamageGuard": true,
+    "buildingDamageGuard": true
+  },
+  "passed": true,
+  "limitations": "Both AI teams same candidate; fixed native 720-second windows ending sooner if final outcome, no player win-rate claim. Counts from actual cast events in retreat state at fixed tick."
+}
