@@ -20,6 +20,7 @@ import {
   drainEvents,
   issueAttack,
   issueAttackMove,
+  holdPosition,
   issueMove,
   previewPlayerAttack,
   previewEnemyTowerThreat,
@@ -177,7 +178,7 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null):TargetInspection|nu
   const hero=getPlayer(state);
   if(!hero?.alive||state.status!=="playing")return null;
   const hover=mouseWorld?pickEnemy(state,mouseWorld,32):undefined;
-  const activeId=(hero.order.type==="attack"||hero.order.type==="attackMove")?hero.order.targetId:undefined;
+  const activeId=(hero.order.type==="attack"||hero.order.type==="attackMove"||hero.order.type==="hold")?hero.order.targetId:undefined;
   const target=hover??(activeId?[...state.heroes,...state.creeps,...state.towers,...state.cores]
     .find(e=>e.id===activeId&&e.alive&&e.team!==hero.team):undefined);
   if(!target)return null;
@@ -433,7 +434,7 @@ export function MobaGame() {
         },
         {
           id: (feedSerialRef.current += 1),
-          text: "右键移动，A 攻击移动，Q/W/E/R 施法",
+          text: "右键移动，A 攻击移动，H 原地防守，Q/W/E/R 施法",
         },
       ]);
       setPaused(false);
@@ -469,6 +470,15 @@ export function MobaGame() {
     setAiming("attackMove");
     canvasRef.current?.focus({preventScroll:true});
   },[notify]);
+
+  const beginHold=useCallback(()=>{
+    const state=stateRef.current;
+    if(!state)return;
+    aimingRef.current=null;
+    setAiming(null);
+    perform(holdPosition(state), "原地防守：只攻击射程内敌人，不追击");
+    canvasRef.current?.focus({preventScroll:true});
+  },[perform]);
 
   const beginAbility = useCallback(
     (slot: AbilitySlot) => {
@@ -736,7 +746,7 @@ export function MobaGame() {
       if (isInteractive && key !== "Escape") return;
       if ((shopOpen || helpOpen) && key !== "Escape") return;
       if (
-        ["Q", "W", "E", "R", "A", "B", "P", "S", " ", "Escape"].includes(key) ||
+        ["Q", "W", "E", "R", "A", "B", "P", "S", "H", " ", "Escape"].includes(key) ||
         key.startsWith("Arrow")
       ) {
         event.preventDefault();
@@ -763,6 +773,10 @@ export function MobaGame() {
       }
       if(key==="A"){
         beginAttackMove();
+        return;
+      }
+      if (key === "H") {
+        beginHold();
         return;
       }
       if (key === "S" && stateRef.current) {
@@ -798,7 +812,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, beginAttackMove, helpOpen, perform, screen, shopOpen]);
+  }, [beginAbility, beginAttackMove, beginHold, helpOpen, perform, screen, shopOpen]);
 
   useEffect(() => {
     const dialog = helpOpen
@@ -1345,6 +1359,12 @@ export function MobaGame() {
                   onClick={beginAttackMove} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>A</kbd> 攻击移动
                 </button>
+                <button type="button" className={`command-attack-move${player.order.type==="hold"?" active":""}`}
+                  data-testid="hold-position" aria-pressed={player.order.type==="hold"}
+                  title="H 原地防守：自动攻击射程内敌人，不移动或追击"
+                  onClick={beginHold} disabled={!player.alive||state.status!=="playing"}>
+                  <kbd>H</kbd> 原地防守
+                </button>
                 <span>
                   <kbd>S</kbd> 停止
                 </span>
@@ -1498,7 +1518,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面纯移动，右键敌方单位锁定攻击。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
-                    停止，空格回到英雄；鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
+                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄；鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">

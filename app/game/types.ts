@@ -79,7 +79,7 @@ export interface HeroClassDefinition {
   itemBuild: ShopItemId[];
 }
 
-export type UnitOrderType = "idle" | "move" | "attack" | "attackMove";
+export type UnitOrderType = "idle" | "move" | "attack" | "attackMove" | "hold";
 export type AimMode = AbilitySlot | "attackMove";
 
 export interface UnitOrder {
@@ -365,7 +365,8 @@ export type PlayerCommand =
       target?: Vec2 | EntityId;
     }
   | { type: "buy"; itemId: ShopItemId }
-  | { type: "stop" };
+  | { type: "stop" }
+  | { type: "hold" };
 
 export interface CommandResult {
   ok: boolean;

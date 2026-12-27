@@ -670,6 +670,15 @@ const drawIntent = (
   if((player.order.type==="move"||player.order.type==="attackMove")&&player.order.destination)
     destinationMarker(player.order.destination,player.order.type==="attackMove");
 
+  if(player.order.type==="hold"){
+    // A compact persistent marker under the hero, independent of aim/target.
+    const radius=player.radius+11;
+    context.save();context.strokeStyle="#86e3cf";context.fillStyle="#b6f3e4";context.lineWidth=2;
+    context.setLineDash([5,4]);context.beginPath();context.arc(playerScreen.x,playerScreen.y,radius,0,Math.PI*2);context.stroke();
+    context.setLineDash([]);context.font="700 11px sans-serif";context.textAlign="center";
+    context.fillText("原地防守 H",playerScreen.x,playerScreen.y+radius+13);context.restore();
+  }
+
   const targetMarker=(target:{position:Vec2;radius:number},preview=false)=>{
     const screen=worldToScreen(target.position,camera,viewport);
     context.save();context.strokeStyle=preview?"#ffd495":"#ff8f75";
@@ -681,7 +690,7 @@ const drawIntent = (
     context.fillText(preview?"锁定目标":"攻击目标",screen.x,screen.y+radius+12);
     context.restore();
   };
-  if((player.order.type==="attack"||player.order.type==="attackMove")&&player.order.targetId){
+  if((player.order.type==="attack"||player.order.type==="attackMove"||player.order.type==="hold")&&player.order.targetId){
     const active=[...state.heroes,...state.creeps,...state.towers,...state.cores]
       .find(entity=>entity.id===player.order.targetId&&entity.alive&&entity.team!==player.team);
     if(active&&!(active.kind==="core"&&active.shielded))targetMarker(active);
@@ -751,7 +760,7 @@ function drawTowerDanger(context:CanvasRenderingContext2D,state:GameState,camera
   const hero=state.heroes.find(h=>h.id===state.playerHeroId);
   if(!hero?.alive||state.status!=="playing")return;
   const hover=intent.mouseWorld?pickEnemy(state,intent.mouseWorld,32):undefined;
-  const order=(hero.order.type==="attack"||hero.order.type==="attackMove")?hero.order.targetId:undefined;
+  const order=(hero.order.type==="attack"||hero.order.type==="attackMove"||hero.order.type==="hold")?hero.order.targetId:undefined;
   for(const tower of state.towers){
     if(!tower.alive||tower.team===hero.team)continue;
     const radius=tower.attackRange+hero.radius;

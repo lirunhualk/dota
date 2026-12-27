@@ -1053,7 +1053,9 @@ const updateHeroOrder = (
   // Ground attack-move retains its destination while engaging enemies
   // already in actual attack range. It deliberately does not pursue beyond
   // attack range, so a retreating target cannot drag the hero off-course.
-  if (hero.order.type === "attackMove" && hero.order.destination) {
+  // Hold shares exact target legality and normal attack cadence, but never
+  // moves even if the target dies or leaves range. Explicit orders replace it.
+  if (hero.order.type === "hold" || (hero.order.type === "attackMove" && hero.order.destination)) {
     const legal = (entity: TargetableEntity): boolean =>
       entity.alive && entity.team !== hero.team &&
       !(entity.kind === "core" && entity.shielded) &&
@@ -1068,6 +1070,7 @@ const updateHeroOrder = (
       return;
     }
     delete hero.order.targetId;
+    if (hero.order.type === "hold" || !hero.order.destination) return;
     const movement = moveToward(
       hero.position,
       hero.order.destination,
@@ -2254,6 +2257,18 @@ export function stopHero(state: GameState): CommandResult {
   return { ok: true };
 }
 
+/** Hold is persistent until an explicit new order, death or mobility cast. */
+export function holdPosition(state: GameState): CommandResult {
+  const hero = playerHero(state);
+  if (!hero) return reject(state, "hold", "找不到玩家英雄");
+  if (state.status !== "playing") return reject(state, "hold", "比赛已经结束");
+  if (!hero.alive) return reject(state, "hold", "英雄尚未复活");
+  // Retain a previously acquired hold target on repeated H; a new hold cancels
+  // pursuit and any attack-move destination before the next simulation tick.
+  if (hero.order.type !== "hold") hero.order = { type: "hold" };
+  return { ok: true };
+}
+
 export function applyPlayerCommand(
   state: GameState,
   command: PlayerCommand,
@@ -2271,6 +2286,8 @@ export function applyPlayerCommand(
       return buyItem(state, command.itemId);
     case "stop":
       return stopHero(state);
+    case "hold":
+      return holdPosition(state);
   }
 }
 

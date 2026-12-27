@@ -91,6 +91,39 @@ def main():
             # Native locked right click issues an order using virtual world position.
             locked_click(width*.55,height*.46,"right")
             page.wait_for_timeout(100);assert "order=move" in page.get_by_test_id("debug-summary").inner_text()
+            # R10: keyboard H cancels a live route and any aim, while the
+            # actual simulation keeps ticking without moving the hero.
+            page.keyboard.press("a")
+            expect(page.get_by_test_id("targeting-status")).to_contain_text("攻击移动")
+            page.keyboard.press("h")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='hold'")
+            expect(page.get_by_test_id("targeting-status")).to_have_count(0)
+            hold_button=page.get_by_test_id("hold-position")
+            expect(hold_button).to_have_attribute("aria-pressed","true")
+            held=snap();page.wait_for_timeout(420);later=snap()
+            assert later["tick"]>held["tick"] and later["player"]["position"]==held["player"]["position"],(held,later)
+            box=hold_button.bounding_box();assert box and 0<=box["x"]<width and box["x"]+box["width"]<=width and box["y"]+box["height"]<=height,box
+            assert page.evaluate("""() => { const el=document.querySelector('[data-testid=hold-position]');const r=el.getBoundingClientRect(); return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===el; }""")
+            if args.artifacts:page.screenshot(path=str(args.artifacts/f"hold-position-{width}.png"))
+            page.keyboard.press("s")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='idle'")
+            expect(hold_button).to_have_attribute("aria-pressed","false")
+            # Same command via trusted locked HUD mouse input; then direct
+            # move overrides hold, and S returns to the old idle contract.
+            locked_click(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='hold'")
+            expect(hold_button).to_have_attribute("aria-pressed","true")
+            here=snap();hero_screen=(here["player"]["position"]["x"]-here["camera"]["x"]+width/2,here["player"]["position"]["y"]-here["camera"]["y"]+height/2)
+            # Choose a genuinely distant ground point: on a compact viewport
+            # the earlier click can be at the hero's current position and
+            # legitimately complete the move before a poll sees it.
+            move_target=next(((x,y) for x,y in [(width*.7,height*.45),(width*.3,height*.45),(width*.5,height*.25)]
+                              if math.hypot(x-hero_screen[0],y-hero_screen[1])>150 and
+                              page.evaluate("([x,y])=>document.elementFromPoint(x,y)===document.querySelector('.battle-canvas')",[x,y])),None)
+            assert move_target is not None,here
+            locked_click(*move_target,"right")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='move'")
+            expect(hold_button).to_have_attribute("aria-pressed","false")
             page.keyboard.press("s")
             page.keyboard.press("Space");page.wait_for_timeout(100)
             ss=snap();world=ss["player"]["position"];cam=ss["camera"]
@@ -169,7 +202,7 @@ def main():
             page.mouse.move(width-1,height/2);page.wait_for_timeout(300);a=snap();page.wait_for_timeout(300);c=snap();assert c["camera"]["x"]>a["camera"]["x"]+80
             page.mouse.move(width/2,height/2);page.wait_for_timeout(100);a=snap();page.wait_for_timeout(200);c=snap();assert abs(a["camera"]["x"]-c["camera"]["x"])<3
             assert not errors,errors
-            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"invalidAbilityClickRejected":True,"nativeFullRayPreview":True,"visibleAimBanner":True,"targetHoverAndActiveInspection":True,"towerRangeAndWarning":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
+            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"holdKeyboardAndNativeButton":True,"holdStationaryAndOrderOverride":True,"skillBeamCast":True,"invalidAbilityClickRejected":True,"nativeFullRayPreview":True,"visibleAimBanner":True,"targetHoverAndActiveInspection":True,"towerRangeAndWarning":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
             page.close()
         print(json.dumps({"chromium":b.version,"results":results},ensure_ascii=False,indent=2),flush=True);b.close()
 

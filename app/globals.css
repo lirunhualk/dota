@@ -1454,7 +1454,13 @@ button {
 .command-attack-move.active { background: #59401c; color: #ffe3ad; border-color: #e4bc62; }
 .command-attack-move:disabled { opacity: .5; }
 @media (min-width: 601px) and (max-width: 1200px) {
-  .command-hint { gap: 7px; }
+  .command-hint { gap: 5px; white-space: nowrap; }
+  /* Keep combat commands legible on compact laptop HUDs; camera hints
+     remain available in Help and the controls need no wrapped label. */
+  .command-hint > span:last-child { display: none; }
+}
+@media (min-width: 601px) and (max-width: 960px) {
+  .command-hint > span:nth-last-child(2) { display: none; }
 }
 
 /* Passive target readout. Its overlay must never steal combat/minimap clicks. */
