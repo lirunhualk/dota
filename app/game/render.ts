@@ -1,3 +1,4 @@
+import {damagePopupColor,damagePopupDisplay,damagePopupLabel,type DamagePopup} from "./damage-popups";
 import {previewEnemyTowerThreat,previewPlayerAbility,type PlayerAbilityPreview} from "./engine";
 import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
 import {
@@ -34,6 +35,7 @@ export interface RenderIntent {
   aiming: AimMode | null;
   mouseWorld: Vec2 | null;
   combatVisuals?: readonly CombatVisual[];
+  damagePopups?: readonly DamagePopup[];
 }
 
 const TEAM_COLORS: Record<Team, { main: string; dim: string; glow: string }> = {
@@ -634,6 +636,19 @@ const drawCombatVisuals = (
   }
 };
 
+function drawDamagePopups(context:CanvasRenderingContext2D,popups:readonly DamagePopup[],time:number,camera:Camera,viewport:Viewport):void{
+  for(const popup of popups){
+    const display=damagePopupDisplay(popup,time);if(!display)continue;
+    const target=worldToScreen(popup.position,camera,viewport),x=target.x+display.offset.x,y=target.y+display.offset.y;
+    if(x< -60||x>viewport.width+60||y< -30||y>viewport.height+30)continue;
+    context.save();context.textAlign="center";context.textBaseline="middle";
+    context.font="800 16px system-ui, sans-serif";context.lineWidth=3.5;context.lineJoin="round";
+    context.globalAlpha=display.alpha;context.strokeStyle="rgba(5,10,12,.92)";context.fillStyle=damagePopupColor(popup);
+    const label=damagePopupLabel(popup);context.strokeText(label,x,y);context.fillText(label,x,y);
+    context.restore();
+  }
+}
+
 const drawIntent = (
   context: CanvasRenderingContext2D,
   state: GameState,
@@ -805,6 +820,7 @@ export const renderBattle = (
   drawEffects(context, state, camera, viewport);
   drawCombatVisuals(context,intent.combatVisuals??[],state.time+state.accumulator,camera,viewport);
   drawIntent(context, state, camera, viewport, intent);
+  drawDamagePopups(context,intent.damagePopups??[],state.time+state.accumulator,camera,viewport);
 
   const boundsTopLeft = worldToScreen({ x: 0, y: 0 }, camera, viewport);
   context.strokeStyle = "rgba(227, 237, 224, .2)";

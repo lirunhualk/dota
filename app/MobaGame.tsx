@@ -44,6 +44,7 @@ import {
 } from "./game/render";
 import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, TIME_SCALES } from "./game/camera";
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
+import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
 import type {
   AbilitySlot,
   AimMode,
@@ -83,6 +84,7 @@ interface TestBridge {
     inspection: TargetInspection | null;
     abilityAim: PlayerAbilityPreview | null;
     visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
+    damagePopups: {targetId:string;position:Vec2;direction:"outgoing"|"incoming";amount:number;label:string;packets:number;start:number;targetRadius:number;lane:number}[];
     player: {
       position: Vec2;
       health: number;
@@ -328,6 +330,7 @@ export function MobaGame() {
   const pointerLockPendingRef=useRef(false);
   const modalOpenRef=useRef(false);
   const combatVisualsRef=useRef<CombatVisual[]>([]);
+  const damagePopupsRef=useRef<DamagePopup[]>([]);
 
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
   const shopDialogRef = useRef<HTMLElement | null>(null);
@@ -425,7 +428,7 @@ export function MobaGame() {
       setInspection(null);
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
-      combatVisualsRef.current=[];
+      combatVisualsRef.current=[];damagePopupsRef.current=[];
       keysRef.current.clear();
       setFeed([
         {
@@ -661,6 +664,7 @@ export function MobaGame() {
         const events=drainEvents(state);
         if(events.length)pushEvents(events,state);
         combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
+        damagePopupsRef.current=collectDamagePopups(damagePopupsRef.current,events,state.time+state.accumulator,state.playerHeroId);
       }
 
       if (canvas && state) {
@@ -689,6 +693,7 @@ export function MobaGame() {
             aiming: aimingRef.current,
             mouseWorld: mouseWorldRef.current,
             combatVisuals:combatVisualsRef.current,
+            damagePopups:damagePopupsRef.current,
           });
         }
       }
@@ -875,6 +880,7 @@ export function MobaGame() {
           abilityAim:!modalOpenRef.current&&aimingRef.current&&aimingRef.current!=="attackMove"&&mouseWorldRef.current
             ?previewAbilityAtPoint(state,aimingRef.current,mouseWorldRef.current):null,
           visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
+          damagePopups:damagePopupsRef.current.map(p=>({targetId:p.targetId,position:{...p.position},direction:p.direction,amount:p.amount,label:damagePopupLabel(p),packets:p.packets,start:p.start,targetRadius:p.targetRadius,lane:p.lane})),
           player: currentPlayer
             ? {
                 position: { ...currentPlayer.position },
@@ -898,6 +904,7 @@ export function MobaGame() {
         const events=drainEvents(state);
         pushEvents(events,state);
         combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
+        damagePopupsRef.current=collectDamagePopups(damagePopupsRef.current,events,state.time+state.accumulator,state.playerHeroId);
         setGameState(snapshotForUi(state));
       },
       setTimeScale: (scale: number) => {
@@ -1548,7 +1555,7 @@ export function MobaGame() {
                   <b>施放技能</b>
                   <span>
                     按 Q/W/E/R 后，用左键确认地点或单位；右键或 Esc
-                    取消瞄准。自身增益会立即施放。
+                    取消瞄准。自身增益会立即施放。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
                   </span>
                 </div>
                 <div className="help-card">

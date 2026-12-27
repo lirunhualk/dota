@@ -1,0 +1,69 @@
+{
+  "chromium": "158.0.8127.0",
+  "results": [
+    {
+      "viewport": [
+        1368,
+        912
+      ],
+      "locked": true,
+      "move": true,
+      "actualMovement": true,
+      "cameraNoDrift": true,
+      "keyboardPan": true,
+      "contextMenuSuppressed": true,
+      "attackMove": true,
+      "aimCancelNoMove": true,
+      "holdOverride": true,
+      "pageErrors": []
+    },
+    {
+      "viewport": [
+        1368,
+        912
+      ],
+      "locked": false,
+      "move": true,
+      "actualMovement": true,
+      "cameraNoDrift": true,
+      "keyboardPan": true,
+      "contextMenuSuppressed": true,
+      "attackMove": true,
+      "aimCancelNoMove": true,
+      "holdOverride": true,
+      "pageErrors": []
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "locked": true,
+      "move": true,
+      "actualMovement": true,
+      "cameraNoDrift": true,
+      "keyboardPan": true,
+      "contextMenuSuppressed": true,
+      "attackMove": true,
+      "aimCancelNoMove": true,
+      "holdOverride": true,
+      "pageErrors": []
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "locked": false,
+      "move": true,
+      "actualMovement": true,
+      "cameraNoDrift": true,
+      "keyboardPan": true,
+      "contextMenuSuppressed": true,
+      "attackMove": true,
+      "aimCancelNoMove": true,
+      "holdOverride": true,
+      "pageErrors": []
+    }
+  ]
+}
