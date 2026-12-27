@@ -51,3 +51,38 @@ test("visible hover uses the same enemy hit-test as attack and ignores dead unit
   const {state,creep}=fixture();assert.equal(pickEnemy(state,creep.position,32)?.id,creep.id);
   creep.alive=false;assert.notEqual(pickEnemy(state,creep.position,32)?.id,creep.id);
 });
+
+test("tower preview uses real range including hero radius and predicts actual next lock without mutating state",async()=>{
+  const {previewEnemyTowerThreat,playerTowerThreat}=await import("../app/game/engine");
+  const {state,hero}=fixture(),tower=state.towers.find(t=>t.team!==hero.team)!;
+  for(const t of state.towers)if(t!==tower)t.alive=false;
+  for(const h of state.heroes)if(h!==hero){h.alive=false;h.respawnRemaining=999;}
+  state.creeps=[];hero.health=hero.stats.maxHealth;hero.order={type:"idle"};
+  tower.position={x:3000,y:1900};tower.targetId=undefined;tower.attackCooldown=0;
+  hero.position={x:tower.position.x+tower.attackRange+hero.radius+.01,y:tower.position.y};
+  assert.equal(previewEnemyTowerThreat(state,tower.id)?.inRange,false);assert.equal(playerTowerThreat(state),null);
+  hero.position.x-=.01;
+  const before=JSON.stringify(state),view=previewEnemyTowerThreat(state,tower.id)!;
+  assert.equal(JSON.stringify(state),before);assert.equal(view.centerRange,tower.attackRange+hero.radius);
+  assert.ok(view.inRange&&view.predictedPlayerTarget&&!view.playerLocked&&!view.targetLocked);
+  assert.equal(playerTowerThreat(state)?.towerId,tower.id);
+  stepGame(state,FIXED_STEP_SECONDS);
+  assert.equal(tower.targetId,hero.id);assert.equal(previewEnemyTowerThreat(state,tower.id)?.playerLocked,true);
+  assert.ok(drainEvents(state).some(e=>e.type==="attack"&&e.sourceId===tower.id&&e.targetId===hero.id));
+  tower.alive=false;assert.equal(previewEnemyTowerThreat(state,tower.id),null);
+});
+test("friendly creep lock survives hero entry; when it dies the same native target selection can acquire hero",async()=>{
+  const {previewEnemyTowerThreat}=await import("../app/game/engine");
+  const {state,hero}=fixture(),tower=state.towers.find(t=>t.team!==hero.team)!;
+  const ally=state.creeps.find(c=>c.team===hero.team)!;
+  for(const t of state.towers)if(t!==tower)t.alive=false;
+  for(const h of state.heroes)if(h!==hero){h.alive=false;h.respawnRemaining=999;}
+  state.creeps=[ally];hero.order={type:"idle"};tower.position={x:3000,y:1900};
+  ally.position={x:3050,y:1900};hero.position={x:3030,y:1900};tower.targetId=ally.id;
+  const before=JSON.stringify(state),view=previewEnemyTowerThreat(state,tower.id)!;
+  assert.equal(JSON.stringify(state),before);assert.ok(view.inRange&&!view.playerLocked&&!view.predictedPlayerTarget&&view.targetLocked);assert.equal(view.targetKind,"creep");
+  stepGame(state,FIXED_STEP_SECONDS);assert.equal(tower.targetId,ally.id);
+  ally.alive=false;assert.equal(previewEnemyTowerThreat(state,tower.id)?.predictedPlayerTarget,true);
+  stepGame(state,FIXED_STEP_SECONDS);assert.equal(tower.targetId,hero.id);
+  hero.alive=false;assert.equal(previewEnemyTowerThreat(state,tower.id),null);
+});

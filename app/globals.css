@@ -1468,3 +1468,11 @@ button {
 .target-inspection.last-hit-ready { border-color:#f0d68b; }
 @media(min-width:601px) and (max-width:1200px){ .target-inspection{top:126px;} }
 @media(max-width:600px){ .target-inspection{top:96px;right:5px;width:min(210px,60vw);padding:6px;font-size:10px;} }
+
+/* Read-only danger cue: never captures battle or minimap input. */
+.inspection-tower-threat { margin-top:5px;color:#ffc282;font-weight:600; }
+.inspection-tower-threat.locked { color:#ff8e7d; }
+.tower-threat-alert { position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:6px 12px;border:1px solid #c98146;background:rgba(35,18,9,.9);color:#ffd4a0;border-radius:8px;font-size:12px;font-weight:700;pointer-events:none;white-space:nowrap;z-index:3; }
+.tower-threat-alert.locked { border-color:#f56e5c;color:#ff9e90;background:rgba(49,12,9,.92); }
+@media(min-width:601px) and (max-width:1200px){ .tower-threat-alert{top:126px;} }
+@media(max-width:600px){ .tower-threat-alert{top:auto;bottom:180px;font-size:10px;padding:5px 7px;} }

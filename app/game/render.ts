@@ -1,3 +1,4 @@
+import {previewEnemyTowerThreat} from "./engine";
 import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
 import {
   CORE_POSITIONS,
@@ -769,6 +770,30 @@ const drawIntent = (
   }
 };
 
+/** One passive ring on selected enemy towers, or on towers whose current
+ * hit radius contains the player's center. No ring for a dead or ally tower. */
+function drawTowerDanger(context:CanvasRenderingContext2D,state:GameState,camera:Camera,viewport:Viewport,intent:RenderIntent):void{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(!hero?.alive||state.status!=="playing")return;
+  const hover=intent.mouseWorld?pickEnemy(state,intent.mouseWorld,32):undefined;
+  const order=(hero.order.type==="attack"||hero.order.type==="attackMove")?hero.order.targetId:undefined;
+  for(const tower of state.towers){
+    if(!tower.alive||tower.team===hero.team)continue;
+    const radius=tower.attackRange+hero.radius;
+    const near=Math.hypot(hero.position.x-tower.position.x,hero.position.y-tower.position.y)<=radius;
+    if(!near&&hover?.id!==tower.id&&order!==tower.id)continue;
+    if(!visible(tower.position,radius,camera,viewport))continue;
+    const view=previewEnemyTowerThreat(state,tower.id);if(!view)continue;
+    const point=worldToScreen(tower.position,camera,viewport);
+    context.save();
+    context.strokeStyle=view.playerLocked?"rgba(255,92,73,.95)":"rgba(255,171,95,.55)";
+    context.fillStyle=view.playerLocked?"rgba(255,70,50,.085)":"rgba(255,175,93,.035)";
+    context.lineWidth=view.playerLocked?2.5:1.5;context.setLineDash(view.playerLocked?[]:[7,6]);
+    context.beginPath();context.arc(point.x,point.y,view.centerRange,0,Math.PI*2);context.fill();context.stroke();
+    context.restore();
+  }
+}
+
 export const renderBattle = (
   context: CanvasRenderingContext2D,
   state: GameState,
@@ -778,6 +803,7 @@ export const renderBattle = (
 ) => {
   context.clearRect(0, 0, viewport.width, viewport.height);
   drawTerrain(context, camera, viewport);
+  drawTowerDanger(context,state,camera,viewport,intent);
   for (const core of state.cores) drawCore(context, core, camera, viewport);
   for (const tower of state.towers)
     drawTower(context, tower, camera, viewport);

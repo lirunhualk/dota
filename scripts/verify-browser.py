@@ -113,12 +113,25 @@ def main():
             inspection=page.get_by_test_id("target-inspection")
             expect(inspection).to_contain_text("中路外塔",timeout=3000)
             expect(inspection).to_contain_text("需要接近")
+            expect(page.get_by_test_id("tower-inspection-threat")).to_contain_text("塔射程外")
+            threat=snap()["inspection"]["towerThreat"]
+            assert threat and not threat["inRange"] and threat["centerRange"]>430
             assert snap()["order"]["type"]=="idle" and snap()["inspection"]["kind"]=="tower"
             if args.artifacts: page.screenshot(path=str(args.artifacts/f"target-info-{width}.png"))
             locked_click(tx,ty,"right")
             page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='attack'")
             btn=page.get_by_test_id("pause-toggle").bounding_box();point(btn["x"]+btn["width"]/2,btn["y"]+btn["height"]/2)
             expect(inspection).to_contain_text("攻击目标",timeout=3000)
+            # Native attack order advances the real hero toward the enemy tower;
+            # the test bridge only advances normal fixed simulation ticks.
+            warning=page.get_by_test_id("tower-threat-alert")
+            for _ in range(20):
+                page.evaluate("window.__TRILANE_TEST__.advanceSeconds(.5)")
+                page.wait_for_timeout(60)
+                if warning.is_visible():break
+            expect(warning).to_be_visible(timeout=3000)
+            assert snap()["inspection"]["towerThreat"]["inRange"]
+            if args.artifacts:page.screenshot(path=str(args.artifacts/f"tower-threat-{width}.png"))
             page.keyboard.press("s")
             page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='idle'")
             expect(inspection).not_to_be_visible(timeout=3000)
@@ -129,7 +142,7 @@ def main():
             page.mouse.move(width-1,height/2);page.wait_for_timeout(300);a=snap();page.wait_for_timeout(300);c=snap();assert c["camera"]["x"]>a["camera"]["x"]+80
             page.mouse.move(width/2,height/2);page.wait_for_timeout(100);a=snap();page.wait_for_timeout(200);c=snap();assert abs(a["camera"]["x"]-c["camera"]["x"])<3
             assert not errors,errors
-            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"targetHoverAndActiveInspection":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
+            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"targetHoverAndActiveInspection":True,"towerRangeAndWarning":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
             page.close()
         print(json.dumps({"chromium":b.version,"results":results},ensure_ascii=False,indent=2),flush=True);b.close()
 

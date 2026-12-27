@@ -22,6 +22,9 @@ import {
   issueAttackMove,
   issueMove,
   previewPlayerAttack,
+  previewEnemyTowerThreat,
+  playerTowerThreat,
+  type PlayerTowerThreat,
   type PlayerAttackPreview,
   stepGame,
   stopHero,
@@ -163,7 +166,7 @@ const LANE_LABELS = {
 interface TargetInspection {
   id:string;kind:TargetableEntity["kind"];name:string;team:Team;
   health:number;maxHealth:number;armor:number;attack:number|null;
-  source:"hover"|"order";preview:PlayerAttackPreview;
+  source:"hover"|"order";preview:PlayerAttackPreview;towerThreat:PlayerTowerThreat|null;
 }
 
 function inspectTarget(state:GameState,mouseWorld:Vec2|null):TargetInspection|null{
@@ -181,9 +184,15 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null):TargetInspection|nu
     `${LANE_LABELS[target.lane]}${{melee:"近战兵",ranged:"远程兵",siege:"攻城兵"}[target.creepType]}`;
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
-    source:hover?"hover":"order",preview};
+    source:hover?"hover":"order",preview,towerThreat:target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null};
 }
 
+function towerThreatText(info:PlayerTowerThreat):string{
+  if(!info.inRange)return "塔射程外";
+  if(info.playerLocked)return "敌塔已锁定你";
+  if(info.predictedPlayerTarget)return "你在塔射程内，可能被锁定";
+  return info.targetKind?(info.targetLocked?"塔射程内 · 当前目标为友军":"塔射程内 · 预计优先攻击友军"):"塔射程内 · 目标待定";
+}
 function TargetInspectionPanel({info,paused}:{info:TargetInspection;paused:boolean}){
   const view=info.preview;
   const blocked=view.blocked==="shielded-core"?"核心仍受内塔护盾保护":view.blocked==="stunned"?"你的英雄被眩晕":view.blocked==="dead-player"?"英雄尚未复活":view.blocked==="match-ended"?"比赛已结束":null;
@@ -193,6 +202,9 @@ function TargetInspectionPanel({info,paused}:{info:TargetInspection;paused:boole
     <div className="status-bar inspection-health"><span style={{width:`${percent(info.health,info.maxHealth)}%`}}/><b>{Math.ceil(info.health)} / {Math.round(info.maxHealth)}</b></div>
     <div className="inspection-stats"><span>护甲 {info.armor.toFixed(1)}</span>{info.attack!==null&&<span>攻击 {Math.round(info.attack)}</span>}<span>你的普攻 ≈ {view.damage.toFixed(1)}</span></div>
     <div className="inspection-range">距离 {Math.ceil(view.edgeDistance)} / 射程 {Math.round(view.range)} · {view.inRange?"已在射程内":"需要接近"}</div>
+    {info.towerThreat&&<div className={"inspection-tower-threat"+(info.towerThreat.playerLocked?" locked":"")} data-testid="tower-inspection-threat">
+      {towerThreatText(info.towerThreat)} · 塔冷却 {info.towerThreat.cooldown.toFixed(1)} 秒
+    </div>}
     <div className="inspection-advice" data-testid="target-readiness">{paused?"暂停中 · ":""}{blocked??(ready?
       (view.canAttackNow?"当前一击可补刀":"一击可补刀，"+(view.inRange?`等普攻 ${view.cooldown.toFixed(1)} 秒`:"需进入射程")):
       view.cooldown>0?`普攻冷却 ${view.cooldown.toFixed(1)} 秒`:"普攻可用 · 以实际命中为准")}</div>
@@ -1078,6 +1090,7 @@ export function MobaGame() {
   const emberCore = state.cores.find((core) => core.team === "ember");
   const abilitySlots = ["Q", "W", "E", "R"] as const;
   const playerTeamWon = state.status === "victory";
+  const towerThreat=playerTowerThreat(state);
 
   return (
     <main
@@ -1181,6 +1194,9 @@ export function MobaGame() {
         </div>
 
         {inspection&&!shopOpen&&!helpOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused}/>}
+        {towerThreat&&!shopOpen&&!helpOpen&&<div className={"tower-threat-alert"+(towerThreat.playerLocked?" locked":"")} data-testid="tower-threat-alert" role="status">
+          {towerThreatText(towerThreat)}{towerThreat.playerLocked?" · 注意撤退":""}
+        </div>}
 
         <div className="event-feed" aria-live="polite">
           {feed.map((entry) => (

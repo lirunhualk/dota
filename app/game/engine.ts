@@ -1247,16 +1247,17 @@ const updateCreep = (
   if (result.arrived) creep.pathIndex += 1;
 };
 
+/** Tower attack checks the target's collision radius, not the tower's. */
+const towerTargetValid = (tower: TowerState, target: TargetableEntity | undefined): target is TargetableEntity =>
+  !!target && target.alive && target.team !== tower.team &&
+  distance(tower.position, target.position) <= tower.attackRange + target.radius;
+
 const selectTowerTarget = (
   state: GameState,
   tower: TowerState,
 ): TargetableEntity | undefined => {
   const inRange = [...state.creeps, ...state.heroes].filter(
-    (entity) =>
-      entity.alive &&
-      entity.team !== tower.team &&
-      distance(tower.position, entity.position) <=
-        tower.attackRange + entity.radius,
+    (entity) => towerTargetValid(tower, entity),
   );
   const creep = nearestEntity(
     tower.position,
@@ -1267,6 +1268,41 @@ const selectTowerTarget = (
   return creep ?? nearestEntity(tower.position, inRange);
 };
 
+export interface PlayerTowerThreat {
+  towerId:EntityId;
+  centerRange:number;
+  centerDistance:number;
+  inRange:boolean;
+  targetLocked:boolean;
+  playerLocked:boolean;
+  predictedPlayerTarget:boolean;
+  targetKind:TargetableEntity["kind"]|null;
+  cooldown:number;
+}
+
+/** Read-only, instantaneous view of actual targeting rules. A newly
+ * predicted target may change before the next simulation tick. */
+export function previewEnemyTowerThreat(state:GameState,towerId:EntityId):PlayerTowerThreat|null{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  const tower=state.towers.find(t=>t.id===towerId);
+  if(state.status!=="playing"||!hero?.alive||!tower?.alive||tower.team===hero.team)return null;
+  const previous=findEntity(state,tower.targetId);
+  const valid=towerTargetValid(tower,previous);
+  const target=valid?previous:selectTowerTarget(state,tower);
+  return {towerId,centerRange:tower.attackRange+hero.radius,centerDistance:distance(tower.position,hero.position),
+    inRange:towerTargetValid(tower,hero),targetLocked:valid,playerLocked:valid&&previous.id===hero.id,
+    predictedPlayerTarget:!valid&&target?.id===hero.id,targetKind:target?.kind??null,cooldown:Math.max(0,tower.attackCooldown)};
+}
+
+/** Only the local player's current tower exposure, strongest warning first. */
+export function playerTowerThreat(state:GameState):PlayerTowerThreat|null{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(!hero?.alive||state.status!=="playing")return null;
+  return state.towers.filter(t=>t.alive&&towerTargetValid(t,hero)).map(t=>previewEnemyTowerThreat(state,t.id)!)
+    .sort((a,b)=>Number(b.playerLocked)-Number(a.playerLocked)||Number(b.predictedPlayerTarget)-Number(a.predictedPlayerTarget)||
+      a.centerDistance-b.centerDistance||a.towerId.localeCompare(b.towerId))[0]??null;
+}
+
 const updateTower = (
   state: GameState,
   tower: TowerState,
@@ -1275,13 +1311,7 @@ const updateTower = (
   if (!tower.alive) return;
   tower.attackCooldown = Math.max(0, tower.attackCooldown - dt);
   let target = findEntity(state, tower.targetId);
-  if (
-    !target ||
-    !target.alive ||
-    target.team === tower.team ||
-    distance(tower.position, target.position) >
-      tower.attackRange + target.radius
-  ) {
+  if (!towerTargetValid(tower, target)) {
     target = selectTowerTarget(state, tower);
     tower.targetId = target?.id;
   }
