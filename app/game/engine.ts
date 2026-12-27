@@ -1850,54 +1850,39 @@ const tryAICast = (
 ): boolean => {
   const targetPosition = cloneVec(target.position);
   const healthRatio = hero.health / hero.stats.maxHealth;
+  // Preserve priority order, but an unavailable/ineligible ability does not
+  // consume the decision. Native casting validates range, mana, cooldown and
+  // stun; only one actual successful cast is allowed per AI decision.
+  const cast = (slot: AbilitySlot, destination?: Vec2 | EntityId): boolean =>
+    castAbilityForHero(state, hero, slot, destination).ok;
 
   if (hero.heroClass === "guardian") {
-    if (healthRatio < 0.48 && hero.cooldowns.W <= 0) {
-      return castAbilityForHero(state, hero, "W").ok;
-    }
+    if (healthRatio < 0.48 && hero.cooldowns.W <= 0 && cast("W")) return true;
     if (
       enemiesInRadius(state, hero.team, targetPosition, 220).length >= 2 &&
-      hero.cooldowns.R <= 0
-    ) {
-      return castAbilityForHero(state, hero, "R", targetPosition).ok;
-    }
-    if (hero.cooldowns.Q <= 0) {
-      return castAbilityForHero(state, hero, "Q", targetPosition).ok;
-    }
-    if (healthRatio < 0.7 && hero.cooldowns.E <= 0) {
-      return castAbilityForHero(state, hero, "E").ok;
-    }
+      hero.cooldowns.R <= 0 && cast("R", targetPosition)
+    ) return true;
+    if (hero.cooldowns.Q <= 0 && cast("Q", targetPosition)) return true;
+    if (healthRatio < 0.7 && hero.cooldowns.E <= 0 && cast("E")) return true;
     return false;
   }
 
   if (hero.heroClass === "ranger") {
-    if (hero.cooldowns.R <= 0 && distance(hero.position, target.position) < 460) {
-      return castAbilityForHero(state, hero, "R").ok;
-    }
+    if (hero.cooldowns.R <= 0 && distance(hero.position, target.position) < 460 && cast("R")) return true;
     if (
       enemiesInRadius(state, hero.team, targetPosition, 185).length >= 2 &&
-      hero.cooldowns.W <= 0
-    ) {
-      return castAbilityForHero(state, hero, "W", targetPosition).ok;
-    }
-    if (hero.cooldowns.Q <= 0) {
-      return castAbilityForHero(state, hero, "Q", targetPosition).ok;
-    }
+      hero.cooldowns.W <= 0 && cast("W", targetPosition)
+    ) return true;
+    if (hero.cooldowns.Q <= 0 && cast("Q", targetPosition)) return true;
     return false;
   }
 
   if (
     enemiesInRadius(state, hero.team, targetPosition, 240).length >= 2 &&
-    hero.cooldowns.R <= 0
-  ) {
-    return castAbilityForHero(state, hero, "R", targetPosition).ok;
-  }
-  if (hero.cooldowns.W <= 0) {
-    return castAbilityForHero(state, hero, "W", targetPosition).ok;
-  }
-  if (hero.cooldowns.Q <= 0) {
-    return castAbilityForHero(state, hero, "Q", target.id).ok;
-  }
+    hero.cooldowns.R <= 0 && cast("R", targetPosition)
+  ) return true;
+  if (hero.cooldowns.W <= 0 && cast("W", targetPosition)) return true;
+  if (hero.cooldowns.Q <= 0 && cast("Q", target.id)) return true;
   return false;
 };
 

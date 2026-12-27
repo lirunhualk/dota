@@ -1,0 +1,200 @@
+{
+  "protocol": "fixed-passive-human-six-pair-v1",
+  "parentCommit": "a6668be201dd0455b2791f19602dae2611d4253e",
+  "parentEngineSha256": "6636f8cac3a246719ea6c94646d9f9f2e25d9aa3075282950dc3802c5a936591",
+  "candidateEngineSha256": "c11f1d667c708b7fde24d343730296118dee3241b95025bfc8f3462f0a6d5988",
+  "maximumGameSeconds": 1200,
+  "rows": [
+    {
+      "klass": "guardian",
+      "seed": "r9-cast-fallback-fixed-guardian-1",
+      "parent": {
+        "time": 984.399999999762,
+        "status": "victory",
+        "casts": 1019,
+        "byClass": {
+          "guardian": 380,
+          "ranger": 357,
+          "arcanist": 282
+        },
+        "heroDamage": 183275.00512951074,
+        "aiDeaths": 96
+      },
+      "candidate": {
+        "time": 1124.0333333329684,
+        "status": "defeat",
+        "casts": 1418,
+        "byClass": {
+          "guardian": 513,
+          "ranger": 499,
+          "arcanist": 406
+        },
+        "heroDamage": 280273.56875789526,
+        "aiDeaths": 103
+      }
+    },
+    {
+      "klass": "guardian",
+      "seed": "r9-cast-fallback-fixed-guardian-2",
+      "parent": {
+        "time": 1121.6999999996372,
+        "status": "victory",
+        "casts": 1285,
+        "byClass": {
+          "guardian": 481,
+          "ranger": 449,
+          "arcanist": 355
+        },
+        "heroDamage": 253155.07353345258,
+        "aiDeaths": 91
+      },
+      "candidate": {
+        "time": 1121.4333333329707,
+        "status": "victory",
+        "casts": 1237,
+        "byClass": {
+          "guardian": 498,
+          "ranger": 422,
+          "arcanist": 317
+        },
+        "heroDamage": 223278.13100040698,
+        "aiDeaths": 100
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r9-cast-fallback-fixed-ranger-1",
+      "parent": {
+        "time": 1000.6666666664139,
+        "status": "victory",
+        "casts": 1136,
+        "byClass": {
+          "guardian": 422,
+          "ranger": 362,
+          "arcanist": 352
+        },
+        "heroDamage": 229764.92165554798,
+        "aiDeaths": 94
+      },
+      "candidate": {
+        "time": 874.1333333331957,
+        "status": "victory",
+        "casts": 984,
+        "byClass": {
+          "guardian": 372,
+          "ranger": 348,
+          "arcanist": 264
+        },
+        "heroDamage": 175864.58532378916,
+        "aiDeaths": 83
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r9-cast-fallback-fixed-ranger-2",
+      "parent": {
+        "time": 937.533333333138,
+        "status": "victory",
+        "casts": 930,
+        "byClass": {
+          "guardian": 350,
+          "ranger": 301,
+          "arcanist": 279
+        },
+        "heroDamage": 160972.27808688776,
+        "aiDeaths": 103
+      },
+      "candidate": {
+        "time": 1042.1999999997095,
+        "status": "defeat",
+        "casts": 1159,
+        "byClass": {
+          "guardian": 471,
+          "ranger": 365,
+          "arcanist": 323
+        },
+        "heroDamage": 227498.83654829845,
+        "aiDeaths": 95
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r9-cast-fallback-fixed-arcanist-1",
+      "parent": {
+        "time": 880.9999999998561,
+        "status": "victory",
+        "casts": 941,
+        "byClass": {
+          "guardian": 357,
+          "ranger": 319,
+          "arcanist": 265
+        },
+        "heroDamage": 163481.83766972402,
+        "aiDeaths": 80
+      },
+      "candidate": {
+        "time": 825.3999999999066,
+        "status": "victory",
+        "casts": 911,
+        "byClass": {
+          "guardian": 353,
+          "ranger": 312,
+          "arcanist": 246
+        },
+        "heroDamage": 168976.2898979383,
+        "aiDeaths": 86
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r9-cast-fallback-fixed-arcanist-2",
+      "parent": {
+        "time": 1056.1333333330301,
+        "status": "defeat",
+        "casts": 1156,
+        "byClass": {
+          "guardian": 455,
+          "ranger": 390,
+          "arcanist": 311
+        },
+        "heroDamage": 233771.3926485486,
+        "aiDeaths": 113
+      },
+      "candidate": {
+        "time": 1009.0999999997396,
+        "status": "victory",
+        "casts": 1087,
+        "byClass": {
+          "guardian": 396,
+          "ranger": 365,
+          "arcanist": 326
+        },
+        "heroDamage": 202303.64818274745,
+        "aiDeaths": 84
+      }
+    }
+  ],
+  "summary": {
+    "parent": {
+      "time": 5981.433333331838,
+      "casts": 6467,
+      "heroDamage": 1224420.5087236718,
+      "aiDeaths": 577,
+      "completed": 6,
+      "castsPerAiMinute": 7.207859877511652,
+      "heroDamagePerAiMinute": 1364.6901898920303,
+      "deathsPerAiMinute": 0.6431011518979779
+    },
+    "candidate": {
+      "time": 5996.29999999849,
+      "casts": 6796,
+      "heroDamage": 1278195.0597110756,
+      "aiDeaths": 551,
+      "completed": 6,
+      "castsPerAiMinute": 7.5557705029231474,
+      "heroDamagePerAiMinute": 1421.093073741471,
+      "deathsPerAiMinute": 0.6125999922175772
+    }
+  },
+  "limitations": "Both AI teams use the same policy; passive human, six paired games only. More casts or damage are not proof of overall difficulty or optimal spell choice."
+}
