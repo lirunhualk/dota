@@ -1449,3 +1449,22 @@ button {
 @media (min-width: 601px) and (max-width: 1200px) {
   .command-hint { gap: 7px; }
 }
+
+/* Passive target readout. Its overlay must never steal combat/minimap clicks. */
+.target-inspection {
+  position:absolute;top:64px;right:16px;width:min(248px,32vw);padding:10px 11px;
+  border:1px solid rgba(255,119,93,.42);border-radius:10px 3px 10px 3px;
+  background:rgba(8,15,12,.92);color:#dbe5da;pointer-events:none;
+  font-size:11px;box-shadow:0 8px 20px rgba(0,0,0,.24);
+}
+.inspection-heading { display:flex;flex-direction:column;gap:3px;margin-bottom:5px; }
+.inspection-heading span { color:#ff9f89;font-size:10px; }
+.inspection-heading b { font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.inspection-health { height:16px;margin-bottom:6px; }
+.inspection-health>span { background:#c5614c; }
+.inspection-stats { display:flex;gap:4px 9px;flex-wrap:wrap; }
+.inspection-range { margin-top:4px;color:#bac4b9; }
+.inspection-advice { margin-top:5px;color:#f0d68b; }
+.target-inspection.last-hit-ready { border-color:#f0d68b; }
+@media(min-width:601px) and (max-width:1200px){ .target-inspection{top:126px;} }
+@media(max-width:600px){ .target-inspection{top:96px;right:5px;width:min(210px,60vw);padding:6px;font-size:10px;} }

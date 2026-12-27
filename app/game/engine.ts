@@ -878,6 +878,37 @@ const inAttackRange = (
 const lateGameSiegeMultiplier = (time: number): number =>
   1 + clamp((time - 480) / 240, 0, 4);
 
+const heroPhysicalAttackRaw = (state:GameState,hero:HeroState,target:TargetableEntity):number =>
+  hero.stats.attackDamage * ((target.kind==="tower"||target.kind==="core")?lateGameSiegeMultiplier(state.time):1);
+
+export interface PlayerAttackPreview {
+  damage:number;
+  edgeDistance:number;
+  range:number;
+  inRange:boolean;
+  cooldown:number;
+  blocked:"shielded-core"|"dead-player"|"stunned"|"match-ended"|null;
+  lethal:boolean;
+  canAttackNow:boolean;
+}
+
+/** Read-only estimate of exactly one current ordinary physical hit. It does
+ * not predict a future target location/health or issue an attack. */
+export function previewPlayerAttack(state:GameState,targetId:EntityId):PlayerAttackPreview|null{
+  const hero=state.heroes.find(c=>c.id===state.playerHeroId),target=findEntity(state,targetId);
+  if(!hero||!target||!target.alive||target.team===hero.team)return null;
+  const shielded=target.kind==="core"&&target.shielded;
+  const blocked=state.status!=="playing"?"match-ended":!hero.alive?"dead-player":shielded?"shielded-core":isStunned(hero)?"stunned":null;
+  const armor=target.kind==="hero"?target.stats.armor:target.armor;
+  const shields=target.kind==="hero"?target.statuses.filter(x=>x.type==="shield").reduce((sum,x)=>sum+x.magnitude,0):0;
+  const damage=shielded?0:Math.max(0,damageAfterArmor(heroPhysicalAttackRaw(state,hero,target),armor)-shields);
+  const edgeDistance=Math.max(0,distance(hero.position,target.position)-hero.radius-target.radius);
+  const inRange=inAttackRange(hero.position,hero.stats.attackRange,target,hero.radius);
+  const cooldown=Math.max(0,hero.attackCooldown);
+  return {damage,edgeDistance,range:hero.stats.attackRange,inRange,cooldown,blocked,
+    lethal:damage>0&&damage>=target.health,canAttackNow:!blocked&&inRange&&cooldown===0};
+}
+
 const performHeroAttack = (
   state: GameState,
   hero: HeroState,
@@ -889,14 +920,10 @@ const performHeroAttack = (
     sourcePosition: cloneVec(hero.position), targetPosition: cloneVec(target.position),
     sourceTeam: hero.team, attackStyle: hero.heroClass === "guardian" ? "melee" : hero.heroClass === "ranger" ? "arrow" : "orb",
   });
-  const structureMultiplier =
-    target.kind === "tower" || target.kind === "core"
-      ? lateGameSiegeMultiplier(state.time)
-      : 1;
   const dealt = applyDamage(
     state,
     target,
-    hero.stats.attackDamage * structureMultiplier,
+    heroPhysicalAttackRaw(state,hero,target),
     hero.id,
     "physical",
   );

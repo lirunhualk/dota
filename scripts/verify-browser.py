@@ -103,13 +103,33 @@ def main():
             if args.artifacts:
                 args.artifacts.mkdir(parents=True,exist_ok=True)
                 page.screenshot(path=str(args.artifacts/f"combat-{width}.png"))
+            # Inspect a known stationary enemy tower by moving the minimap
+            # camera, then actual locked hover. No command just from pointing.
+            mm=page.get_by_test_id("minimap").bounding_box()
+            locked_click(mm["x"]+mm["width"]*2080/3200,mm["y"]+mm["height"]*815/2200)
+            page.wait_for_timeout(150)
+            cam=snap()["camera"];tx=2080-cam["x"]+width/2;ty=815-cam["y"]+height/2
+            point(tx,ty)
+            inspection=page.get_by_test_id("target-inspection")
+            expect(inspection).to_contain_text("中路外塔",timeout=3000)
+            expect(inspection).to_contain_text("需要接近")
+            assert snap()["order"]["type"]=="idle" and snap()["inspection"]["kind"]=="tower"
+            if args.artifacts: page.screenshot(path=str(args.artifacts/f"target-info-{width}.png"))
+            locked_click(tx,ty,"right")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='attack'")
+            btn=page.get_by_test_id("pause-toggle").bounding_box();point(btn["x"]+btn["width"]/2,btn["y"]+btn["height"]/2)
+            expect(inspection).to_contain_text("攻击目标",timeout=3000)
+            page.keyboard.press("s")
+            page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='idle'")
+            expect(inspection).not_to_be_visible(timeout=3000)
+            page.keyboard.press("Space")
             # Always escapable: browser lock released, ordinary absolute mouse edge pan works.
             page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null")
             page.wait_for_function("!window.__TRILANE_TEST__.snapshot().pointerLocked")
             page.mouse.move(width-1,height/2);page.wait_for_timeout(300);a=snap();page.wait_for_timeout(300);c=snap();assert c["camera"]["x"]>a["camera"]["x"]+80
             page.mouse.move(width/2,height/2);page.wait_for_timeout(100);a=snap();page.wait_for_timeout(200);c=snap();assert abs(a["camera"]["x"]-c["camera"]["x"])<3
             assert not errors,errors
-            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
+            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"targetHoverAndActiveInspection":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
             page.close()
         print(json.dumps({"chromium":b.version,"results":results},ensure_ascii=False,indent=2),flush=True);b.close()
 

@@ -21,6 +21,8 @@ import {
   issueAttack,
   issueAttackMove,
   issueMove,
+  previewPlayerAttack,
+  type PlayerAttackPreview,
   stepGame,
   stopHero,
 } from "./game/engine";
@@ -46,6 +48,7 @@ import type {
   HeroState,
   ShopItemId,
   Team,
+  TargetableEntity,
   Vec2,
 } from "./game/types";
 
@@ -70,6 +73,7 @@ interface TestBridge {
     cursor: Vec2 | null;
     pointerLocked: boolean;
     order: UnitOrder | null;
+    inspection: TargetInspection | null;
     visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
     player: {
       position: Vec2;
@@ -155,6 +159,45 @@ const LANE_LABELS = {
   mid: "中路",
   bottom: "下路",
 } as const;
+
+interface TargetInspection {
+  id:string;kind:TargetableEntity["kind"];name:string;team:Team;
+  health:number;maxHealth:number;armor:number;attack:number|null;
+  source:"hover"|"order";preview:PlayerAttackPreview;
+}
+
+function inspectTarget(state:GameState,mouseWorld:Vec2|null):TargetInspection|null{
+  const hero=getPlayer(state);
+  if(!hero?.alive||state.status!=="playing")return null;
+  const hover=mouseWorld?pickEnemy(state,mouseWorld,32):undefined;
+  const activeId=(hero.order.type==="attack"||hero.order.type==="attackMove")?hero.order.targetId:undefined;
+  const target=hover??(activeId?[...state.heroes,...state.creeps,...state.towers,...state.cores]
+    .find(e=>e.id===activeId&&e.alive&&e.team!==hero.team):undefined);
+  if(!target)return null;
+  const preview=previewPlayerAttack(state,target.id);if(!preview)return null;
+  const name=target.kind==="hero"?`${target.name} · ${HERO_CLASSES[target.heroClass].name} Lv.${target.level}`:
+    target.kind==="tower"?`${LANE_LABELS[target.lane]}${target.tier===1?"外塔":"内塔"}`:
+    target.kind==="core"?`${TEAM_LABELS[target.team]}核心`:
+    `${LANE_LABELS[target.lane]}${{melee:"近战兵",ranged:"远程兵",siege:"攻城兵"}[target.creepType]}`;
+  return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
+    armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
+    source:hover?"hover":"order",preview};
+}
+
+function TargetInspectionPanel({info,paused}:{info:TargetInspection;paused:boolean}){
+  const view=info.preview;
+  const blocked=view.blocked==="shielded-core"?"核心仍受内塔护盾保护":view.blocked==="stunned"?"你的英雄被眩晕":view.blocked==="dead-player"?"英雄尚未复活":view.blocked==="match-ended"?"比赛已结束":null;
+  const ready=info.kind==="creep"&&view.lethal&&!blocked;
+  return <aside className={`target-inspection${ready?" last-hit-ready":""}`} data-testid="target-inspection" data-target-id={info.id} aria-label="敌方单位信息">
+    <div className="inspection-heading"><span>{info.source==="hover"?"鼠标指向":"攻击目标"} · 敌方</span><b>{info.name}</b></div>
+    <div className="status-bar inspection-health"><span style={{width:`${percent(info.health,info.maxHealth)}%`}}/><b>{Math.ceil(info.health)} / {Math.round(info.maxHealth)}</b></div>
+    <div className="inspection-stats"><span>护甲 {info.armor.toFixed(1)}</span>{info.attack!==null&&<span>攻击 {Math.round(info.attack)}</span>}<span>你的普攻 ≈ {view.damage.toFixed(1)}</span></div>
+    <div className="inspection-range">距离 {Math.ceil(view.edgeDistance)} / 射程 {Math.round(view.range)} · {view.inRange?"已在射程内":"需要接近"}</div>
+    <div className="inspection-advice" data-testid="target-readiness">{paused?"暂停中 · ":""}{blocked??(ready?
+      (view.canAttackNow?"当前一击可补刀":"一击可补刀，"+(view.inRange?`等普攻 ${view.cooldown.toFixed(1)} 秒`:"需进入射程")):
+      view.cooldown>0?`普攻冷却 ${view.cooldown.toFixed(1)} 秒`:"普攻可用 · 以实际命中为准")}</div>
+  </aside>;
+}
 
 const formatTime = (seconds: number): string => {
   const whole = Math.max(0, Math.floor(seconds));
@@ -257,6 +300,7 @@ export function MobaGame() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+  const [inspection,setInspection]=useState<TargetInspection|null>(null);
 
   const stateRef = useRef<GameState | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -360,6 +404,7 @@ export function MobaGame() {
         cameraRef.current = { ...nextPlayer.position };
       }
       mouseWorldRef.current = null;
+      setInspection(null);
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
       combatVisualsRef.current=[];
@@ -633,7 +678,10 @@ export function MobaGame() {
 
       if (now - lastUiUpdate > 100) {
         lastUiUpdate = now;
-        if (state) setGameState(snapshotForUi(state));
+        if (state) {
+          setGameState(snapshotForUi(state));
+          setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current));
+        }
       }
       animationFrame = window.requestAnimationFrame(frame);
     };
@@ -786,6 +834,7 @@ export function MobaGame() {
           cursor:mouseScreenRef.current?{...mouseScreenRef.current}:null,
           pointerLocked:pointerLockedRef.current,
           order:currentPlayer?{...currentPlayer.order,...(currentPlayer.order.destination?{destination:{...currentPlayer.order.destination}}:{})}:null,
+          inspection:modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current),
           visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
           player: currentPlayer
             ? {
@@ -1131,6 +1180,8 @@ export function MobaGame() {
           </button>
         </div>
 
+        {inspection&&!shopOpen&&!helpOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused}/>}
+
         <div className="event-feed" aria-live="polite">
           {feed.map((entry) => (
             <div className="event-message" key={entry.id}>
@@ -1209,7 +1260,7 @@ export function MobaGame() {
               </div>
               <div className="gold-line">
                 <span aria-hidden="true">◆</span>
-                {Math.floor(player.gold)} 金币
+                {Math.floor(player.gold)} 金币 · 补刀 {player.lastHitCount}
               </div>
             </div>
           </section>

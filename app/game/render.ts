@@ -684,6 +684,15 @@ const drawIntent = (
       .find(entity=>entity.id===player.order.targetId&&entity.alive&&entity.team!==player.team);
     if(active&&!(active.kind==="core"&&active.shielded))targetMarker(active);
   }
+  if(!intent.aiming&&intent.mouseWorld&&state.status==="playing"){
+    const hovered=pickEnemy(state,intent.mouseWorld,32);
+    if(hovered&&hovered.id!==player.order.targetId){
+      const screen=worldToScreen(hovered.position,camera,viewport);
+      context.save();context.strokeStyle=hovered.kind==="core"&&hovered.shielded?"#b5bec5":"#ffb099";
+      context.lineWidth=2;context.setLineDash([4,4]);
+      context.beginPath();context.arc(screen.x,screen.y,hovered.radius+7,0,Math.PI*2);context.stroke();context.restore();
+    }
+  }
   if(intent.aiming==="attackMove"&&intent.mouseWorld){
     const target=pickEnemy(state,intent.mouseWorld,32);
     if(target?.kind==="core"&&target.shielded){

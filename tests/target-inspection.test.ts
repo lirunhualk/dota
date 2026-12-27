@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {createGameState,drainEvents,issueAttack,previewPlayerAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
+import {pickEnemy} from "../app/game/render";
+
+const fixture=()=>{
+  const state=createGameState("ranger","inspection"),hero=state.heroes.find(h=>h.isPlayer)!;
+  for(const h of state.heroes)h.aiDecisionRemaining=999;
+  const creep=state.creeps.find(c=>c.team!==hero.team)!;
+  for(const c of state.creeps){c.attackCooldown=999;c.moveSpeed=0;}
+  for(const t of state.towers)t.attackCooldown=999;
+  creep.position={x:hero.position.x+100,y:hero.position.y};
+  creep.armor=6;creep.health=30;hero.stats.attackDamage=54;hero.attackCooldown=0;
+  drainEvents(state);
+  return {state,hero,creep};
+};
+
+test("read-only creep inspection matches the actual armored hit and last-hit payout",()=>{
+  const {state,hero,creep}=fixture(),before=JSON.stringify(state);
+  const preview=previewPlayerAttack(state,creep.id)!;
+  assert.equal(JSON.stringify(state),before);
+  assert.ok(preview.damage>30&&preview.lethal&&preview.inRange&&preview.canAttackNow);
+  const gold=hero.gold,lastHits=hero.lastHitCount;
+  assert.equal(issueAttack(state,creep.id).ok,true);stepGame(state,FIXED_STEP_SECONDS);
+  const hit=drainEvents(state).find(e=>e.type==="damage"&&e.sourceId===hero.id&&e.targetId===creep.id);
+  assert.ok(hit?.type==="damage");assert.equal(hit.amount,preview.damage);
+  assert.equal(hero.lastHitCount,lastHits+1);assert.ok(hero.gold>=gold+creep.goldReward);
+  assert.equal(previewPlayerAttack(state,creep.id),null);
+});
+
+test("inspection respects actual reach, cooldown, shields, stun, dead and protected core",()=>{
+  const {state,hero,creep}=fixture();
+  const reach=hero.stats.attackRange+hero.radius+creep.radius;
+  creep.position={x:hero.position.x+reach,y:hero.position.y};
+  assert.ok(previewPlayerAttack(state,creep.id)?.inRange);
+  creep.position.x+=.01;assert.equal(previewPlayerAttack(state,creep.id)?.inRange,false);
+  creep.position.x-=.01;hero.attackCooldown=.7;
+  assert.equal(previewPlayerAttack(state,creep.id)?.canAttackNow,false);assert.equal(previewPlayerAttack(state,creep.id)?.cooldown,.7);
+  hero.attackCooldown=0;hero.statuses=[{type:"stun",remaining:1,magnitude:1,sourceId:"controlled"}];
+  assert.equal(previewPlayerAttack(state,creep.id)?.blocked,"stunned");hero.statuses=[];
+  const core=state.cores.find(c=>c.team!==hero.team)!;assert.equal(previewPlayerAttack(state,core.id)?.blocked,"shielded-core");assert.equal(previewPlayerAttack(state,core.id)?.damage,0);
+  core.shielded=false;state.time=720;assert.ok(previewPlayerAttack(state,core.id)!.damage>0);
+  const target=state.heroes.find(c=>c.team!==hero.team)!;
+  target.stats.armor=-10;target.statuses=[{type:"shield",remaining:2,magnitude:20,sourceId:"controlled"}];
+  const shielded=previewPlayerAttack(state,target.id)!.damage;target.statuses=[];assert.ok(Math.abs(previewPlayerAttack(state,target.id)!.damage-shielded-20)<1e-9);
+  hero.alive=false;assert.equal(previewPlayerAttack(state,creep.id)?.blocked,"dead-player");
+  assert.equal(previewPlayerAttack(state,hero.id),null);
+});
+
+test("visible hover uses the same enemy hit-test as attack and ignores dead units",()=>{
+  const {state,creep}=fixture();assert.equal(pickEnemy(state,creep.position,32)?.id,creep.id);
+  creep.alive=false;assert.notEqual(pickEnemy(state,creep.position,32)?.id,creep.id);
+});
