@@ -1,4 +1,4 @@
-import {previewEnemyTowerThreat} from "./engine";
+import {previewEnemyTowerThreat,previewPlayerAbility,type PlayerAbilityPreview} from "./engine";
 import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
 import {
   CORE_POSITIONS,
@@ -9,6 +9,7 @@ import {
   TEAM_SPAWNS,
 } from "./config";
 import type {
+  AbilitySlot,
   AimMode,
   CoreState,
   CreepState,
@@ -706,66 +707,40 @@ const drawIntent = (
     else destinationMarker(intent.mouseWorld,true,true);
   }
   if (intent.aiming && intent.aiming!=="attackMove" && intent.mouseWorld) {
-    const ability =
-      HERO_CLASSES[player.heroClass].abilities[intent.aiming];
-    const offset = {
-      x: intent.mouseWorld.x - player.position.x,
-      y: intent.mouseWorld.y - player.position.y,
-    };
-    const offsetLength = Math.hypot(offset.x, offset.y);
-    const scaleToRange =
-      offsetLength > ability.range && offsetLength > 0
-        ? ability.range / offsetLength
-        : 1;
-    const targetWorld = {
-      x: player.position.x + offset.x * scaleToRange,
-      y: player.position.y + offset.y * scaleToRange,
-    };
-    const target = worldToScreen(targetWorld, camera, viewport);
+    const preview = previewAbilityAtPoint(state, intent.aiming, intent.mouseWorld);
+    if (!preview) return;
+    const color = preview.valid ? "#a8edbf" : "#ff8978";
+    const target = worldToScreen(preview.position ?? intent.mouseWorld, camera, viewport);
     context.save();
-    context.strokeStyle = "rgba(240, 214, 139, .8)";
-    context.fillStyle = "rgba(240, 214, 139, .08)";
-    context.lineWidth = 2;
+    // Exact range, including the actual radius of a unit target.
+    context.strokeStyle = color;
+    context.lineWidth = 1.5;
+    context.globalAlpha = .55;
     context.setLineDash([5, 4]);
-    if (player.heroClass === "ranger" && intent.aiming === "Q") {
-      context.lineWidth = Math.max(4, ability.radius * 2);
-      context.globalAlpha = 0.18;
-      context.beginPath();
-      context.moveTo(playerScreen.x, playerScreen.y);
-      context.lineTo(target.x, target.y);
-      context.stroke();
-      context.globalAlpha = 1;
-      context.lineWidth = 2;
-      context.beginPath();
-      context.moveTo(playerScreen.x, playerScreen.y);
-      context.lineTo(target.x, target.y);
-      context.stroke();
+    context.beginPath();context.arc(playerScreen.x,playerScreen.y,preview.range,0,Math.PI*2);context.stroke();
+    context.globalAlpha = 1;
+    if (!preview.valid) {
+      // In particular, never show a clamped green/gold endpoint when the
+      // actual out-of-range click will be rejected.
+      context.setLineDash([]);
+      context.lineWidth = 2.5;
+      context.beginPath();context.moveTo(target.x-9,target.y-9);context.lineTo(target.x+9,target.y+9);
+      context.moveTo(target.x+9,target.y-9);context.lineTo(target.x-9,target.y+9);context.stroke();
+    } else if (preview.beamEnd) {
+      const end = worldToScreen(preview.beamEnd,camera,viewport);
+      context.setLineDash([]);
+      context.lineCap="round";context.lineWidth=Math.max(4,preview.radius*2);
+      context.globalAlpha=.16;context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);
+      context.lineTo(end.x,end.y);context.stroke();
+      context.globalAlpha=1;context.lineWidth=2;context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);
+      context.lineTo(end.x,end.y);context.stroke();
     } else {
-      context.beginPath();
-      context.arc(
-        target.x,
-        target.y,
-        ability.radius > 0
-          ? ability.radius
-          : ability.targetMode === "unit"
-            ? 24
-            : 13,
-        0,
-        Math.PI * 2,
-      );
-      context.fill();
-      context.stroke();
+      context.fillStyle="rgba(168,237,191,.10)";
+      context.lineWidth=2;
+      const radius=preview.targetRadius!==undefined?preview.targetRadius+7:Math.max(13,preview.radius);
+      context.beginPath();context.arc(target.x,target.y,radius,0,Math.PI*2);
+      context.fill();context.stroke();
     }
-    context.globalAlpha = 0.45;
-    context.beginPath();
-    context.arc(
-      playerScreen.x,
-      playerScreen.y,
-      ability.range,
-      0,
-      Math.PI * 2,
-    );
-    context.stroke();
     context.restore();
   }
 };
@@ -977,3 +952,17 @@ export const pickEnemy = (
       ),
   )[0];
 };
+
+
+/** Same pointer selection for confirmation and preview. Unit abilities
+ * cannot target a building and use the native click hit radius. */
+export function abilityPointerTarget(state: GameState, slot: AbilitySlot, point: Vec2): Vec2 | string | undefined {
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(!hero)return undefined;
+  return HERO_CLASSES[hero.heroClass].abilities[slot].targetMode==="unit"
+    ? pickEnemy(state,point,55,true)?.id : point;
+}
+
+export function previewAbilityAtPoint(state: GameState, slot: AbilitySlot, point: Vec2): PlayerAbilityPreview | null {
+  return previewPlayerAbility(state,slot,abilityPointerTarget(state,slot,point));
+}

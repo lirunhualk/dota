@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--chromium",default=None)
     parser.add_argument("--artifacts",type=Path,default=None)
     args=parser.parse_args()
+    if args.artifacts:args.artifacts.mkdir(parents=True,exist_ok=True)
     with sync_playwright() as pl:
         b=pl.chromium.launch(executable_path=args.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
         results=[]
@@ -94,7 +95,33 @@ def main():
             page.keyboard.press("Space");page.wait_for_timeout(100)
             ss=snap();world=ss["player"]["position"];cam=ss["camera"]
             x=world["x"]-cam["x"]+width/2+90;y=world["y"]-cam["y"]+height/2
+            # R8: invalid E ground click must not masquerade as a clamped
+            # cast; a nearby Q aim must show the full native ray.
+            px=x-90;py=y
+            options=[(px+360,py),(px-360,py),(px,py-360),(px,py+360)]
+            far=next(((fx,fy) for fx,fy in options if 40<fx<width-40 and 40<fy<height-40
+                      and page.evaluate("([x,y])=>document.elementFromPoint(x,y)===document.querySelector('.battle-canvas')",[fx,fy])),None)
+            assert far is not None,(px,py,width,height)
+            page.keyboard.press("e");point(*far)
+            status=page.get_by_test_id("ability-aim-validity")
+            expect(status).to_contain_text("超出施法距离",timeout=3000)
+            banner=page.get_by_test_id("targeting-status").bounding_box()
+            assert banner and 0<=banner["x"] and 70<=banner["y"]<height/3 and banner["x"]+banner["width"]<=width,banner
+            assert page.get_by_test_id("targeting-status").evaluate("e=>getComputedStyle(e).pointerEvents")=="none"
+            preview=snap()["abilityAim"];assert not preview["valid"] and preview["range"]==300,preview
+            if args.artifacts:page.screenshot(path=str(args.artifacts/f"aim-invalid-{width}.png"))
+            before=snap()["player"]["position"]
+            locked_click(*far);expect(status).to_contain_text("超出施法距离")
+            assert snap()["player"]["position"]==before,"invalid E moved hero"
+            assert not any(v["kind"]=="dash" for v in snap()["visuals"])
+            locked_click(*far,"right")
+            expect(page.get_by_test_id("targeting-status")).to_have_count(0)
             page.keyboard.press("q");expect(page.get_by_test_id("targeting-status")).to_be_visible()
+            point(x,y);expect(status).to_contain_text("可施放",timeout=3000)
+            assert not page.get_by_text("目标位置超出施法距离",exact=True).is_visible(),"old rejection toast obscures new valid aim"
+            preview=snap()["abilityAim"];assert preview["valid"] and preview["beamEnd"],preview
+            assert abs(math.hypot(preview["beamEnd"]["x"]-world["x"],preview["beamEnd"]["y"]-world["y"])-720)<.1,preview
+            if args.artifacts:page.screenshot(path=str(args.artifacts/f"aim-valid-{width}.png"))
             locked_click(x,y)
             page.wait_for_timeout(100);ss=snap();assert any(v["kind"]=="beam" for v in ss["visuals"]),ss
             assert any(math.hypot(v["to"]["x"]-v["from"]["x"],v["to"]["y"]-v["from"]["y"])>700 for v in ss["visuals"] if v["kind"]=="beam")
@@ -142,7 +169,7 @@ def main():
             page.mouse.move(width-1,height/2);page.wait_for_timeout(300);a=snap();page.wait_for_timeout(300);c=snap();assert c["camera"]["x"]>a["camera"]["x"]+80
             page.mouse.move(width/2,height/2);page.wait_for_timeout(100);a=snap();page.wait_for_timeout(200);c=snap();assert abs(a["camera"]["x"]-c["camera"]["x"])<3
             assert not errors,errors
-            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"targetHoverAndActiveInspection":True,"towerRangeAndWarning":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
+            results.append({"viewport":[width,height],"clockRatio":change/elapsed,"nativeLock":True,"relativeCursorClamped":True,"edgeScrollWhileStationary":True,"nativeLockedButtonsMinimapRightClick":True,"attackMoveAndMinimapVerified":True,"skillBeamCast":True,"invalidAbilityClickRejected":True,"nativeFullRayPreview":True,"visibleAimBanner":True,"targetHoverAndActiveInspection":True,"towerRangeAndWarning":True,"escapeUnlock":True,"unlockedEdgeScroll":True,"errors":errors})
             page.close()
         print(json.dumps({"chromium":b.version,"results":results},ensure_ascii=False,indent=2),flush=True);b.close()
 

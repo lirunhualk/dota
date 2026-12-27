@@ -26,10 +26,13 @@ import {
   playerTowerThreat,
   type PlayerTowerThreat,
   type PlayerAttackPreview,
+  type PlayerAbilityPreview,
   stepGame,
   stopHero,
 } from "./game/engine";
 import {
+  abilityPointerTarget,
+  previewAbilityAtPoint,
   minimapToWorld,
   pickEnemy,
   renderBattle,
@@ -77,6 +80,7 @@ interface TestBridge {
     pointerLocked: boolean;
     order: UnitOrder | null;
     inspection: TargetInspection | null;
+    abilityAim: PlayerAbilityPreview | null;
     visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
     player: {
       position: Vec2;
@@ -313,6 +317,7 @@ export function MobaGame() {
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [inspection,setInspection]=useState<TargetInspection|null>(null);
+  const [abilityAim,setAbilityAim]=useState<PlayerAbilityPreview|null>(null);
 
   const stateRef = useRef<GameState | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -488,7 +493,10 @@ export function MobaGame() {
         setAiming(null);
         return;
       }
-      setAiming(slot);
+      // A new aim supersedes a previous attempt's transient rejection.
+      if(toastTimerRef.current!==null){window.clearTimeout(toastTimerRef.current);toastTimerRef.current=null;}
+      setToast(null);
+      aimingRef.current=slot;setAbilityAim(null);setAiming(slot);
     },
     [notify, perform],
   );
@@ -693,6 +701,8 @@ export function MobaGame() {
         if (state) {
           setGameState(snapshotForUi(state));
           setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current));
+          const aim=aimingRef.current,point=mouseWorldRef.current;
+          setAbilityAim(!modalOpenRef.current&&aim&&aim!=="attackMove"&&point?previewAbilityAtPoint(state,aim,point):null);
         }
       }
       animationFrame = window.requestAnimationFrame(frame);
@@ -847,6 +857,8 @@ export function MobaGame() {
           pointerLocked:pointerLockedRef.current,
           order:currentPlayer?{...currentPlayer.order,...(currentPlayer.order.destination?{destination:{...currentPlayer.order.destination}}:{})}:null,
           inspection:modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current),
+          abilityAim:!modalOpenRef.current&&aimingRef.current&&aimingRef.current!=="attackMove"&&mouseWorldRef.current
+            ?previewAbilityAtPoint(state,aimingRef.current,mouseWorldRef.current):null,
           visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
           player: currentPlayer
             ? {
@@ -947,17 +959,12 @@ export function MobaGame() {
     const currentPlayer = getPlayer(state);
     if (!currentPlayer) return;
     const ability = HERO_CLASSES[currentPlayer.heroClass].abilities[slot];
-    let result: CommandResult;
-    if (ability.targetMode === "unit") {
-      const target = pickEnemy(state, position.world, 55, true);
-      if (!target) {
-        notify("请点击一个敌方单位");
-        return;
-      }
-      result = castAbility(state, slot, target.id);
-    } else {
-      result = castAbility(state, slot, position.world);
+    const target=abilityPointerTarget(state,slot,position.world);
+    if(target===undefined){
+      notify("请点击一个敌方单位");
+      return;
     }
+    const result=castAbility(state,slot,target);
     if (perform(result, result.ok ? `施放 ${ability.name}` : undefined)) {
       setAiming(null);
     }
@@ -1216,6 +1223,11 @@ export function MobaGame() {
           <div className="targeting-banner" data-testid="targeting-status">
             {aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
             右键或 Esc 取消
+            {aiming!=="attackMove"&&abilityAim&&(
+              <span data-testid="ability-aim-validity" className={abilityAim.valid?"aim-valid":"aim-invalid"}>
+                {abilityAim.valid?" · ✓ 可施放":` · × ${abilityAim.reason}`}
+              </span>
+            )}
           </div>
         )}
 

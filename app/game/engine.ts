@@ -1403,17 +1403,66 @@ const validateAbilityTarget = (
     const unit = abilityUnitTarget(state, hero, target);
     if (!unit) return { reason: "需要选择一个敌方单位" };
     if (distance(hero.position, unit.position) > ability.range + unit.radius) {
-      return { reason: "目标超出施法距离" };
+      return { unit, position: unit.position, reason: "目标超出施法距离" };
     }
     return { unit, position: unit.position };
   }
   const position = abilityTargetPosition(state, hero, target);
   if (!position) return { reason: "需要选择目标位置" };
   if (distance(hero.position, position) > ability.range + 0.01) {
-    return { reason: "目标位置超出施法距离" };
+    return { position, reason: "目标位置超出施法距离" };
   }
   return { position };
 };
+
+const abilityRayEnd = (hero: HeroState, position: Vec2, range: number): Vec2 =>
+  add(hero.position, scale(normalize(subtract(position, hero.position)), range));
+
+const abilityUnavailableReason = (state: GameState, hero: HeroState, slot: AbilitySlot): string | undefined => {
+  if (state.status !== "playing") return "比赛已经结束";
+  if (!hero.alive) return "英雄尚未复活";
+  if (isStunned(hero)) return "英雄正在被控制";
+  const ability = HERO_CLASSES[hero.heroClass].abilities[slot];
+  if (hero.cooldowns[slot] > 0) return "技能尚未冷却";
+  if (hero.mana < ability.manaCost) return "法力不足";
+  return undefined;
+};
+
+export interface PlayerAbilityPreview {
+  valid: boolean;
+  reason?: string;
+  position?: Vec2;
+  targetId?: EntityId;
+  targetRadius?: number;
+  /** Point-target range, or exact center range for a selected enemy unit. */
+  range: number;
+  radius: number;
+  beamEnd?: Vec2;
+}
+
+/** Read-only preview; use the identical target validation, resources and
+ * trajectory geometry as the native cast. Never convert an illegal click
+ * into a legal projected cast or spend mana during targeting. */
+export function previewPlayerAbility(
+  state: GameState, slot: AbilitySlot, target?: Vec2 | EntityId,
+): PlayerAbilityPreview | null {
+  const hero = playerHero(state);
+  if (!hero || !ABILITY_SLOTS.includes(slot)) return null;
+  const ability = HERO_CLASSES[hero.heroClass].abilities[slot];
+  const unavailable = abilityUnavailableReason(state, hero, slot);
+  const invalidPoint = typeof target === "object" && (!Number.isFinite(target.x) || !Number.isFinite(target.y));
+  const validation = invalidPoint ? { reason: "技能目标位置无效" } : validateAbilityTarget(state, hero, ability, target);
+  const reason = (invalidPoint ? validation.reason : unavailable) ?? validation.reason ??
+    (!validation.position ? "无效的技能目标" : undefined);
+  return {
+    valid: !reason, reason,
+    position: validation.position ? cloneVec(validation.position) : undefined,
+    targetId: validation.unit?.id, targetRadius: validation.unit?.radius,
+    range: ability.range + (validation.unit?.radius ?? 0), radius: ability.radius,
+    beamEnd: !reason && validation.position && hero.heroClass === "ranger" && slot === "Q"
+      ? abilityRayEnd(hero, validation.position, ability.range) : undefined,
+  };
+}
 
 const executeAbility = (
   state: GameState,
@@ -1480,8 +1529,7 @@ const executeAbility = (
 
   if (hero.heroClass === "ranger") {
     if (slot === "Q") {
-      const direction = normalize(subtract(position, hero.position));
-      const end = add(hero.position, scale(direction, ability.range));
+      const end = abilityRayEnd(hero, position, ability.range);
       for (const enemy of enemyUnits(state, hero.team)) {
         if (
           pointToSegmentDistance(enemy.position, hero.position, end) <=
@@ -1565,16 +1613,9 @@ const castAbilityForHero = (
   slot: AbilitySlot,
   target?: Vec2 | EntityId,
 ): CommandResult => {
-  if (state.status !== "playing") return { ok: false, reason: "比赛已经结束" };
-  if (!hero.alive) return { ok: false, reason: "英雄尚未复活" };
-  if (isStunned(hero)) return { ok: false, reason: "英雄正在被控制" };
+  const unavailable = abilityUnavailableReason(state, hero, slot);
+  if (unavailable) return { ok: false, reason: unavailable };
   const ability = HERO_CLASSES[hero.heroClass].abilities[slot];
-  if (hero.cooldowns[slot] > 0) {
-    return { ok: false, reason: "技能尚未冷却" };
-  }
-  if (hero.mana < ability.manaCost) {
-    return { ok: false, reason: "法力不足" };
-  }
   const validation = validateAbilityTarget(
     state,
     hero,

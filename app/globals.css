@@ -818,6 +818,11 @@ button {
   transform: translateX(-50%);
 }
 
+/* The passive cue must stay above battlefield paint and not intercept clicks. */
+.targeting-banner { top: 106px; z-index: 4; pointer-events: none; }
+.aim-valid { color: #a8edbf; }
+.aim-invalid { color: #ff8978; }
+
 .pause-banner {
   font-size: 14px;
   letter-spacing: 0.16em;
@@ -1324,6 +1329,8 @@ button {
     font-size: 9px;
     text-align: center;
   }
+
+  .targeting-banner { top: 106px; }
 
   .overlay {
     padding: 8px;
