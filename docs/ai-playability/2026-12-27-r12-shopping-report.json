@@ -1,0 +1,316 @@
+{
+  "protocol": "r12-midgame-shopping-six-pair-v1",
+  "parentCommit": "460f34edb3186e9256acde8c5a2e31cb8880bc2b",
+  "parentEngineSha256": "fc15f9d07d8ce786ac5ecdaed51b8e4b500179d275bc2ad6f698d98200a277e9",
+  "candidateEngineSha256": "dac463dcca79d2afd4637c16575a1d1cd70aa294cb425a1bb30880133c6707c0",
+  "gates": {
+    "completePairs": 6,
+    "minimumExposedGames": 3,
+    "minimumEquipmentIncreaseAt480": 1,
+    "minimumBuildingDamageRateRatio": 0.9,
+    "maximumDeathRateRatio": 1.1
+  },
+  "checks": {
+    "completePairs": true,
+    "exposure": false,
+    "equipment": false,
+    "buildingDamage": true,
+    "deaths": true
+  },
+  "passed": false,
+  "rows": [
+    {
+      "klass": "guardian",
+      "seed": "r12-shopping-fixed-guardian-1",
+      "parent": {
+        "time": 973.0333333331057,
+        "status": "victory",
+        "purchases": 44,
+        "buildingDamage": 19834.455722642506,
+        "heroDamage": 171076.99168172298,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 25,
+          "gold": 2566
+        },
+        "at480": {
+          "items": 28,
+          "gold": 2206
+        },
+        "deaths": 90
+      },
+      "candidate": {
+        "time": 973.0333333331057,
+        "status": "victory",
+        "purchases": 44,
+        "buildingDamage": 19834.455722642506,
+        "heroDamage": 171076.99168172298,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 25,
+          "gold": 2566
+        },
+        "at480": {
+          "items": 28,
+          "gold": 2206
+        },
+        "deaths": 90
+      }
+    },
+    {
+      "klass": "guardian",
+      "seed": "r12-shopping-fixed-guardian-2",
+      "parent": {
+        "time": 1079.9666666663418,
+        "status": "victory",
+        "purchases": 46,
+        "buildingDamage": 17918.289373069412,
+        "heroDamage": 242033.0046968187,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 23,
+          "gold": 1422
+        },
+        "at480": {
+          "items": 32,
+          "gold": 1698
+        },
+        "deaths": 92
+      },
+      "candidate": {
+        "time": 1079.9666666663418,
+        "status": "victory",
+        "purchases": 46,
+        "buildingDamage": 17918.289373069412,
+        "heroDamage": 242033.0046968187,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 23,
+          "gold": 1422
+        },
+        "at480": {
+          "items": 32,
+          "gold": 1698
+        },
+        "deaths": 92
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r12-shopping-fixed-ranger-1",
+      "parent": {
+        "time": 892.5666666665122,
+        "status": "defeat",
+        "purchases": 45,
+        "buildingDamage": 13903.387516880251,
+        "heroDamage": 167473.33359484532,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 28,
+          "gold": 2553
+        },
+        "at480": {
+          "items": 36,
+          "gold": 3068
+        },
+        "deaths": 86
+      },
+      "candidate": {
+        "time": 892.5666666665122,
+        "status": "defeat",
+        "purchases": 45,
+        "buildingDamage": 13903.387516880251,
+        "heroDamage": 167473.33359484532,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 28,
+          "gold": 2553
+        },
+        "at480": {
+          "items": 36,
+          "gold": 3068
+        },
+        "deaths": 86
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r12-shopping-fixed-ranger-2",
+      "parent": {
+        "time": 1135.1666666662916,
+        "status": "victory",
+        "purchases": 46,
+        "buildingDamage": 16209.75459208524,
+        "heroDamage": 257174.1735889821,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 29,
+          "gold": 3176
+        },
+        "at480": {
+          "items": 32,
+          "gold": 2162
+        },
+        "deaths": 98
+      },
+      "candidate": {
+        "time": 1135.1666666662916,
+        "status": "victory",
+        "purchases": 46,
+        "buildingDamage": 16209.75459208524,
+        "heroDamage": 257174.1735889821,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 29,
+          "gold": 3176
+        },
+        "at480": {
+          "items": 32,
+          "gold": 2162
+        },
+        "deaths": 98
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r12-shopping-fixed-arcanist-1",
+      "parent": {
+        "time": 862.5666666665395,
+        "status": "victory",
+        "purchases": 45,
+        "buildingDamage": 14295.260180428386,
+        "heroDamage": 169156.96776512807,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 26,
+          "gold": 1709
+        },
+        "at480": {
+          "items": 34,
+          "gold": 2309
+        },
+        "deaths": 77
+      },
+      "candidate": {
+        "time": 862.5666666665395,
+        "status": "victory",
+        "purchases": 45,
+        "buildingDamage": 14295.260180428386,
+        "heroDamage": 169156.96776512807,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 26,
+          "gold": 1709
+        },
+        "at480": {
+          "items": 34,
+          "gold": 2309
+        },
+        "deaths": 77
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r12-shopping-fixed-arcanist-2",
+      "parent": {
+        "time": 919.3999999998211,
+        "status": "victory",
+        "purchases": 44,
+        "buildingDamage": 17890.115801408698,
+        "heroDamage": 174606.79008549303,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 21,
+          "gold": 1611
+        },
+        "at480": {
+          "items": 28,
+          "gold": 2002
+        },
+        "deaths": 80
+      },
+      "candidate": {
+        "time": 919.3999999998211,
+        "status": "victory",
+        "purchases": 44,
+        "buildingDamage": 17890.115801408698,
+        "heroDamage": 174606.79008549303,
+        "returns": 0,
+        "returnsWithActualPurchase": 0,
+        "trips": [],
+        "at300": {
+          "items": 21,
+          "gold": 1611
+        },
+        "at480": {
+          "items": 28,
+          "gold": 2002
+        },
+        "deaths": 80
+      }
+    }
+  ],
+  "summary": {
+    "parent": {
+      "time": 5862.699999998612,
+      "purchases": 270,
+      "buildingDamage": 100051.2631865145,
+      "heroDamage": 1181521.2614129903,
+      "deaths": 523,
+      "returns": 0,
+      "returnsWithActualPurchase": 0,
+      "completed": 6,
+      "gamesExposed": 0,
+      "itemsAt300": 152,
+      "goldAt300": 13037,
+      "itemsAt480": 190,
+      "goldAt480": 13445,
+      "samplesAt480": 6,
+      "buildingDamagePerAiMinute": 113.771542334349,
+      "heroDamagePerAiMinute": 1343.5462175144216,
+      "deathsPerAiMinute": 0.594720293835177
+    },
+    "candidate": {
+      "time": 5862.699999998612,
+      "purchases": 270,
+      "buildingDamage": 100051.2631865145,
+      "heroDamage": 1181521.2614129903,
+      "deaths": 523,
+      "returns": 0,
+      "returnsWithActualPurchase": 0,
+      "completed": 6,
+      "gamesExposed": 0,
+      "itemsAt300": 152,
+      "goldAt300": 13037,
+      "itemsAt480": 190,
+      "goldAt480": 13445,
+      "samplesAt480": 6,
+      "buildingDamagePerAiMinute": 113.771542334349,
+      "heroDamagePerAiMinute": 1343.5462175144216,
+      "deathsPerAiMinute": 0.594720293835177
+    }
+  },
+  "limitations": "Six fixed passive-human matches, both AI teams share policy; one-second shopping state sampling, realized purchases are native events, no actual player winrate claim."
+}

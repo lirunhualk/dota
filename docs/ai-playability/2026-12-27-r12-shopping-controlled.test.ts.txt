@@ -1,0 +1,29 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {createGameState,stepGame,drainEvents,FIXED_STEP_SECONDS,CORE_POSITIONS,SHOP_ITEMS,SHOP_RADIUS} from "../app/game/engine";
+function fixture(){const state=createGameState("guardian","r12-shopping"),hero=state.heroes.find(h=>!h.isPlayer&&h.heroClass==="ranger")!,enemy=state.heroes.find(h=>h.team!==hero.team)!;
+  for(const h of state.heroes){h.alive=h===hero;h.aiDecisionRemaining=999;h.respawnRemaining=999;h.order={type:"idle"};}
+  for(const t of state.towers)t.alive=false;state.creeps=[];state.nextWaveAt=9999;state.time=240;const home=CORE_POSITIONS[hero.team];
+  const dx=1600-home.x,dy=1100-home.y,m=Math.hypot(dx,dy);hero.position={x:home.x+dx/m*800,y:home.y+dy/m*800};hero.gold=1300;hero.health=hero.stats.maxHealth;hero.inventory=[];hero.aiState="push";hero.aiDecisionRemaining=0;drainEvents(state);return {state,hero,enemy,home};}
+const tick=(s:ReturnType<typeof createGameState>)=>stepGame(s,FIXED_STEP_SECONDS);
+const dist=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
+test("during safe mid-game downtime AI returns for two real affordable upgrades and resumes lane",()=>{
+  const {state,hero,home}=fixture(),start=dist(hero.position,home);tick(state);assert.equal(hero.aiState,"shopping");assert.ok(dist(hero.position,home)<start);assert.equal(hero.inventory.length,0,"no buying outside shop");
+  let purchases=0;for(let i=0;i<240;i++){tick(state);for(const e of drainEvents(state))if(e.type==="purchase"&&e.heroId===hero.id){assert.ok(dist(hero.position,home)<=SHOP_RADIUS+1);purchases++;}if(hero.inventory.length>=2&&hero.aiState!=="shopping")break;}
+  assert.equal(purchases,2);assert.deepEqual(hero.inventory,["wind_boots","swift_gloves"]);assert.ok(hero.gold>=0&&hero.gold<1300);assert.notEqual(hero.aiState,"shopping");
+});
+test("one cheap item, full inventory, early, late or distant return cannot interrupt lane activity",()=>{
+  const cases=[fixture(),fixture(),fixture(),fixture(),fixture()];cases[0].hero.gold=500;
+  cases[1].hero.inventory=["wind_boots","swift_gloves","ironwood_blade","blood_fang","watchers_plate","wayfarer_stone"];cases[2].state.time=150;cases[3].state.time=550;
+  cases[4].hero.position={x:(cases[4].home.x+1600)/2+600,y:(cases[4].home.y+1100)/2-600};
+  for(const f of cases){if(f===cases[4]){const home=f.home;f.hero.position=home.x<1600?{x:1600,y:1000}:{x:1500,y:1100};assert.ok(dist(f.hero.position,home)>1200);}tick(f.state);assert.notEqual(f.hero.aiState,"shopping");}
+});
+test("shopping cannot override nearby combat, core/tower defense, low-health retreat or supported objective",()=>{
+  const fight=fixture();fight.enemy.alive=true;fight.enemy.position={x:fight.hero.position.x+50,y:fight.hero.position.y};fight.enemy.health=fight.enemy.stats.maxHealth;tick(fight.state);assert.notEqual(fight.hero.aiState,"shopping");
+  const defense=fixture();defense.enemy.alive=true;defense.enemy.position={...defense.home};tick(defense.state);assert.equal(defense.hero.aiState,"defend-core");
+  const retreat=fixture();retreat.hero.health=retreat.hero.stats.maxHealth*.2;tick(retreat.state);assert.equal(retreat.hero.aiState,"retreat");
+  const push=fixture(),tower=push.state.towers.find(t=>t.team!==push.hero.team&&t.lane===push.hero.lane)!;tower.alive=true;tower.position={x:push.hero.position.x+450,y:push.hero.position.y};tower.attackCooldown=999;const creep=createGameState("guardian","shopping-creep").creeps.find(c=>c.team===push.hero.team&&c.lane===push.hero.lane)!;creep.position={...tower.position};creep.moveSpeed=0;creep.attackCooldown=999;push.state.creeps=[creep];tick(push.state);assert.equal(push.hero.aiState,"push");assert.equal(push.hero.order.targetId,tower.id);
+});
+test("final expensive equipment can justify a bounded return, but money is paid only in base",()=>{
+  const {state,hero}=fixture();hero.inventory=["wind_boots","swift_gloves","ironwood_blade","blood_fang","watchers_plate"];hero.gold=SHOP_ITEMS.wayfarer_stone.cost;tick(state);assert.equal(hero.aiState,"shopping");assert.equal(hero.inventory.length,5);assert.equal(hero.gold,SHOP_ITEMS.wayfarer_stone.cost);
+});
