@@ -1970,16 +1970,18 @@ const updateAI = (state: GameState, hero: HeroState): void => {
     return;
   }
 
-  const nearbyEnemyCreep = nearestEntity(
-    hero.position,
-    state.creeps.filter(
-      (creep) =>
-        creep.alive &&
-        creep.team !== hero.team &&
-        creep.lane === hero.lane,
-    ),
-    450,
+  const laneEnemies = state.creeps.filter(
+    (creep) => creep.alive && creep.team !== hero.team && creep.lane === hero.lane,
   );
+  // Ordinary attack damage settles immediately. Prefer an actual in-range
+  // last hit after armor; do not chase hypothetical last hits beyond reach.
+  // Fight, defense, retreat and siege decisions above still take precedence.
+  const nearbyEnemyCreep =
+    nearestEntity(hero.position, laneEnemies.filter(
+      (creep) =>
+        inAttackRange(hero.position, hero.stats.attackRange, creep, hero.radius) &&
+        damageAfterArmor(heroPhysicalAttackRaw(state, hero, creep), creep.armor) >= creep.health,
+    )) ?? nearestEntity(hero.position, laneEnemies, 450);
   if (nearbyEnemyCreep) {
     setAIState(hero, "farm");
     attackOrder(hero, nearbyEnemyCreep);
