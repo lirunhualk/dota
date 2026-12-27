@@ -583,7 +583,7 @@ export function MobaGame() {
       if(!hit){pressedTarget=null;return;}
       // Only real left clicks activate HUD; right clicks are gameplay orders.
       if(event.button===2){
-        if(event.type==="mousedown"&&hit.target===canvasRef.current)relay("mousedown",hit,event);
+        if(event.type==="mousedown"&&(hit.target===canvasRef.current||hit.target===minimapRef.current))relay("mousedown",hit,event);
         return;
       }
       if(event.button!==0)return;
@@ -675,15 +675,16 @@ export function MobaGame() {
             if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
           }
           const canScroll=state.status==="playing"&&!modalOpenRef.current;
-          const direction=canScroll?cameraDirection(cursor,viewport,keysRef.current):{x:0,y:0};
+          const rect=canvas.getBoundingClientRect();
+          const hit=cursor&&canScroll?document.elementFromPoint(rect.left+cursor.x,rect.top+cursor.y):null;
+          // The map overlaps the left edge scrolling zone on compact windows.
+          // Pointing at the map is a map interaction, not an edge-pan gesture.
+          // Direction keys remain usable even when the cursor is over the map.
+          const overMinimap=hit!==null&&minimapRef.current?.parentElement?.contains(hit);
+          const direction=canScroll?cameraDirection(overMinimap?null:cursor,viewport,keysRef.current):{x:0,y:0};
           cameraRef.current=panCamera(cameraRef.current,viewport,direction,elapsed);
-          // Targeting must use the actual current camera, also when the mouse
-          // is stationary at an edge and scrolling under it.
-          if(cursor&&canScroll){
-            const rect=canvas.getBoundingClientRect();
-            const hit=document.elementFromPoint(rect.left+cursor.x,rect.top+cursor.y);
-            mouseWorldRef.current=hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
-          }else mouseWorldRef.current=null;
+          // Target against the actual current camera after any permitted pan.
+          mouseWorldRef.current=cursor&&hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
           renderBattle(context, state, cameraRef.current, viewport, {
             aiming: aimingRef.current,
             mouseWorld: mouseWorldRef.current,
@@ -948,6 +949,7 @@ export function MobaGame() {
     if (event.button === 2) {
       event.preventDefault();
       if (aimingRef.current) {
+        aimingRef.current=null;
         setAiming(null);
         return;
       }
@@ -984,16 +986,34 @@ export function MobaGame() {
     }
   };
 
-  const handleMinimapClick = (
-    event: ReactMouseEvent<HTMLCanvasElement>,
-  ) => {
-    const canvas = minimapRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const destination = minimapToWorld(
-      { x: event.clientX - rect.left, y: event.clientY - rect.top },
-      { width: rect.width, height: rect.height },
+  const minimapDestination = (event: ReactMouseEvent<HTMLCanvasElement>):Vec2|null => {
+    const rect=minimapRef.current?.getBoundingClientRect();
+    if(!rect||rect.width<=0||rect.height<=0)return null;
+    return minimapToWorld(
+      {x:event.clientX-rect.left,y:event.clientY-rect.top},
+      {width:rect.width,height:rect.height},
     );
+  };
+
+  const handleMinimapMouseDown = (event: ReactMouseEvent<HTMLCanvasElement>) => {
+    if(event.button!==2)return;
+    event.preventDefault();
+    if(modalOpenRef.current)return;
+    canvasRef.current?.focus({preventScroll:true});
+    // Same cancellation semantics as battlefield right-click. Cancelling aim
+    // must not silently replace the hero's existing order or move the camera.
+    if(aimingRef.current){
+      aimingRef.current=null;setAiming(null);
+      return;
+    }
+    const state=stateRef.current,destination=minimapDestination(event);
+    if(state&&destination)perform(issueMove(state,destination),"移动：小地图目的地");
+  };
+
+  const handleMinimapClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
+    if(event.button!==0||modalOpenRef.current)return;
+    const destination=minimapDestination(event);
+    if(!destination)return;
     if(aimingRef.current==="attackMove"&&stateRef.current){
       if(perform(issueAttackMove(stateRef.current,destination),"攻击移动：小地图目的地")){
         aimingRef.current=null;setAiming(null);
@@ -1250,7 +1270,10 @@ export function MobaGame() {
             ref={minimapRef}
             className="minimap"
             data-testid="minimap"
-            aria-label="小地图；点击移动镜头"
+            aria-label="小地图；左键移动镜头，右键移动英雄，A 后左键攻击移动"
+            title="左键移动镜头 · 右键移动英雄 · A 后左键攻击移动"
+            onMouseDown={handleMinimapMouseDown}
+            onContextMenu={(event) => event.preventDefault()}
             onClick={handleMinimapClick}
           />
         </div>
@@ -1517,7 +1540,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>移动与攻击</b>
                   <span>
-                    右键地面纯移动，右键敌方单位锁定攻击。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
+                    右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键移动镜头。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
                     停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄；鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>

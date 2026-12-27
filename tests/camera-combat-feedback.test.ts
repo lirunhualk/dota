@@ -3,8 +3,8 @@ import test from "node:test";
 import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, CAMERA_SPEED } from "../app/game/camera";
 import { collectCombatVisuals, MAX_COMBAT_VISUALS, SETTLED_HIT_DURATION, settledTracerGeometry, visualFromEvent, visualProgress } from "../app/game/combat-visuals";
 import { HERO_CLASSES, MAP_HEIGHT, MAP_WIDTH } from "../app/game/config";
-import { castAbility, createGameState, drainEvents, issueAttack, stepGame, FIXED_STEP_SECONDS } from "../app/game/engine";
-import { screenToWorld } from "../app/game/render";
+import { castAbility, createGameState, drainEvents, issueAttack, issueMove, issueAttackMove, holdPosition, stepGame, FIXED_STEP_SECONDS } from "../app/game/engine";
+import { screenToWorld, minimapToWorld } from "../app/game/render";
 import type { GameEvent, HeroClass } from "../app/game/types";
 
 const viewport={width:1000,height:700};
@@ -168,4 +168,22 @@ test("true delayed meteor warns before authoritative impact; never creates an ea
   assert.ok(impact?.type==="abilityImpact");assert.ok(impact.at>=cast.at+delay-FIXED_STEP_SECONDS);
   const visual=visualFromEvent(impact)!;assert.equal(visual.kind,"meteor");assert.equal(visual.start,impact.at);
   assert.equal(settledTracerGeometry(visual,visual.start),null);
+});
+
+
+test("minimap coordinates map independently of camera and pure movement overrides hold without targeting",()=>{
+  for(const viewport of [{width:204,height:142},{width:174,height:120}]){
+    const center=minimapToWorld({x:viewport.width*.5,y:viewport.height*.5},viewport);
+    assert.deepEqual(center,{x:MAP_WIDTH/2,y:MAP_HEIGHT/2});
+    const corner=minimapToWorld({x:-1,y:viewport.height+1},viewport);
+    assert.deepEqual(corner,{x:0,y:MAP_HEIGHT});
+    const state=createGameState("ranger","minimap-order"),hero=state.heroes.find(h=>h.isPlayer)!;
+    const enemy=state.heroes.find(h=>h.team!==hero.team)!;
+    enemy.position={...center};
+    assert.equal(holdPosition(state).ok,true);
+    assert.equal(issueMove(state,center).ok,true);
+    assert.deepEqual(hero.order,{type:"move",destination:center});
+    assert.equal(issueAttackMove(state,corner).ok,true);
+    assert.deepEqual(hero.order,{type:"attackMove",destination:{x:24,y:MAP_HEIGHT-24}});
+  }
 });
