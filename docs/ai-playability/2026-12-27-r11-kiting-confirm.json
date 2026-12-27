@@ -1,0 +1,233 @@
+{
+  "protocol": "r11-independent-confirm-six-pair-v1",
+  "maximumGameSeconds": 1800,
+  "parentCommit": "2be6065e9433f2703815f6c4da0405df55d510cc",
+  "parentEngineSha256": "bb47614937a9266de6c2668ca0e4daf475647cd4a5e8e02e0de224a4bcbf7264",
+  "candidateEngineSha256": "fc15f9d07d8ce786ac5ecdaed51b8e4b500179d275bc2ad6f698d98200a277e9",
+  "gates": {
+    "controlledNoLostShots": true,
+    "controlledLowerDamage": true,
+    "naturalCompleted": 6,
+    "naturalMinAttackRatio": 0.9,
+    "naturalMinDamageRatio": 0.9,
+    "naturalMaxDeathRatio": 1.1
+  },
+  "duels": [
+    {
+      "klass": "ranger",
+      "parent": {
+        "seconds": 7.999999999999981,
+        "shots": 8,
+        "meleeHits": 7,
+        "damageReceived": 335.5371900826446,
+        "damageDealt": 317.64705882352945,
+        "travel": 0,
+        "heroAlive": true,
+        "targetAlive": true
+      },
+      "candidate": {
+        "seconds": 7.999999999999981,
+        "shots": 8,
+        "meleeHits": 2,
+        "damageReceived": 95.86776859504133,
+        "damageDealt": 317.64705882352945,
+        "travel": 1608.166666666675,
+        "heroAlive": true,
+        "targetAlive": true
+      }
+    },
+    {
+      "klass": "arcanist",
+      "parent": {
+        "seconds": 7.999999999999981,
+        "shots": 6,
+        "meleeHits": 7,
+        "damageReceived": 353.0434782608695,
+        "damageDealt": 202.94117647058823,
+        "travel": 0,
+        "heroAlive": true,
+        "targetAlive": true
+      },
+      "candidate": {
+        "seconds": 7.999999999999981,
+        "shots": 6,
+        "meleeHits": 2,
+        "damageReceived": 100.8695652173913,
+        "damageDealt": 202.94117647058823,
+        "travel": 1612.5000000000166,
+        "heroAlive": true,
+        "targetAlive": true
+      }
+    }
+  ],
+  "rows": [
+    {
+      "klass": "guardian",
+      "seed": "r11-kiting-confirm-guardian-1",
+      "parent": {
+        "time": 919.7333333331542,
+        "status": "victory",
+        "rangedAiCount": 5,
+        "attacks": 904,
+        "damageDealt": 124838.96753744221,
+        "damageReceived": 92718.66733660626,
+        "deaths": 42
+      },
+      "candidate": {
+        "time": 939.8666666664692,
+        "status": "defeat",
+        "rangedAiCount": 5,
+        "attacks": 921,
+        "damageDealt": 131592.7533517207,
+        "damageReceived": 92576.78710043327,
+        "deaths": 40
+      }
+    },
+    {
+      "klass": "guardian",
+      "seed": "r11-kiting-confirm-guardian-2",
+      "parent": {
+        "time": 843.3333333332237,
+        "status": "defeat",
+        "rangedAiCount": 5,
+        "attacks": 777,
+        "damageDealt": 118229.26539641326,
+        "damageReceived": 83730.04898737847,
+        "deaths": 35
+      },
+      "candidate": {
+        "time": 1000.133333333081,
+        "status": "victory",
+        "rangedAiCount": 5,
+        "attacks": 1030,
+        "damageDealt": 156243.1764048086,
+        "damageReceived": 113068.32018657336,
+        "deaths": 48
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r11-kiting-confirm-ranger-1",
+      "parent": {
+        "time": 976.9333333331022,
+        "status": "victory",
+        "rangedAiCount": 5,
+        "attacks": 831,
+        "damageDealt": 116808.80157762633,
+        "damageReceived": 83243.78680454883,
+        "deaths": 43
+      },
+      "candidate": {
+        "time": 892.3666666665124,
+        "status": "defeat",
+        "rangedAiCount": 5,
+        "attacks": 836,
+        "damageDealt": 118256.84930603986,
+        "damageReceived": 84562.32047671739,
+        "deaths": 40
+      }
+    },
+    {
+      "klass": "ranger",
+      "seed": "r11-kiting-confirm-ranger-2",
+      "parent": {
+        "time": 887.9999999998497,
+        "status": "defeat",
+        "rangedAiCount": 5,
+        "attacks": 880,
+        "damageDealt": 128194.64329379932,
+        "damageReceived": 90484.64671002074,
+        "deaths": 44
+      },
+      "candidate": {
+        "time": 963.6666666664476,
+        "status": "defeat",
+        "rangedAiCount": 5,
+        "attacks": 967,
+        "damageDealt": 146183.6520270338,
+        "damageReceived": 104877.8992393921,
+        "deaths": 50
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r11-kiting-confirm-arcanist-1",
+      "parent": {
+        "time": 992.1666666664216,
+        "status": "victory",
+        "rangedAiCount": 5,
+        "attacks": 899,
+        "damageDealt": 135181.4733434454,
+        "damageReceived": 95605.73587186364,
+        "deaths": 48
+      },
+      "candidate": {
+        "time": 866.7666666665357,
+        "status": "victory",
+        "rangedAiCount": 5,
+        "attacks": 845,
+        "damageDealt": 114098.8234667235,
+        "damageReceived": 78585.36413987326,
+        "deaths": 42
+      }
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r11-kiting-confirm-arcanist-2",
+      "parent": {
+        "time": 883.6666666665203,
+        "status": "victory",
+        "rangedAiCount": 5,
+        "attacks": 754,
+        "damageDealt": 116044.79957830711,
+        "damageReceived": 86765.22299717017,
+        "deaths": 41
+      },
+      "candidate": {
+        "time": 847.9666666665528,
+        "status": "victory",
+        "rangedAiCount": 5,
+        "attacks": 822,
+        "damageDealt": 112134.3060457982,
+        "damageReceived": 85897.89309815688,
+        "deaths": 39
+      }
+    }
+  ],
+  "summary": {
+    "parent": {
+      "heroMinutes": 458.6527777776893,
+      "attacks": 5045,
+      "damageDealt": 739297.9507270335,
+      "damageReceived": 532548.108707588,
+      "deaths": 253,
+      "completed": 6,
+      "attacksPerRangedAiMinute": 10.999606334980772,
+      "damageDealtPerRangedAiMinute": 1611.8902720030487,
+      "damageReceivedPerRangedAiMinute": 1161.1138850786947,
+      "deathsPerRangedAiMinute": 0.5516155406838722
+    },
+    "candidate": {
+      "heroMinutes": 459.2305555554666,
+      "attacks": 5421,
+      "damageDealt": 778509.5606021247,
+      "damageReceived": 559568.5842411462,
+      "deaths": 259,
+      "completed": 6,
+      "attacksPerRangedAiMinute": 11.804528105589531,
+      "damageDealtPerRangedAiMinute": 1695.2477381660094,
+      "damageReceivedPerRangedAiMinute": 1218.4916214129412,
+      "deathsPerRangedAiMinute": 0.5639868620822152
+    }
+  },
+  "checks": {
+    "controlledNoLostShots": true,
+    "controlledLowerDamage": true,
+    "naturalCompleted": true,
+    "naturalMinAttackRatio": true,
+    "naturalMinDamageRatio": true,
+    "naturalMaxDeathRatio": true
+  },
+  "passed": true,
+  "limitations": "Controlled eight-second melee chase with fixed native orders and no spells; six paired passive-human games both AI teams same policy. Not a claim of overall skill or player winrate."
+}

@@ -1043,6 +1043,42 @@ const updateHeroTimersAndRegen = (
   hero.mana = Math.min(hero.stats.maxMana, hero.mana + manaRegen * dt);
 };
 
+/** Ranged AI may use otherwise idle cooldown time for a short safe back-step.
+ * Keep the actual attack order and remain inside native reach; do not alter
+ * ready shots, movement speed, player controls, or high-priority orders. */
+const tryAIKiteStep = (state: GameState, hero: HeroState, target: TargetableEntity, dt: number): void => {
+  if (hero.isPlayer || hero.aiState !== "fight" || hero.heroClass === "guardian" ||
+      hero.attackCooldown <= 0 || hero.health / hero.stats.maxHealth < 0.3 ||
+      target.kind !== "hero" || target.stats.attackRange > 120) return;
+  const separation = distance(hero.position, target.position);
+  const ownReach = hero.stats.attackRange + hero.radius + target.radius;
+  const enemyReach = target.stats.attackRange + hero.radius + target.radius;
+  const desiredGap = Math.min(ownReach - 40, enemyReach + 85);
+  if (separation >= desiredGap || desiredGap <= enemyReach) return;
+  const home = CORE_POSITIONS[hero.team];
+  const away = normalize(separation > 0.001 ? subtract(hero.position, target.position) : subtract(home, hero.position));
+  const travel = Math.min(desiredGap - separation, effectiveMoveSpeed(hero.stats.moveSpeed, hero.statuses) * dt);
+  if (travel <= 0) return;
+  const next = clampPosition(add(hero.position, scale(away, travel)));
+  // Do not skirt the melee target by moving toward the enemy base, out of
+  // our own attack reach, or into another visible hostile unit's hit radius.
+  if (distance(next, target.position) <= separation || distance(next, target.position) > ownReach - 40 ||
+      distance(next, home) > distance(hero.position, home) + 0.000001) return;
+  for (const tower of state.towers) {
+    if (!tower.alive || tower.team === hero.team) continue;
+    const reach = tower.attackRange + hero.radius;
+    const before = distance(hero.position, tower.position), after = distance(next, tower.position);
+    if (after <= reach && after < before) return;
+  }
+  for (const enemy of state.heroes) {
+    if (!enemy.alive || enemy.team === hero.team || enemy.id === target.id) continue;
+    const reach = enemy.stats.attackRange + enemy.radius + hero.radius + 32;
+    const before = distance(hero.position, enemy.position), after = distance(next, enemy.position);
+    if (after <= reach && after < before) return;
+  }
+  hero.position = next;
+};
+
 const updateHeroOrder = (
   state: GameState,
   hero: HeroState,
@@ -1119,7 +1155,9 @@ const updateHeroOrder = (
       hero.radius,
     )
   ) {
-    performHeroAttack(state, hero, target);
+    // A ready attack always wins. The back-step uses only a cooldown tick.
+    if (hero.attackCooldown > 0) tryAIKiteStep(state, hero, target, dt);
+    else performHeroAttack(state, hero, target);
   } else {
     const stoppingDistance =
       hero.stats.attackRange + hero.radius + target.radius - 8;
