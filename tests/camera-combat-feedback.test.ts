@@ -4,7 +4,7 @@ import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeS
 import { collectCombatVisuals, MAX_COMBAT_VISUALS, SETTLED_HIT_DURATION, settledTracerGeometry, visualFromEvent, visualProgress } from "../app/game/combat-visuals";
 import { HERO_CLASSES, MAP_HEIGHT, MAP_WIDTH } from "../app/game/config";
 import { castAbility, createGameState, drainEvents, issueAttack, issueMove, issueAttackMove, holdPosition, stepGame, FIXED_STEP_SECONDS } from "../app/game/engine";
-import { screenToWorld, minimapToWorld } from "../app/game/render";
+import { screenToWorld, minimapToWorld, minimapRoute } from "../app/game/render";
 import type { GameEvent, HeroClass } from "../app/game/types";
 
 const viewport={width:1000,height:700};
@@ -186,4 +186,27 @@ test("minimap coordinates map independently of camera and pure movement override
     assert.equal(issueAttackMove(state,corner).ok,true);
     assert.deepEqual(hero.order,{type:"attackMove",destination:{x:24,y:MAP_HEIGHT-24}});
   }
+});
+
+
+test("minimap route follows actual player order and position; never persists after stop, hold, death, or match end",()=>{
+  const state=createGameState("ranger","minimap-route"),player=state.heroes.find(h=>h.isPlayer)!;
+  const view={width:174,height:120},destination={x:MAP_WIDTH*.8,y:MAP_HEIGHT*.65};
+  player.position={x:MAP_WIDTH*.25,y:MAP_HEIGHT*.75};
+  assert.equal(minimapRoute(state,view),null);
+  assert.equal(issueMove(state,destination).ok,true);
+  const route=minimapRoute(state,view)!;
+  assert.deepEqual(route,{kind:"move",from:{x:view.width*.25,y:view.height*.75},to:{x:view.width*.8,y:view.height*.65}});
+  player.position={x:MAP_WIDTH*.5,y:MAP_HEIGHT*.5};
+  assert.deepEqual(minimapRoute(state,view)?.from,{x:87,y:60});
+  assert.deepEqual(minimapRoute(state,view)?.to,route.to);
+  assert.equal(issueAttackMove(state,destination).ok,true);
+  assert.equal(minimapRoute(state,view)?.kind,"attackMove");
+  assert.equal(holdPosition(state).ok,true);assert.equal(minimapRoute(state,view),null);
+  const nearby={x:player.position.x+5,y:player.position.y};
+  assert.equal(issueMove(state,nearby).ok,true);assert.ok(minimapRoute(state,view));
+  for(let i=0;i<5;i++)stepGame(state,FIXED_STEP_SECONDS);
+  assert.deepEqual(player.position,nearby);assert.equal(player.order.type,"idle");assert.equal(minimapRoute(state,view),null);
+  issueMove(state,destination);player.alive=false;assert.equal(minimapRoute(state,view),null);
+  player.alive=true;state.status="victory";assert.equal(minimapRoute(state,view),null);
 });

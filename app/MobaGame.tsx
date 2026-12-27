@@ -1271,7 +1271,7 @@ export function MobaGame() {
             className="minimap"
             data-testid="minimap"
             aria-label="小地图；左键移动镜头，右键移动英雄，A 后左键攻击移动"
-            title="左键移动镜头 · 右键移动英雄 · A 后左键攻击移动"
+            title="左键移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形）"
             onMouseDown={handleMinimapMouseDown}
             onContextMenu={(event) => event.preventDefault()}
             onClick={handleMinimapClick}
@@ -1540,7 +1540,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>移动与攻击</b>
                   <span>
-                    右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键移动镜头。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
+                    右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
                     停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄；鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>

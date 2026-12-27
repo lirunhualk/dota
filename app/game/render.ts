@@ -833,6 +833,42 @@ export const minimapToWorld = (
   y: clamp((point.y / viewport.height) * MAP_HEIGHT, 0, MAP_HEIGHT),
 });
 
+/** Current player order only, independent of camera and opponent positions.
+ * The segment shows the commanded destination, not a pathfinding prediction.
+ * No stale route is shown for idle/hold/attacks, death or a finished game. */
+export function minimapRoute(state:GameState,viewport:Viewport):{kind:"move"|"attackMove";from:Vec2;to:Vec2}|null{
+  const player=state.heroes.find(hero=>hero.id===state.playerHeroId);
+  if(state.status!=="playing"||!player?.alive||viewport.width<=0||viewport.height<=0)return null;
+  const order=player.order;
+  if((order.type!=="move"&&order.type!=="attackMove")||!order.destination)return null;
+  if(![player.position.x,player.position.y,order.destination.x,order.destination.y].every(Number.isFinite))return null;
+  return {kind:order.type,from:minimapPoint(player.position,viewport),to:minimapPoint(order.destination,viewport)};
+}
+
+function drawMinimapRoute(context:CanvasRenderingContext2D,state:GameState,viewport:Viewport):void{
+  const route=minimapRoute(state,viewport);
+  if(!route)return;
+  const {from,to,kind}=route,attacking=kind==="attackMove";
+  // Distinct geometry as well as hue: solid cyan route/circle for ordinary
+  // move; dashed orange route/diamond for attack-move. Use CSS-pixel sizes
+  // within the renderer's existing DPR transform, including compact maps.
+  const color=attacking?"#ffb85f":"#79e7f0",radius=4.5;
+  context.save();context.lineCap="round";context.lineJoin="round";
+  const segment=()=>{context.beginPath();context.moveTo(from.x,from.y);context.lineTo(to.x,to.y);};
+  context.setLineDash(attacking?[3,3]:[]);
+  context.strokeStyle="rgba(4,9,10,.85)";context.lineWidth=3.5;segment();context.stroke();
+  context.strokeStyle=color;context.lineWidth=1.5;segment();context.stroke();
+  context.setLineDash([]);
+  const marker=()=>{
+    context.beginPath();
+    if(attacking){context.moveTo(to.x,to.y-radius);context.lineTo(to.x+radius,to.y);context.lineTo(to.x,to.y+radius);context.lineTo(to.x-radius,to.y);context.closePath();}
+    else context.arc(to.x,to.y,radius,0,Math.PI*2);
+  };
+  marker();context.fillStyle="rgba(4,9,10,.9)";context.fill();
+  context.strokeStyle=color;context.lineWidth=2;context.stroke();
+  context.restore();
+}
+
 export const renderMinimap = (
   context: CanvasRenderingContext2D,
   state: GameState,
@@ -885,6 +921,7 @@ export const renderMinimap = (
     context.fillRect(point.x - 0.8, point.y - 0.8, 1.6, 1.6);
   }
   context.globalAlpha = 1;
+  drawMinimapRoute(context,state,viewport);
   for (const hero of state.heroes) {
     if (!hero.alive) continue;
     const point = minimapPoint(hero.position, viewport);
