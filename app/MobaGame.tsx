@@ -45,6 +45,7 @@ import {
 import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, TIME_SCALES } from "./game/camera";
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
 import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
+import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
 import type {
   AbilitySlot,
   AimMode,
@@ -84,6 +85,7 @@ interface TestBridge {
     inspection: TargetInspection | null;
     abilityAim: PlayerAbilityPreview | null;
     visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
+    scoreboard: ScoreboardTeam[];
     damagePopups: {targetId:string;position:Vec2;direction:"outgoing"|"incoming";amount:number;label:string;packets:number;start:number;targetRadius:number;lane:number}[];
     player: {
       position: Vec2;
@@ -317,6 +319,7 @@ export function MobaGame() {
   const [aiming, setAiming] = useState<AimMode | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [scoreboardOpen,setScoreboardOpen]=useState(false);
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [inspection,setInspection]=useState<TargetInspection|null>(null);
@@ -335,6 +338,7 @@ export function MobaGame() {
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
   const shopDialogRef = useRef<HTMLElement | null>(null);
   const helpDialogRef = useRef<HTMLElement | null>(null);
+  const scoreboardDialogRef=useRef<HTMLElement|null>(null);
   const cameraRef = useRef<Camera>({ x: 520, y: 1660 });
   const viewportRef = useRef<Viewport>({ width: 1280, height: 720 });
   const mouseWorldRef = useRef<Vec2 | null>(null);
@@ -363,12 +367,12 @@ export function MobaGame() {
     aimingRef.current = aiming;
   }, [aiming]);
   useEffect(() => {
-    modalOpenRef.current=shopOpen||helpOpen;
+    modalOpenRef.current=shopOpen||helpOpen||scoreboardOpen;
     if(modalOpenRef.current){
       keysRef.current.clear();
       mouseWorldRef.current=null;
     }
-  },[shopOpen,helpOpen]);
+  },[shopOpen,helpOpen,scoreboardOpen]);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -446,11 +450,18 @@ export function MobaGame() {
       setAiming(null);
       setShopOpen(false);
       setHelpOpen(false);
+      setScoreboardOpen(false);
       setScreen("battle");
       requestMouseLock();
     },
     [selectedClass,requestMouseLock],
   );
+
+  const openScoreboard=useCallback(()=>{
+    if(stateRef.current?.status!=="playing"||modalOpenRef.current)return;
+    aimingRef.current=null;setAiming(null);setAbilityAim(null);
+    keysRef.current.clear();modalOpenRef.current=true;setScoreboardOpen(true);
+  },[]);
 
   const perform = useCallback(
     (result: CommandResult, successMessage?: string) => {
@@ -715,6 +726,7 @@ export function MobaGame() {
       if (now - lastUiUpdate > 100) {
         lastUiUpdate = now;
         if (state) {
+          if(state.status!=="playing")setScoreboardOpen(false);
           setGameState(snapshotForUi(state));
           setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current));
           const aim=aimingRef.current,point=mouseWorldRef.current;
@@ -737,7 +749,8 @@ export function MobaGame() {
       if(key==="Escape"&&pointerLockedRef.current){
         document.exitPointerLock();
         setAiming(null);
-        if(helpOpen)setHelpOpen(false);
+        if(scoreboardOpen)setScoreboardOpen(false);
+        else if(helpOpen)setHelpOpen(false);
         else if(shopOpen)setShopOpen(false);
         return;
       }
@@ -750,9 +763,9 @@ export function MobaGame() {
           ),
         );
       if (isInteractive && key !== "Escape") return;
-      if ((shopOpen || helpOpen) && key !== "Escape") return;
+      if ((shopOpen || helpOpen || scoreboardOpen) && key !== "Escape") return;
       if (
-        ["Q", "W", "E", "R", "A", "B", "P", "S", "H", " ", "Escape"].includes(key) ||
+        ["Q", "W", "E", "R", "A", "B", "P", "S", "H", "T", " ", "Escape"].includes(key) ||
         key.startsWith("Arrow")
       ) {
         event.preventDefault();
@@ -762,11 +775,13 @@ export function MobaGame() {
         return;
       }
       if (key === "Escape") {
-        if (helpOpen) setHelpOpen(false);
+        if (scoreboardOpen) setScoreboardOpen(false);
+        else if (helpOpen) setHelpOpen(false);
         else if (shopOpen) setShopOpen(false);
         else setAiming(null);
         return;
       }
+      if(key==="T"){openScoreboard();return;}
       if (key === "P") {
         setPaused((value) => !value);
         return;
@@ -818,10 +833,12 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, beginAttackMove, beginHold, helpOpen, perform, screen, shopOpen]);
+  }, [beginAbility, beginAttackMove, beginHold, helpOpen, openScoreboard, perform, screen, shopOpen, scoreboardOpen]);
 
   useEffect(() => {
-    const dialog = helpOpen
+    const dialog = scoreboardOpen
+      ? scoreboardDialogRef.current
+      : helpOpen
       ? helpDialogRef.current
       : shopOpen
         ? shopDialogRef.current
@@ -855,7 +872,7 @@ export function MobaGame() {
       dialog.removeEventListener("keydown", trapFocus);
       previouslyFocused?.focus();
     };
-  }, [helpOpen, shopOpen]);
+  }, [helpOpen, shopOpen, scoreboardOpen]);
 
   useEffect(() => {
     window.__TRILANE_TEST__ = {
@@ -880,6 +897,7 @@ export function MobaGame() {
           abilityAim:!modalOpenRef.current&&aimingRef.current&&aimingRef.current!=="attackMove"&&mouseWorldRef.current
             ?previewAbilityAtPoint(state,aimingRef.current,mouseWorldRef.current):null,
           visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
+          scoreboard:buildScoreboard(state),
           damagePopups:damagePopupsRef.current.map(p=>({targetId:p.targetId,position:{...p.position},direction:p.direction,amount:p.amount,label:damagePopupLabel(p),packets:p.packets,start:p.start,targetRadius:p.targetRadius,lane:p.lane})),
           player: currentPlayer
             ? {
@@ -951,7 +969,7 @@ export function MobaGame() {
   ) => {
     const state = stateRef.current;
     const position = pointerPosition(event);
-    if (!state || !position) return;
+    if (!state || !position || modalOpenRef.current) return;
     canvasRef.current?.focus({preventScroll:true});
     if (event.button === 2) {
       event.preventDefault();
@@ -1173,10 +1191,11 @@ export function MobaGame() {
               />
             </span>
           </div>
-          <div className="match-clock">
+          <button type="button" className="match-clock scoreboard-toggle" data-testid="scoreboard-toggle"
+            aria-label="查看双方战绩 T" title="查看双方战绩 T" onClick={openScoreboard}>
             {formatTime(state.time)}
-            <small>第 {state.waveNumber} 波</small>
-          </div>
+            <small>第 {state.waveNumber} 波 · 战绩 T</small>
+          </button>
           <div className="team-score ember">
             <span className="core-meter" title="烬火核心生命">
               <span
@@ -1241,8 +1260,8 @@ export function MobaGame() {
           </button>
         </div>
 
-        {inspection&&!shopOpen&&!helpOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused}/>}
-        {towerThreat&&!shopOpen&&!helpOpen&&<div className={"tower-threat-alert"+(towerThreat.playerLocked?" locked":"")} data-testid="tower-threat-alert" role="status">
+        {inspection&&!shopOpen&&!helpOpen&&!scoreboardOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused}/>}
+        {towerThreat&&!shopOpen&&!helpOpen&&!scoreboardOpen&&<div className={"tower-threat-alert"+(towerThreat.playerLocked?" locked":"")} data-testid="tower-threat-alert" role="status">
           {towerThreatText(towerThreat)}{towerThreat.playerLocked?" · 注意撤退":""}
         </div>}
 
@@ -1457,6 +1476,29 @@ export function MobaGame() {
         {toast && <div className="toast">{toast}</div>}
         {pointerLocked&&<span ref={virtualCursorRef} aria-hidden="true" className={`virtual-cursor${aiming?" targeting":""}`} data-testid="virtual-cursor"/>}
 
+        {scoreboardOpen&&state.status==="playing"&&(
+          <div className="overlay" role="presentation">
+            <section ref={scoreboardDialogRef} className="modal scoreboard-modal" role="dialog" aria-modal="true" aria-labelledby="scoreboard-title" data-testid="scoreboard-dialog">
+              <div className="modal-header">
+                <div><h2 id="scoreboard-title">对局战绩</h2><p>{paused?"游戏已暂停":"比赛仍在继续"} · 实时状态 · Esc 返回战场</p></div>
+                <button type="button" className="secondary-button" data-testid="scoreboard-close" onClick={()=>setScoreboardOpen(false)}>返回 Esc</button>
+              </div>
+              {buildScoreboard(state).map(team=>(
+                <section key={team.team} className={`scoreboard-team ${team.team}`} data-testid={`scoreboard-${team.team}`}>
+                  <h3>{team.name} · 击杀 {team.kills} · 存活 {team.alive}/{team.rows.length} · 防御塔 {team.towers}/6</h3>
+                  <table><thead><tr><th>英雄 / 职业</th><th>分路</th><th>等级</th><th>K/D/A</th><th>补刀</th><th>状态</th></tr></thead>
+                    <tbody>{team.rows.map(row=><tr key={row.id} className={(row.isPlayer?" own-row ":"")+(row.alive?"":"dead-row")} data-hero-id={row.id} data-testid="scoreboard-row">
+                      <td>{row.name} · {row.className}{row.isPlayer?"（你）":""}</td><td>{({top:"上",mid:"中",bottom:"下"})[row.lane]}</td>
+                      <td>{row.level}</td><td>{row.kills}/{row.deaths}/{row.assists}</td><td>{row.lastHits}</td>
+                      <td className={row.alive?"scoreboard-alive":"scoreboard-dead"}>{row.alive?`存活 ${row.healthPercent}%`:`复活 ${row.respawnSeconds}s`}</td>
+                    </tr>)}</tbody>
+                  </table>
+                </section>
+              ))}
+            </section>
+          </div>
+        )}
+
         {shopOpen && (
           <div className="overlay" role="presentation">
             <section
@@ -1568,7 +1610,7 @@ export function MobaGame() {
                   <b>成长与商店</b>
                   <span>
                     补刀、击杀和时间都会带来金币；附近敌人死亡提供经验。回到泉水按
-                    B 购买装备。
+                    B 购买装备。按 T 或点击顶部时间查看双方英雄等级、补刀、战绩和复活倒计时。
                   </span>
                 </div>
               </div>

@@ -1489,3 +1489,35 @@ button {
 .tower-threat-alert.locked { border-color:#f56e5c;color:#ff9e90;background:rgba(49,12,9,.92); }
 @media(min-width:601px) and (max-width:1200px){ .tower-threat-alert{top:126px;} }
 @media(max-width:600px){ .tower-threat-alert{top:auto;bottom:180px;font-size:10px;padding:5px 7px;} }
+
+/* In-game scoreboard is a read-only view of current match statistics. */
+.scoreboard-toggle {
+  background: transparent;
+  border: 0;
+  padding: 3px 4px;
+  color: #dbe5da;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.scoreboard-toggle:hover, .scoreboard-toggle:focus-visible {
+  background: rgba(255,255,255,.08);
+  outline: 1px solid #6b9279;
+}
+.scoreboard-modal { width:min(780px,calc(100vw - 36px)); padding:20px; }
+.scoreboard-modal .modal-header { margin-bottom:12px; }
+.scoreboard-team { margin-top:10px; }
+.scoreboard-team h3 { margin:0 0 6px; font-size:13px; color:#89dfae; }
+.scoreboard-team.ember h3 { color:#ff9a82; }
+.scoreboard-team table { width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+.scoreboard-team th,.scoreboard-team td { padding:7px 6px; border-bottom:1px solid rgba(200,220,205,.12); text-align:center; white-space:nowrap; }
+.scoreboard-team th { color:#b4c2b6; font-size:11px; font-weight:600; }
+.scoreboard-team th:first-child,.scoreboard-team td:first-child { text-align:left; }
+.scoreboard-team .own-row { background:rgba(232,207,130,.10); color:#f7de99; }
+.scoreboard-team .dead-row { background:rgba(167,92,77,.07); }
+.scoreboard-alive { color:#b5e5c4; }
+.scoreboard-dead { color:#ffad9b; font-weight:700; }
+@media (max-width:600px) {
+  .scoreboard-modal { padding:10px; }
+  .scoreboard-team th,.scoreboard-team td { padding:5px 2px; font-size:10px; }
+  .scoreboard-team td:first-child { white-space:normal; }
+}

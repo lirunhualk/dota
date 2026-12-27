@@ -1,0 +1,71 @@
+{
+  "chromium": "158.0.8127.0",
+  "results": [
+    {
+      "viewport": [
+        1368,
+        912
+      ],
+      "dpr": 1,
+      "initial": {
+        "cyan": 0,
+        "orange": 0
+      },
+      "move": {
+        "cyan": 48,
+        "orange": 0
+      },
+      "attackMove": {
+        "cyan": 0,
+        "orange": 38
+      },
+      "holdCleared": true,
+      "stopCleared": true,
+      "errors": []
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "dpr": 1,
+      "initial": {
+        "cyan": 0,
+        "orange": 0
+      },
+      "move": {
+        "cyan": 48,
+        "orange": 0
+      },
+      "attackMove": {
+        "cyan": 0,
+        "orange": 38
+      },
+      "holdCleared": true,
+      "stopCleared": true,
+      "errors": []
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "dpr": 2,
+      "initial": {
+        "cyan": 0,
+        "orange": 0
+      },
+      "move": {
+        "cyan": 219,
+        "orange": 0
+      },
+      "attackMove": {
+        "cyan": 0,
+        "orange": 193
+      },
+      "holdCleared": true,
+      "stopCleared": true,
+      "errors": []
+    }
+  ]
+}

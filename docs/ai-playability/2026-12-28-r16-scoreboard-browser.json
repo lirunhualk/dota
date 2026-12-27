@@ -1,0 +1,91 @@
+{
+  "chromium": "158.0.8127.0",
+  "result": [
+    {
+      "viewport": [
+        1368,
+        912
+      ],
+      "rowCount": 10,
+      "rowsMatchNative": true,
+      "lockedModalProtectsOrderAndCamera": true,
+      "lockedButtonClick": true,
+      "unlockedClickAndFocusTrap": true,
+      "nativeDeath": {
+        "id": "hero-ember-5-10",
+        "name": "黑曜",
+        "className": "游侠",
+        "lane": "bottom",
+        "level": 1,
+        "isPlayer": false,
+        "kills": 0,
+        "deaths": 1,
+        "assists": 0,
+        "lastHits": 0,
+        "alive": false,
+        "healthPercent": 0,
+        "respawnSeconds": 10
+      },
+      "respawnAfterSecond": 9,
+      "teamHeaderObserved": [
+        {
+          "name": "苍翠",
+          "kills": 1,
+          "alive": 5,
+          "towers": 6
+        },
+        {
+          "name": "烬火",
+          "kills": 0,
+          "alive": 4,
+          "towers": 6
+        }
+      ],
+      "liveSimulationContinues": true,
+      "pageErrors": []
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "rowCount": 10,
+      "rowsMatchNative": true,
+      "lockedModalProtectsOrderAndCamera": true,
+      "lockedButtonClick": true,
+      "unlockedClickAndFocusTrap": true,
+      "nativeDeath": {
+        "id": "hero-ember-5-10",
+        "name": "黑曜",
+        "className": "游侠",
+        "lane": "bottom",
+        "level": 1,
+        "isPlayer": false,
+        "kills": 0,
+        "deaths": 1,
+        "assists": 0,
+        "lastHits": 0,
+        "alive": false,
+        "healthPercent": 0,
+        "respawnSeconds": 10
+      },
+      "respawnAfterSecond": 9,
+      "teamHeaderObserved": [
+        {
+          "name": "苍翠",
+          "kills": 1,
+          "alive": 5,
+          "towers": 6
+        },
+        {
+          "name": "烬火",
+          "kills": 0,
+          "alive": 4,
+          "towers": 6
+        }
+      ],
+      "liveSimulationContinues": true,
+      "pageErrors": []
+    }
+  ]
+}

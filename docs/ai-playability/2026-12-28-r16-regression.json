@@ -1,0 +1,51 @@
+{
+  "chromium": "158.0.8127.0",
+  "results": [
+    {
+      "viewport": [
+        1368,
+        912
+      ],
+      "clockRatio": 0.451212074912381,
+      "nativeLock": true,
+      "relativeCursorClamped": true,
+      "edgeScrollWhileStationary": true,
+      "nativeLockedButtonsMinimapRightClick": true,
+      "attackMoveAndMinimapVerified": true,
+      "holdKeyboardAndNativeButton": true,
+      "holdStationaryAndOrderOverride": true,
+      "skillBeamCast": true,
+      "invalidAbilityClickRejected": true,
+      "nativeFullRayPreview": true,
+      "visibleAimBanner": true,
+      "targetHoverAndActiveInspection": true,
+      "towerRangeAndWarning": true,
+      "escapeUnlock": true,
+      "unlockedEdgeScroll": true,
+      "errors": []
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "clockRatio": 0.4781258000314607,
+      "nativeLock": true,
+      "relativeCursorClamped": true,
+      "edgeScrollWhileStationary": true,
+      "nativeLockedButtonsMinimapRightClick": true,
+      "attackMoveAndMinimapVerified": true,
+      "holdKeyboardAndNativeButton": true,
+      "holdStationaryAndOrderOverride": true,
+      "skillBeamCast": true,
+      "invalidAbilityClickRejected": true,
+      "nativeFullRayPreview": true,
+      "visibleAimBanner": true,
+      "targetHoverAndActiveInspection": true,
+      "towerRangeAndWarning": true,
+      "escapeUnlock": true,
+      "unlockedEdgeScroll": true,
+      "errors": []
+    }
+  ]
+}

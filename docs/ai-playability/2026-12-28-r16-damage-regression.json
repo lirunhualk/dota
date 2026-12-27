@@ -1,0 +1,47 @@
+{
+  "chromium": "158.0.8127.0",
+  "result": [
+    {
+      "viewport": [
+        1368,
+        912
+      ],
+      "actual": {
+        "incoming": {
+          "amount": 95.0413223140496,
+          "label": "−95",
+          "targetId": "hero-verdant-1-1",
+          "coloredPixels": 69
+        },
+        "outgoing": {
+          "amount": 31.395348837209305,
+          "label": "31",
+          "targetId": "tower-ember-mid-t1-20",
+          "coloredPixels": 57
+        }
+      },
+      "pageErrors": []
+    },
+    {
+      "viewport": [
+        1024,
+        768
+      ],
+      "actual": {
+        "incoming": {
+          "amount": 95.0413223140496,
+          "label": "−95",
+          "targetId": "hero-verdant-1-1",
+          "coloredPixels": 69
+        },
+        "outgoing": {
+          "amount": 31.395348837209305,
+          "label": "31",
+          "targetId": "tower-ember-mid-t1-20",
+          "coloredPixels": 57
+        }
+      },
+      "pageErrors": []
+    }
+  ]
+}
