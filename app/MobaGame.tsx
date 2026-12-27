@@ -34,7 +34,7 @@ import {
   type Viewport,
 } from "./game/render";
 import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, TIME_SCALES } from "./game/camera";
-import { collectCombatVisuals, type CombatVisual } from "./game/combat-visuals";
+import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
 import type {
   AbilitySlot,
   AimMode,
@@ -70,7 +70,7 @@ interface TestBridge {
     cursor: Vec2 | null;
     pointerLocked: boolean;
     order: UnitOrder | null;
-    visuals: {kind:string;from:Vec2;to:Vec2;start:number}[];
+    visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
     player: {
       position: Vec2;
       health: number;
@@ -786,7 +786,7 @@ export function MobaGame() {
           cursor:mouseScreenRef.current?{...mouseScreenRef.current}:null,
           pointerLocked:pointerLockedRef.current,
           order:currentPlayer?{...currentPlayer.order,...(currentPlayer.order.destination?{destination:{...currentPlayer.order.destination}}:{})}:null,
-          visuals:combatVisualsRef.current.map(v=>({kind:v.kind,from:{...v.from},to:{...v.to},start:v.start})),
+          visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
           player: currentPlayer
             ? {
                 position: { ...currentPlayer.position },

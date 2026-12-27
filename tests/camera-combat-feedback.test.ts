@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, CAMERA_SPEED } from "../app/game/camera";
-import { collectCombatVisuals, MAX_COMBAT_VISUALS, visualFromEvent, visualProgress } from "../app/game/combat-visuals";
+import { collectCombatVisuals, MAX_COMBAT_VISUALS, SETTLED_HIT_DURATION, settledTracerGeometry, visualFromEvent, visualProgress } from "../app/game/combat-visuals";
 import { HERO_CLASSES, MAP_HEIGHT, MAP_WIDTH } from "../app/game/config";
 import { castAbility, createGameState, drainEvents, issueAttack, stepGame, FIXED_STEP_SECONDS } from "../app/game/engine";
 import { screenToWorld } from "../app/game/render";
@@ -130,4 +130,42 @@ test("native lane fights produce distinct melee, ranged, siege and tower tracers
     }
   }
   for(const style of ["melee","arrow","siege","tower"])assert.ok(styles.has(style),style);
+});
+
+
+test("a legal long-range lethal tower attack has an immediate settled tip and no later impact",()=>{
+  const state=createGameState("guardian","settled-tower"),hero=state.heroes.find(h=>h.isPlayer)!;
+  const tower=state.towers.find(t=>t.team!==hero.team)!;
+  for(const h of state.heroes)h.aiDecisionRemaining=999;
+  hero.position={x:tower.position.x+Math.min(420,tower.attackRange),y:tower.position.y};
+  hero.health=1;tower.attackCooldown=0;tower.targetId=hero.id;
+  for(const t of state.towers)if(t.id!==tower.id)t.attackCooldown=999;
+  drainEvents(state);stepGame(state,FIXED_STEP_SECONDS);
+  const events=drainEvents(state),attack=events.find(e=>e.type==="attack"&&e.sourceId===tower.id&&e.targetId===hero.id),hit=events.find(e=>e.type==="damage"&&e.sourceId===tower.id&&e.targetId===hero.id);
+  assert.ok(attack?.type==="attack"&&hit?.type==="damage");
+  assert.equal(attack.tick,hit.tick);assert.ok(events.some(e=>e.type==="death"&&e.entityId===hero.id));assert.equal(hero.alive,false);
+  const ray=visualFromEvent(attack)!,impact=visualFromEvent(hit)!;
+  assert.equal(ray.duration,SETTLED_HIT_DURATION);assert.equal(ray.duration,impact.duration);assert.equal(ray.start,impact.start);
+  const first=settledTracerGeometry(ray,ray.start)!,half=settledTracerGeometry(ray,ray.start+ray.duration/2)!;
+  assert.deepEqual(first.head,hit.targetPosition);assert.deepEqual(first.tail,attack.sourcePosition);assert.equal(first.alpha,1);
+  assert.deepEqual(half.head,first.head);assert.ok(Math.abs(half.alpha-.5)<1e-9);assert.notDeepEqual(half.tail,first.tail);
+  const end=ray.start+ray.duration+.001;
+  assert.deepEqual(collectCombatVisuals([ray,impact],[],end),[]);
+  assert.equal(settledTracerGeometry(impact,impact.start),null);
+});
+
+test("true delayed meteor warns before authoritative impact; never creates an early settled tracer",()=>{
+  const state=createGameState("arcanist","settled-meteor"),hero=state.heroes.find(h=>h.isPlayer)!;
+  const target={x:hero.position.x+100,y:hero.position.y};
+  drainEvents(state);assert.equal(castAbility(state,"R",target).ok,true);
+  const casts=drainEvents(state),cast=casts.find(e=>e.type==="cast");assert.ok(cast?.type==="cast");
+  const warning=visualFromEvent(cast)!;assert.equal(warning.kind,"area");assert.equal(settledTracerGeometry(warning,warning.start),null);
+  assert.ok(!casts.some(e=>e.type==="abilityImpact"));
+  const delay=HERO_CLASSES.arcanist.abilities.R.delay!;
+  stepGame(state,delay/2);assert.ok(!drainEvents(state).some(e=>e.type==="abilityImpact"));
+  for(let i=0;i<Math.ceil(delay/FIXED_STEP_SECONDS)+3;i++)stepGame(state,FIXED_STEP_SECONDS);
+  const impact=drainEvents(state).find(e=>e.type==="abilityImpact"&&e.sourceId===hero.id);
+  assert.ok(impact?.type==="abilityImpact");assert.ok(impact.at>=cast.at+delay-FIXED_STEP_SECONDS);
+  const visual=visualFromEvent(impact)!;assert.equal(visual.kind,"meteor");assert.equal(visual.start,impact.at);
+  assert.equal(settledTracerGeometry(visual,visual.start),null);
 });

@@ -1,4 +1,4 @@
-import { visualProgress, type CombatVisual } from "./combat-visuals";
+import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
 import {
   CORE_POSITIONS,
   HERO_CLASSES,
@@ -567,7 +567,6 @@ const drawCombatVisuals = (
     const margin=visual.radius+40;
     if(Math.max(from.x,to.x)<-margin||Math.min(from.x,to.x)>viewport.width+margin||
        Math.max(from.y,to.y)<-margin||Math.min(from.y,to.y)>viewport.height+margin)continue;
-    const x=from.x+(to.x-from.x)*progress,y=from.y+(to.y-from.y)*progress;
     const length=Math.hypot(to.x-from.x,to.y-from.y)||1;
     const dx=(to.x-from.x)/length,dy=(to.y-from.y)/length;
     const line=(a:Vec2,b:Vec2,width:number,alpha:number)=>{
@@ -605,15 +604,22 @@ const drawCombatVisuals = (
       line(from,to,10,fade*.9);ring(to,visual.radius*(.55+.45*progress),fade,4);
       context.globalAlpha=fade*.22;context.beginPath();context.arc(to.x,to.y,visual.radius,0,Math.PI*2);context.fill();
     }else{
-      const head={x,y};
-      const tailLength=Math.min(length,visual.kind==="beam"?130:visual.kind==="tower"?70:42);
-      const tail={x:head.x-dx*Math.min(tailLength,length*progress),y:head.y-dy*Math.min(tailLength,length*progress)};
-      // A dim full ray identifies attacker/target immediately; the bright
-      // moving head and trail make direction visually unmistakable.
-      line(from,to,visual.kind==="beam"?visual.radius*1.15:1.5,fade*.22);
-      line(tail,head,visual.kind==="beam"?8:visual.radius*1.35,.85*fade+.14);
-      context.globalAlpha=Math.max(.2,fade);
-      context.fillStyle="#fff2ce";context.beginPath();context.arc(head.x,head.y,Math.min(9,visual.radius+1),0,Math.PI*2);context.fill();
+      // The damage already happened. Brightly connect the two endpoints
+      // immediately; retract the fading trail from the attacker, never move
+      // a bright head toward a target that may already have died.
+      const ray=settledTracerGeometry(visual,time);
+      if(ray){
+        const head=worldToScreen(ray.head,camera,viewport),tail=worldToScreen(ray.tail,camera,viewport);
+        line(from,to,visual.kind==="beam"?visual.radius*1.15:2,ray.alpha*.30);
+        line(tail,head,visual.kind==="beam"?7:Math.max(2,visual.radius*.85),ray.alpha*.86);
+        const tip=Math.min(18,length*.3),wing=Math.max(3,visual.radius);
+        if(length>1){
+          const base={x:head.x-dx*tip,y:head.y-dy*tip};
+          line({x:base.x-dy*wing,y:base.y+dx*wing},head,2.5,ray.alpha);
+          line({x:base.x+dy*wing,y:base.y-dx*wing},head,2.5,ray.alpha);
+          ring(from,Math.min(9,visual.radius+3),ray.alpha*.55,2);
+        }
+      }
     }
     if(visual.label&&visual.kind!=="impact"){
       context.globalAlpha=Math.max(.25,fade);context.font="700 11px sans-serif";

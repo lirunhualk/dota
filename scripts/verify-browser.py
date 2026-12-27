@@ -98,6 +98,8 @@ def main():
             locked_click(x,y)
             page.wait_for_timeout(100);ss=snap();assert any(v["kind"]=="beam" for v in ss["visuals"]),ss
             assert any(math.hypot(v["to"]["x"]-v["from"]["x"],v["to"]["y"]-v["from"]["y"])>700 for v in ss["visuals"] if v["kind"]=="beam")
+            assert all(v["settledHead"]==v["to"] and v["duration"]==.32 for v in ss["visuals"] if v["kind"]=="beam"),ss
+            if args.artifacts: page.screenshot(path=str(args.artifacts/f"settled-beam-{width}.png"))
             if args.artifacts:
                 args.artifacts.mkdir(parents=True,exist_ok=True)
                 page.screenshot(path=str(args.artifacts/f"combat-{width}.png"))

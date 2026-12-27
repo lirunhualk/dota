@@ -16,7 +16,8 @@ export type CombatVisual = {
 const teamColor = (team: Team) => team === "verdant" ? "#69e5a7" : "#ff886f";
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const distance = (a: Vec2,b:Vec2) => Math.hypot(a.x-b.x,a.y-b.y);
-const travel = (a:Vec2,b:Vec2,speed:number) => clamp(distance(a,b)/speed,0.19,0.65);
+// A settled attack is a brief trace, not a projectile awaiting collision.
+export const SETTLED_HIT_DURATION = 0.32;
 const copy = (p:Vec2):Vec2 => ({x:p.x,y:p.y});
 
 /** Convert authoritative events into transient render-only feedback. The
@@ -24,13 +25,13 @@ const copy = (p:Vec2):Vec2 => ({x:p.x,y:p.y});
 export function visualFromEvent(event:GameEvent):CombatVisual|null{
   if(event.type==="attack"){
     const from=copy(event.sourcePosition),to=copy(event.targetPosition);
-    const duration=event.attackStyle==="melee"?0.24:travel(from,to,event.attackStyle==="tower"?900:1050);
+    const duration=SETTLED_HIT_DURATION;
     return {kind:event.attackStyle,start:event.at,duration,from,to,color:teamColor(event.sourceTeam),radius:event.attackStyle==="tower"?7:event.attackStyle==="siege"?5:3};
   }
   if(event.type==="damage"){
     // Actual hit/absorption tick remains visible independently of the tracer.
     const to=copy(event.targetPosition);
-    return {kind:"impact",start:event.at,duration:0.24,from:to,to,color:event.amount>0?"#ffdc9a":"#b7e0ff",radius:event.targetRadius+6};
+    return {kind:"impact",start:event.at,duration:SETTLED_HIT_DURATION,from:to,to,color:event.amount>0?"#ffdc9a":"#b7e0ff",radius:event.targetRadius+6};
   }
   if(event.type==="abilityImpact"){
     const to=copy(event.position);
@@ -48,10 +49,10 @@ export function visualFromEvent(event:GameEvent):CombatVisual|null{
     // The actual penetrating shot extends to its configured range regardless
     // of how close the aim point was. Mirror executeAbility's zero vector.
     const end=len>0.00001?{x:from.x+(to.x-from.x)*ability.range/len,y:from.y+(to.y-from.y)*ability.range/len}:from;
-    return {...base,kind:"beam",duration:0.48,to:end,radius:ability.radius};
+    return {...base,kind:"beam",duration:SETTLED_HIT_DURATION,to:end,radius:ability.radius};
   }
   if(event.heroClass==="arcanist"&&event.slot==="Q")
-    return {...base,kind:"orb",duration:travel(from,to,850),radius:9};
+    return {...base,kind:"orb",duration:SETTLED_HIT_DURATION,radius:9};
   if(event.heroClass==="arcanist"&&event.slot==="R")
     return {...base,kind:"area",duration:Math.max(0.35,ability.delay??1),radius:ability.radius};
   return {...base,kind:"area",duration:0.52,radius:ability.radius};
@@ -70,4 +71,17 @@ export function collectCombatVisuals(
 
 export function visualProgress(visual:CombatVisual, time:number):number{
   return clamp((time-visual.start)/visual.duration,0,1);
+}
+
+/** A ray whose leading tip is already at the target on the damage tick.
+ * Retract/fade the tail only; never imply a second collision is pending.
+ * Penetrating beams use the endpoint of their actual range (not a hit marker). */
+export function settledTracerGeometry(visual:CombatVisual,time:number):{head:Vec2;tail:Vec2;alpha:number}|null{
+  if(!["arrow","orb","siege","tower","beam"].includes(visual.kind))return null;
+  const p=visualProgress(visual,time),fade=1-p;
+  return {
+    head:copy(visual.to),
+    tail:{x:visual.from.x+(visual.to.x-visual.from.x)*p*.72,y:visual.from.y+(visual.to.y-visual.from.y)*p*.72},
+    alpha:fade,
+  };
 }
