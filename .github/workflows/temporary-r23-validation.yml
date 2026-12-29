@@ -1,4 +1,4 @@
-name: Temporary R35 candidate verification
+name: Temporary R35 exact focus diagnostic
 on:
   push:
     branches:
@@ -8,7 +8,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 10
     steps:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
@@ -59,65 +59,54 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Native tests, lint, typecheck and production build
+      - name: Prepare read-only telemetry around original assertion
         run: |
-          npm test
-          npm run lint
-          npx --no-install tsc --noEmit
-          npm run build
-      - name: Confirm already verified AI engine is byte-identical
-        run: |
-          test "$(git rev-parse HEAD:app/game/engine.ts)" = '6e3b1f9bff8f4d087c494c41eda95540ad042baf'
-          git diff --exit-code HEAD^ HEAD -- app/game/engine.ts app/game/config.ts app/game/types.ts
-      - name: Original both-viewport browser regression and targeted actual cues
-        id: candidate_browser
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r35-candidate-server.log" 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3165/ >/dev/null
-          timeout 360s python -u scripts/verify-player-meteor-warning-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pointer-unlock-race-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --headed
-          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r35-scoreboard"
-          timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-attack-aim-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-damage-popups-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-      - name: Parent R34 actual hostile meteor baseline and broad control on failure
-        if: always() && steps.candidate_browser.outcome != 'skipped'
-        env:
-          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+          python - <<'PY'
+          import pathlib
+          p=pathlib.Path("scripts/verify-minimap-drag-browser.py")
+          s=p.read_text()
+          anchor='        other=context.new_page()'
+          telemetry="""        page.evaluate('''() => {
+                    const rows=[];window.__r35Trace=rows;
+                    const hit=p=>p?document.elementFromPoint(p.x,p.y)?.getAttribute("data-testid")??null:null;
+                    const log=(name,e)=>{const s=window.__TRILANE_TEST__.snapshot();const p=s?.cursor;
+                      rows.push({name,time:performance.now(),focused:document.hasFocus(),visibility:document.visibilityState,
+                        lock:!!document.pointerLockElement,cached:s?.pointerLocked,mouse:p,camera:s?.camera,hit:hit(p),
+                        event:e?{x:e.clientX,y:e.clientY,dx:e.movementX,dy:e.movementY,buttons:e.buttons,trusted:e.isTrusted}:null});
+                    };
+                    window.addEventListener("blur",e=>log("blur",null));
+                    window.addEventListener("focus",e=>log("focus",null));
+                    for(const n of ["mousemove","mouseout","mousedown","mouseup","visibilitychange","pointerlockchange"])document.addEventListener(n,e=>log(n,e),false);
+                    const frame=()=>{if(rows.length<200){log("raf",null);requestAnimationFrame(frame)}};requestAnimationFrame(frame);
+                  }''')
+          """
+          assert anchor in s
+          s=s.replace(anchor,telemetry+anchor)
+          s=s.replace('    finally:context.close()', '''    finally:
+                  try:
+                      tr=page.evaluate("window.__r35Trace??[]")
+                      print(json.dumps({"trace":tr,"viewport":[w,h],"locked":locked},ensure_ascii=False),flush=True)
+                  except Exception:pass
+                  context.close()''')
+          s=s.replace('for w,h in [(1368,912),(1024,768),(390,844)]:','for w,h in [(390,844)]*3:').replace('for locked in (True,False):','for locked in (False,):')
+          s=s.replace('                    print(json.dumps(scenario(b,a.url,w,h,locked,a.baseline),ensure_ascii=False),flush=True)','                    try:print(json.dumps(scenario(b,a.url,w,h,locked,a.baseline),ensure_ascii=False),flush=True)\n                    except AssertionError as ex:print(json.dumps({"originalAssertionFailure":str(ex)},ensure_ascii=False),flush=True)')
+          pathlib.Path("/tmp/r35-focus-diagnostic.py").write_text(s)
+          
+          PY
+      - name: Exact candidate versus exact parent actual headed focus control
         run: |
           set -euo pipefail
-          cp scripts/verify-player-meteor-warning-browser.py "$RUNNER_TEMP/verify-player-meteor-warning-browser.py"
-          cp scripts/r35-meteor-route.json "$RUNNER_TEMP/r35-meteor-route.json"
-          git checkout --detach 'a8ffd702ee4adf47c04fcfdc8e9cf4054d91a67d'
-          test "$(git rev-parse HEAD^{tree})" = 'ce4efcd1ccb6e1d75e314b3f5fbb9c1e56bd801a'
-          npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r34-parent-server.log" 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3166/ >/dev/null
-          timeout 300s python -u "$RUNNER_TEMP/verify-player-meteor-warning-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
-          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
-      - name: Require candidate original and targeted browser success
-        if: always()
-        env:
-          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
-        run: test "$BROWSER_OUTCOME" = success
+          for source in 'c701712e35a327b68ac374863ad67b75ce07f242' 'a8ffd702ee4adf47c04fcfdc8e9cf4054d91a67d'; do
+            git checkout --detach "$source"
+            echo "Exact source $(git rev-parse HEAD) $(git rev-parse HEAD^{tree})"
+            npm run build
+            port=3168
+            npm run start -- -H 127.0.0.1 -p "$port" > "$RUNNER_TEMP/focus-$source.log" 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break; sleep 1; done
+            curl -fsS "http://127.0.0.1:$port/" >/dev/null
+            timeout 100s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u /tmp/r35-focus-diagnostic.py --url "http://127.0.0.1:$port/" --chromium "$CHROMIUM" --headed
+            kill "$server" 2>/dev/null || true
+            fuser -k "$port/tcp" || true
+          done
