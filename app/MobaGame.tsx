@@ -52,7 +52,7 @@ import { cameraForFrame, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeSc
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
 import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
-import {shouldCancelPlayerAim} from "./game/player-input";
+import {panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
@@ -358,6 +358,7 @@ export function MobaGame() {
   const pointerLockedRef=useRef(false);
   const pointerLockPendingRef=useRef(false);
   const modalOpenRef=useRef(false);
+  const restoreBattleFocusRef=useRef(false);
   const combatVisualsRef=useRef<CombatVisual[]>([]);
   const damagePopupsRef=useRef<DamagePopup[]>([]);
 
@@ -803,6 +804,16 @@ export function MobaGame() {
         return;
       }
       const target = event.target;
+      const panel = scoreboardOpen?"scoreboard":helpOpen?"help":shopOpen?"shop":null;
+      const editable=target instanceof HTMLElement&&Boolean(target.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])"));
+      // The active dialog owns its matching close shortcut even when its
+      // focused element is a button. Do not release actual pointer lock or
+      // allow any other gameplay command through a modal.
+      if(panelShortcutCloses(panel,key,{editable,modified:event.ctrlKey||event.altKey||event.metaKey,composing:event.isComposing,repeat:event.repeat})){
+        event.preventDefault();restoreBattleFocusRef.current=true;
+        if(panel==="shop")setShopOpen(false);else if(panel==="scoreboard")setScoreboardOpen(false);
+        return;
+      }
       const isInteractive =
         target instanceof HTMLElement &&
         Boolean(
@@ -922,7 +933,10 @@ export function MobaGame() {
     dialog.addEventListener("keydown", trapFocus);
     return () => {
       dialog.removeEventListener("keydown", trapFocus);
-      previouslyFocused?.focus();
+      if(restoreBattleFocusRef.current){
+        restoreBattleFocusRef.current=false;
+        canvasRef.current?.focus({preventScroll:true});
+      }else previouslyFocused?.focus();
     };
   }, [helpOpen, shopOpen, scoreboardOpen]);
 
@@ -1546,8 +1560,8 @@ export function MobaGame() {
           <div className="overlay" role="presentation">
             <section ref={scoreboardDialogRef} className="modal scoreboard-modal" role="dialog" aria-modal="true" aria-labelledby="scoreboard-title" data-testid="scoreboard-dialog">
               <div className="modal-header">
-                <div><h2 id="scoreboard-title">对局战绩</h2><p>{paused?"游戏已暂停":"比赛仍在继续"} · 实时状态 · Esc 返回战场</p></div>
-                <button type="button" className="secondary-button" data-testid="scoreboard-close" onClick={()=>setScoreboardOpen(false)}>返回 Esc</button>
+                <div><h2 id="scoreboard-title">对局战绩</h2><p>{paused?"游戏已暂停":"比赛仍在继续"} · 实时状态 · T / Esc 返回战场</p></div>
+                <button type="button" className="secondary-button" data-testid="scoreboard-close" onClick={()=>setScoreboardOpen(false)}>返回 T / Esc</button>
               </div>
               {buildScoreboard(state).map(team=>(
                 <section key={team.team} className={`scoreboard-team ${team.team}`} data-testid={`scoreboard-${team.team}`}>
@@ -1592,7 +1606,7 @@ export function MobaGame() {
                   className="secondary-button"
                   onClick={() => setShopOpen(false)}
                 >
-                  关闭 Esc
+                  关闭 B / Esc
                 </button>
               </div>
               {shopStatus.status==="out-of-range"&&<div className="shop-return-row">
@@ -1692,7 +1706,7 @@ export function MobaGame() {
                   <b>成长与商店</b>
                   <span>
                     补刀、击杀和时间都会带来金币；附近敌人死亡提供经验。回到泉水按
-                    B 购买装备。按 T 或点击顶部时间查看双方英雄等级、补刀、战绩和复活倒计时。
+                    B 打开或关闭商店购买装备；T 打开或关闭实时战绩，也可点击顶部时间查看双方英雄等级、补刀、战绩和复活倒计时。同键关闭面板会保留光标锁并返回战场操作。
                   </span>
                 </div>
               </div>

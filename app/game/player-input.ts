@@ -15,3 +15,15 @@ export function shouldCancelPlayerAim(state: GameState, events: readonly GameEve
     (event.type === "respawn" && event.heroId === state.playerHeroId),
   );
 }
+
+export type BattlePanel = "shop" | "scoreboard" | "help" | null;
+
+/** Only the matching, unmodified modal shortcut may dismiss an open panel.
+ * Text editing, composition, repeated keys and cross-panel keys remain inert. */
+export function panelShortcutCloses(panel:BattlePanel,key:string,options:{
+  editable:boolean;modified:boolean;composing:boolean;repeat:boolean;
+}):boolean {
+  if(options.editable||options.modified||options.composing||options.repeat)return false;
+  const normalized=key.length===1?key.toUpperCase():key;
+  return (panel==="shop"&&normalized==="B")||(panel==="scoreboard"&&normalized==="T");
+}

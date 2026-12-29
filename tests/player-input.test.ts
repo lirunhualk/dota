@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState,drainEvents,issueAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
-import {shouldCancelPlayerAim} from "../app/game/player-input";
+import {panelShortcutCloses,shouldCancelPlayerAim} from "../app/game/player-input";
 
 function fixture(){
   const state=createGameState("ranger","player-input-life");
@@ -44,4 +44,17 @@ test("native player death and respawn invalidate aim even in a single event batc
   assert.equal(shouldCancelPlayerAim(state,death.concat(respawn)),true);
   assert.equal(shouldCancelPlayerAim(state,respawn),true);
   state.status="defeat";assert.equal(shouldCancelPlayerAim(state,[]),true);
+});
+
+
+test("only the active panel's own unmodified nonediting shortcut closes it",()=>{
+  const normal={editable:false,modified:false,composing:false,repeat:false};
+  assert.equal(panelShortcutCloses("shop","B",normal),true);
+  assert.equal(panelShortcutCloses("scoreboard","t",normal),true);
+  for(const [panel,key] of [["shop","T"],["scoreboard","B"],["help","B"],["help","T"],["shop","Q"],["shop","H"],[null,"B"]] as const)
+    assert.equal(panelShortcutCloses(panel,key,normal),false);
+  for(const key of ["editable","modified","composing","repeat"] as const){
+    assert.equal(panelShortcutCloses("shop","B",{...normal,[key]:true}),false);
+    assert.equal(panelShortcutCloses("scoreboard","T",{...normal,[key]:true}),false);
+  }
 });
