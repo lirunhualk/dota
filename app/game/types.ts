@@ -344,6 +344,8 @@ export interface GameState {
   status: GameStatus;
   winner: Team | null;
   playerHeroId: EntityId;
+  /** Human-only readout, captured at lethal settlement and cleared on respawn. */
+  playerDeathSource: string | null;
   waveNumber: number;
   nextWaveAt: number;
   passiveGoldAccumulator: number;

@@ -431,6 +431,16 @@ const creditHeroForSource = (
   return source?.kind === "hero" ? source : undefined;
 };
 
+/** Snapshot the actual final blow, independent of hero-only kill credit. */
+const deathSourceLabel = (source: TargetableEntity | undefined): string => {
+  if (!source) return "来源不明";
+  if (source.kind === "hero") return source.name;
+  if (source.kind === "core") return source.team === "verdant" ? "苍翠军团核心" : "烬火军团核心";
+  const lane = { top: "上路", mid: "中路", bottom: "下路" }[source.lane];
+  if (source.kind === "tower") return lane + (source.tier === 1 ? "外塔" : "内塔");
+  return lane + { melee: "近战兵", ranged: "远程兵", siege: "攻城兵" }[source.creepType];
+};
+
 const handleDeath = (
   state: GameState,
   target: TargetableEntity,
@@ -440,6 +450,9 @@ const handleDeath = (
   target.alive = false;
   target.health = 0;
   const killer = creditHeroForSource(state, sourceId);
+  if (target.id === state.playerHeroId) {
+    state.playerDeathSource = deathSourceLabel(findEntity(state, sourceId));
+  }
 
   emit(state, {
     type: "death",
@@ -743,6 +756,7 @@ const createEmptyState = (seed: number): GameState => ({
   status: "playing",
   winner: null,
   playerHeroId: "",
+  playerDeathSource: null,
   waveNumber: 0,
   nextWaveAt: WAVE_INTERVAL_SECONDS,
   passiveGoldAccumulator: 0,
@@ -1006,6 +1020,7 @@ const updateHeroTimersAndRegen = (
     hero.respawnRemaining = Math.max(0, hero.respawnRemaining - dt);
     if (hero.respawnRemaining <= 0 && state.status === "playing") {
       hero.alive = true;
+      if (hero.id === state.playerHeroId) state.playerDeathSource = null;
       hero.position = cloneVec(hero.spawnPosition);
       hero.health = hero.stats.maxHealth;
       hero.mana = hero.stats.maxMana;

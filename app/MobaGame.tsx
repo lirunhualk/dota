@@ -73,6 +73,7 @@ interface TestBridge {
     tick: number;
     time: number;
     status: GameState["status"];
+    playerDeathSource: string | null;
     heroes: number;
     ai: number;
     creeps: number;
@@ -884,6 +885,7 @@ export function MobaGame() {
           tick: state.tick,
           time: state.time,
           status: state.status,
+          playerDeathSource:state.playerDeathSource,
           heroes: state.heroes.length,
           ai: state.heroes.filter((hero) => !hero.isPlayer).length,
           creeps: state.creeps.length,
@@ -1276,10 +1278,10 @@ export function MobaGame() {
         {paused && <div className="pause-banner">游戏暂停</div>}
         {!player.alive && (
           <div className="targeting-banner" data-testid="respawn-status">
-            阵亡 · {player.respawnRemaining.toFixed(1)} 秒后复活
+            阵亡 · {player.respawnRemaining.toFixed(1)} 秒后复活 · 最后一击：{state.playerDeathSource ?? "来源不明"}
           </div>
         )}
-        {aiming && (
+        {player.alive && aiming && (
           <div className="targeting-banner" data-testid="targeting-status">
             {aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
             右键或 Esc 取消
