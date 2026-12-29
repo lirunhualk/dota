@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '69d2c06fd36964b23b44863f65740edef16cee88'
+          ref: 'd87c4b5283ed2080353eb6577ad2a36cc15c6994'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '69d2c06fd36964b23b44863f65740edef16cee88'
-          test "$(git rev-parse HEAD^{tree})" = '01f65d017a27c0abbc45e7e76ef6560de24e54dc'
+          test "$(git rev-parse HEAD)" = 'd87c4b5283ed2080353eb6577ad2a36cc15c6994'
+          test "$(git rev-parse HEAD^{tree})" = '0502e2465b8377d6f3f3bdba576baab4e9188fc3'
           test "$(git rev-parse HEAD^)" = '047f88218263e4528dae9dfe5afb55c6e9474622'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -58,6 +58,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3165/ >/dev/null
+          timeout 240s python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
@@ -72,7 +73,6 @@ jobs:
           timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
       - name: Parent R32 actual minimap baseline and broad control on failure
         if: always() && steps.candidate_browser.outcome != 'skipped'
         env:
@@ -80,6 +80,7 @@ jobs:
         run: |
           set -euo pipefail
           cp scripts/verify-minimap-drag-browser.py "$RUNNER_TEMP/verify-minimap-drag-browser.py"
+          cp scripts/verify-player-hit-browser.py "$RUNNER_TEMP/verify-player-hit-browser.py"
           git checkout --detach '047f88218263e4528dae9dfe5afb55c6e9474622'
           test "$(git rev-parse HEAD^{tree})" = '5ff1cc73e94d21b7a0d61e25da3f042dd90a7a5a'
           npm run build
@@ -89,7 +90,7 @@ jobs:
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3166/ >/dev/null
           timeout 240s python -u "$RUNNER_TEMP/verify-minimap-drag-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
-          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
+          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; timeout 180s python -u "$RUNNER_TEMP/verify-player-hit-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
       - name: Require candidate original and targeted browser success
         if: always()
         env:
