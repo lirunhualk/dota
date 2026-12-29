@@ -88,6 +88,8 @@ interface TestBridge {
     playerLastDamage: ReturnType<typeof recentPlayerHit>;
     heroes: number;
     ai: number;
+    aiTactics: {id:string;team:Team;alive:boolean;state:HeroState["aiState"];order:UnitOrder;position:Vec2;health:number;heroDamage:number;attackRange:number;radius:number}[];
+    coreTactics: {id:string;team:Team;alive:boolean;shielded:boolean;position:Vec2;radius:number;health:number}[];
     creeps: number;
     towersAlive: number;
     camera: Camera;
@@ -110,7 +112,7 @@ interface TestBridge {
       statuses: StatusEffect[];
     } | null;
   } | null;
-  advanceSeconds: (seconds: number) => void;
+  advanceSeconds: (seconds: number, includeEvents?:boolean) => void|GameEvent[];
   setTimeScale: (scale: number) => void;
 }
 
@@ -954,6 +956,10 @@ export function MobaGame() {
           playerLastDamage:recentPlayerHit(state),
           heroes: state.heroes.length,
           ai: state.heroes.filter((hero) => !hero.isPlayer).length,
+          aiTactics:state.heroes.filter(hero=>!hero.isPlayer).map(hero=>({id:hero.id,team:hero.team,alive:hero.alive,state:hero.aiState,
+            order:{...hero.order,...(hero.order.destination?{destination:{...hero.order.destination}}:{})},position:{...hero.position},health:hero.health,
+            heroDamage:hero.heroDamage,attackRange:hero.stats.attackRange,radius:hero.radius})),
+          coreTactics:state.cores.map(core=>({id:core.id,team:core.team,alive:core.alive,shielded:core.shielded,position:{...core.position},radius:core.radius,health:core.health})),
           creeps: state.creeps.length,
           towersAlive: state.towers.filter((tower) => tower.alive).length,
           camera:{...cameraRef.current},
@@ -981,7 +987,7 @@ export function MobaGame() {
             : null,
         };
       },
-      advanceSeconds: (seconds: number) => {
+      advanceSeconds: (seconds: number,includeEvents=false) => {
         const state = stateRef.current;
         if (!state || !Number.isFinite(seconds) || seconds <= 0) return;
         let remaining = Math.min(seconds, 1_800);
@@ -995,6 +1001,9 @@ export function MobaGame() {
         combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
         damagePopupsRef.current=collectDamagePopups(damagePopupsRef.current,events,state.time+state.accumulator,state.playerHeroId);
         setGameState(snapshotForUi(state));
+        // Optional read-only observation of the exact already-drained native
+        // events. Existing callers retain the original void return.
+        if(includeEvents)return events;
       },
       setTimeScale: (scale: number) => {
         if (!TIME_SCALES.some(value=>value===scale)) return;
