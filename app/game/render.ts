@@ -18,6 +18,7 @@ import type {
   HeroState,
   Team,
   TowerState,
+  TargetableEntity,
   Vec2,
 } from "./types";
 
@@ -857,39 +858,53 @@ export const minimapToWorld = (
   y: clamp((point.y / viewport.height) * MAP_HEIGHT, 0, MAP_HEIGHT),
 });
 
-/** Current player order only, independent of camera and opponent positions.
- * The segment shows the commanded destination, not a pathfinding prediction.
- * No stale route is shown for idle/hold/attacks, death or a finished game. */
-export function minimapRoute(state:GameState,viewport:Viewport):{kind:"move"|"attackMove";from:Vec2;to:Vec2}|null{
+/** A direct attack is the only order that pursues a specific target beyond
+ * attack range. Ground attack-move and hold must not become pursuit. */
+export function directPlayerAttackTarget(state:GameState):TargetableEntity|null {
+  const player=state.heroes.find(hero=>hero.id===state.playerHeroId);
+  if(state.status!=="playing"||!player?.alive||player.order.type!=="attack")return null;
+  return [...state.heroes,...state.creeps,...state.towers,...state.cores].find(entity=>
+    entity.id===player.order.targetId&&entity.alive&&entity.team!==player.team&&
+    !(entity.kind==="core"&&entity.shielded))??null;
+}
+
+/** Ground orders show their fixed destination; direct attack tracks the
+ * actual live target. Neither segment predicts a future movement path. */
+export function minimapRoute(state:GameState,viewport:Viewport):{kind:"move"|"attackMove"|"attack";from:Vec2;to:Vec2}|null{
   const player=state.heroes.find(hero=>hero.id===state.playerHeroId);
   if(state.status!=="playing"||!player?.alive||viewport.width<=0||viewport.height<=0)return null;
   const order=player.order;
-  if((order.type!=="move"&&order.type!=="attackMove")||!order.destination)return null;
-  if(![player.position.x,player.position.y,order.destination.x,order.destination.y].every(Number.isFinite))return null;
-  return {kind:order.type,from:minimapPoint(player.position,viewport),to:minimapPoint(order.destination,viewport)};
+  const destination=order.type==="attack"?directPlayerAttackTarget(state)?.position:
+    (order.type==="move"||order.type==="attackMove")?order.destination:null;
+  if(!destination||!(order.type==="move"||order.type==="attackMove"||order.type==="attack"))return null;
+  if(![player.position.x,player.position.y,destination.x,destination.y].every(Number.isFinite))return null;
+  return {kind:order.type,from:minimapPoint(player.position,viewport),to:minimapPoint(destination,viewport)};
 }
 
 function drawMinimapRoute(context:CanvasRenderingContext2D,state:GameState,viewport:Viewport):void{
   const route=minimapRoute(state,viewport);
   if(!route)return;
-  const {from,to,kind}=route,attacking=kind==="attackMove";
+  const {from,to,kind}=route,attacking=kind==="attackMove",pursuing=kind==="attack";
   // Distinct geometry as well as hue: solid cyan route/circle for ordinary
-  // move; dashed orange route/diamond for attack-move. Use CSS-pixel sizes
+  // move; dashed orange route/diamond for attack-move; red crosshair for
+  // a specific pursued target. Use CSS-pixel sizes
   // within the renderer's existing DPR transform, including compact maps.
-  const color=attacking?"#ffb85f":"#79e7f0",radius=4.5;
+  const color=pursuing?"#ff6689":attacking?"#ffb85f":"#79e7f0",radius=pursuing?6.5:4.5;
   context.save();context.lineCap="round";context.lineJoin="round";
   const segment=()=>{context.beginPath();context.moveTo(from.x,from.y);context.lineTo(to.x,to.y);};
-  context.setLineDash(attacking?[3,3]:[]);
+  context.setLineDash(pursuing?[6,3]:attacking?[3,3]:[]);
   context.strokeStyle="rgba(4,9,10,.85)";context.lineWidth=3.5;segment();context.stroke();
   context.strokeStyle=color;context.lineWidth=1.5;segment();context.stroke();
   context.setLineDash([]);
   const marker=()=>{
     context.beginPath();
     if(attacking){context.moveTo(to.x,to.y-radius);context.lineTo(to.x+radius,to.y);context.lineTo(to.x,to.y+radius);context.lineTo(to.x-radius,to.y);context.closePath();}
+    else if(pursuing)context.rect(to.x-radius,to.y-radius,radius*2,radius*2);
     else context.arc(to.x,to.y,radius,0,Math.PI*2);
   };
   marker();context.fillStyle="rgba(4,9,10,.9)";context.fill();
   context.strokeStyle=color;context.lineWidth=2;context.stroke();
+  if(pursuing){context.beginPath();context.moveTo(to.x-radius-2,to.y);context.lineTo(to.x-radius+2,to.y);context.moveTo(to.x+radius-2,to.y);context.lineTo(to.x+radius+2,to.y);context.moveTo(to.x,to.y-radius-2);context.lineTo(to.x,to.y-radius+2);context.moveTo(to.x,to.y+radius-2);context.lineTo(to.x,to.y+radius+2);context.stroke();}
   context.restore();
 }
 

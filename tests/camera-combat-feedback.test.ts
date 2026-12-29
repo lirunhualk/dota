@@ -4,7 +4,7 @@ import { cameraForFrame, cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveC
 import { collectCombatVisuals, MAX_COMBAT_VISUALS, SETTLED_HIT_DURATION, settledTracerGeometry, visualFromEvent, visualProgress } from "../app/game/combat-visuals";
 import { HERO_CLASSES, MAP_HEIGHT, MAP_WIDTH } from "../app/game/config";
 import { castAbility, createGameState, drainEvents, issueAttack, issueMove, issueAttackMove, holdPosition, stepGame, FIXED_STEP_SECONDS } from "../app/game/engine";
-import { screenToWorld, minimapToWorld, minimapRoute } from "../app/game/render";
+import { screenToWorld, minimapToWorld, minimapRoute, directPlayerAttackTarget } from "../app/game/render";
 import type { GameEvent, HeroClass } from "../app/game/types";
 
 const viewport={width:1000,height:700};
@@ -220,6 +220,27 @@ test("minimap route follows actual player order and position; never persists aft
   assert.deepEqual(player.position,nearby);assert.equal(player.order.type,"idle");assert.equal(minimapRoute(state,view),null);
   issueMove(state,destination);player.alive=false;assert.equal(minimapRoute(state,view),null);
   player.alive=true;state.status="victory";assert.equal(minimapRoute(state,view),null);
+});
+
+test("direct attack route follows the actual live enemy, not a predicted destination or hold/attack-move target",()=>{
+  const state=createGameState("ranger","minimap-direct-attack"),player=state.heroes.find(h=>h.isPlayer)!;
+  const enemy=state.heroes.find(h=>h.team!==player.team)!;
+  const view={width:160,height:110};
+  player.position={x:800,y:1650};enemy.position={x:1600,y:550};
+  assert.equal(issueAttack(state,enemy.id).ok,true);
+  const before=structuredClone(state);
+  assert.equal(directPlayerAttackTarget(state)?.id,enemy.id);
+  assert.deepEqual(minimapRoute(state,view),{kind:"attack",from:{x:40,y:82.5},to:{x:80,y:27.5}});
+  assert.deepEqual(state,before,"read-only route and focus query");
+  enemy.position={x:2400,y:1100};
+  assert.deepEqual(minimapRoute(state,view)?.to,{x:120,y:55});
+  enemy.alive=false;assert.equal(directPlayerAttackTarget(state),null);assert.equal(minimapRoute(state,view),null);
+  enemy.alive=true;issueAttack(state,enemy.id);holdPosition(state);player.order.targetId=enemy.id;
+  assert.equal(directPlayerAttackTarget(state),null);assert.equal(minimapRoute(state,view),null);
+  issueAttackMove(state,{x:2000,y:1200});player.order.targetId=enemy.id;
+  assert.equal(directPlayerAttackTarget(state),null);assert.equal(minimapRoute(state,view)?.kind,"attackMove");
+  issueAttack(state,enemy.id);player.alive=false;assert.equal(minimapRoute(state,view),null);
+  player.alive=true;state.status="victory";assert.equal(directPlayerAttackTarget(state),null);
 });
 
 test("held Space follows native hero movement within map, overrides edge/arrow only until release",()=>{
