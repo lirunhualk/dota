@@ -1,4 +1,4 @@
-name: Temporary R32 candidate verification
+name: Temporary R34 candidate verification
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '047f88218263e4528dae9dfe5afb55c6e9474622'
+          ref: '816e34d1a1640ed60b90acaeecab095393558fa4'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '047f88218263e4528dae9dfe5afb55c6e9474622'
-          test "$(git rev-parse HEAD^{tree})" = '5ff1cc73e94d21b7a0d61e25da3f042dd90a7a5a'
-          test "$(git rev-parse HEAD^)" = '7d0c3b4e189d209b665fefe7da91921c23d0436c'
+          test "$(git rev-parse HEAD)" = '816e34d1a1640ed60b90acaeecab095393558fa4'
+          test "$(git rev-parse HEAD^{tree})" = 'ea7fb3b5729fa1de97c5e8800e66db5673c3d17b'
+          test "$(git rev-parse HEAD^)" = '047f88218263e4528dae9dfe5afb55c6e9474622'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -44,17 +44,16 @@ jobs:
           npm run lint
           npx --no-install tsc --noEmit
           npm run build
-      - name: Exact 18 frozen windows and six dev plus six fresh paired full matches
+      - name: Confirm already verified AI engine is byte-identical
         run: |
-          git worktree add --detach "$RUNNER_TEMP/r32-parent" '7d0c3b4e189d209b665fefe7da91921c23d0436c'
-          test "$(git -C "$RUNNER_TEMP/r32-parent" rev-parse HEAD^{tree})" = 'e5ccdabf4526b0dcbd3511749b689a3798cff328'
-          timeout 420s node --import tsx scripts/benchmark-ai-tower-aggro.mjs "$RUNNER_TEMP/r32-parent"
+          test "$(git rev-parse HEAD:app/game/engine.ts)" = '6e3b1f9bff8f4d087c494c41eda95540ad042baf'
+          git diff --exit-code HEAD^ HEAD -- app/game/engine.ts app/game/config.ts app/game/types.ts
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
         continue-on-error: true
         run: |
           set -euo pipefail
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r32-candidate-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r34-candidate-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
@@ -65,28 +64,32 @@ jobs:
           timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r32-scoreboard"
+          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r34-scoreboard"
           timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-      - name: Parent R31 broad control if candidate browser failed
-        if: steps.candidate_browser.outcome == 'failure'
-        continue-on-error: true
+          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Parent R32 actual minimap baseline and broad control on failure
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
         run: |
           set -euo pipefail
-          git checkout --detach '7d0c3b4e189d209b665fefe7da91921c23d0436c'
-          test "$(git rev-parse HEAD^{tree})" = 'e5ccdabf4526b0dcbd3511749b689a3798cff328'
+          cp scripts/verify-minimap-drag-browser.py "$RUNNER_TEMP/verify-minimap-drag-browser.py"
+          git checkout --detach '047f88218263e4528dae9dfe5afb55c6e9474622'
+          test "$(git rev-parse HEAD^{tree})" = '5ff1cc73e94d21b7a0d61e25da3f042dd90a7a5a'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r31-parent-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r32-parent-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3166/ >/dev/null
-          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"
+          timeout 240s python -u "$RUNNER_TEMP/verify-minimap-drag-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
       - name: Require candidate original and targeted browser success
         if: always()
         env:
