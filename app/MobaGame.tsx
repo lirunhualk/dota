@@ -42,7 +42,7 @@ import {
   type Camera,
   type Viewport,
 } from "./game/render";
-import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, TIME_SCALES } from "./game/camera";
+import { cameraForFrame, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, TIME_SCALES } from "./game/camera";
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
 import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
@@ -697,8 +697,9 @@ export function MobaGame() {
           // Pointing at the map is a map interaction, not an edge-pan gesture.
           // Direction keys remain usable even when the cursor is over the map.
           const overMinimap=hit!==null&&minimapRef.current?.parentElement?.contains(hit);
-          const direction=canScroll?cameraDirection(overMinimap?null:cursor,viewport,keysRef.current):{x:0,y:0};
-          cameraRef.current=panCamera(cameraRef.current,viewport,direction,elapsed);
+          const keys=keysRef.current;
+          const followPosition=canScroll&&keys.has(" ")?getPlayer(state)?.position??null:null;
+          cameraRef.current=cameraForFrame(cameraRef.current,viewport,overMinimap?null:cursor,keys,elapsed,canScroll,followPosition);
           // Target against the actual current camera after any permitted pan.
           mouseWorldRef.current=cursor&&hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
           renderBattle(context, state, cameraRef.current, viewport, {
@@ -745,8 +746,14 @@ export function MobaGame() {
     if (screen !== "battle") return;
     const pressedKeys = keysRef.current;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat && !event.key.startsWith("Arrow")) return;
+      if (event.repeat && !event.key.startsWith("Arrow")) {
+        // Repeated Space is not a new toggle or command, but prevent native
+        // page scrolling while the gameplay key is still held.
+        if(event.key===" "&&pressedKeys.has(" "))event.preventDefault();
+        return;
+      }
       const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+      if(key==="Escape")pressedKeys.delete(" ");
       if(key==="Escape"&&pointerLockedRef.current){
         document.exitPointerLock();
         setAiming(null);
@@ -808,8 +815,11 @@ export function MobaGame() {
         return;
       }
       if (key === " ") {
-        const currentPlayer = getPlayer(stateRef.current);
-        if (currentPlayer) cameraRef.current = { ...currentPlayer.position };
+        const state=stateRef.current,currentPlayer=getPlayer(state);
+        if(state?.status==="playing"&&currentPlayer){
+          pressedKeys.add(key);
+          cameraRef.current = { ...currentPlayer.position };
+        }
         return;
       }
       if (["Q", "W", "E", "R"].includes(key)) {
@@ -1048,6 +1058,8 @@ export function MobaGame() {
       canvasRef.current?.focus({preventScroll:true});
       return;
     }
+    // A deliberate minimap camera jump overrides a held Space gesture.
+    keysRef.current.delete(" ");
     cameraRef.current=destination;
   };
 
@@ -1420,7 +1432,7 @@ export function MobaGame() {
                   <kbd>S</kbd> 停止
                 </span>
                 <span>
-                  <kbd>Space</kbd> 回中
+                  <kbd>Space</kbd> 回中/按住跟随
                 </span>
                 <span>
                   <kbd>触边/方向键</kbd> 镜头
@@ -1592,7 +1604,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
-                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄；鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
+                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">

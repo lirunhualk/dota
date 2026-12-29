@@ -52,3 +52,15 @@ export function panCamera(camera: Camera, viewport: Viewport, direction: Vec2, w
     y: camera.y + direction.y * CAMERA_SPEED * wallSeconds,
   }, viewport);
 }
+
+/** Space is a temporary camera override, not a hero instruction. The map
+ * remains clamped even when the followed hero is near its boundary. */
+export function cameraForFrame(
+  camera: Camera, viewport: Viewport, cursor: Vec2 | null,
+  keys: ReadonlySet<string>, wallSeconds: number, canNavigate: boolean,
+  playerPosition: Vec2 | null,
+): Camera {
+  if (!canNavigate) return clampCamera(camera, viewport);
+  if (keys.has(" ") && playerPosition) return clampCamera(playerPosition, viewport);
+  return panCamera(camera, viewport, cameraDirection(cursor, viewport, keys), wallSeconds);
+}

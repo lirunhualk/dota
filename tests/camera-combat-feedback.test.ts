@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, CAMERA_SPEED } from "../app/game/camera";
+import { cameraForFrame, cameraDirection, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, panCamera, CAMERA_SPEED } from "../app/game/camera";
 import { collectCombatVisuals, MAX_COMBAT_VISUALS, SETTLED_HIT_DURATION, settledTracerGeometry, visualFromEvent, visualProgress } from "../app/game/combat-visuals";
 import { HERO_CLASSES, MAP_HEIGHT, MAP_WIDTH } from "../app/game/config";
 import { castAbility, createGameState, drainEvents, issueAttack, issueMove, issueAttackMove, holdPosition, stepGame, FIXED_STEP_SECONDS } from "../app/game/engine";
@@ -209,4 +209,29 @@ test("minimap route follows actual player order and position; never persists aft
   assert.deepEqual(player.position,nearby);assert.equal(player.order.type,"idle");assert.equal(minimapRoute(state,view),null);
   issueMove(state,destination);player.alive=false;assert.equal(minimapRoute(state,view),null);
   player.alive=true;state.status="victory";assert.equal(minimapRoute(state,view),null);
+});
+
+test("held Space follows native hero movement within map, overrides edge/arrow only until release",()=>{
+  const state=createGameState("ranger","camera-follow");
+  const hero=state.heroes.find(h=>h.isPlayer)!;
+  const held=new Set([" ","ArrowRight"]);
+  const pos0={...hero.position},camera={x:1600,y:1100};
+  assert.deepEqual(cameraForFrame(camera,viewport,{x:999,y:350},held,.15,true,pos0),
+    {x:Math.max(500,pos0.x),y:Math.min(1850,pos0.y)});
+  for(const h of state.heroes.filter(h=>!h.isPlayer))h.aiDecisionRemaining=999;
+  assert.equal(issueMove(state,{x:1800,y:1000}).ok,true);
+  for(let i=0;i<90;i++)stepGame(state,FIXED_STEP_SECONDS);
+  assert.notDeepEqual(hero.position,pos0);
+  const before=structuredClone(state);
+  const followed=cameraForFrame(camera,viewport,{x:999,y:350},held,.15,true,hero.position);
+  assert.deepEqual(followed,hero.position);
+  assert.deepEqual(state,before);
+  // Modal, game-end and explicit key clear stop continuous tracking without
+  // changing camera position or altering any hero instruction.
+  assert.deepEqual(cameraForFrame(camera,viewport,{x:999,y:350},held,.15,false,hero.position),camera);
+  held.delete(" ");
+  assert.deepEqual(cameraForFrame(camera,viewport,null,held,.15,true,hero.position),
+    {x:camera.x+CAMERA_SPEED*.15,y:camera.y});
+  assert.deepEqual(cameraForFrame(camera,viewport,null,new Set([" "]),.1,true,{x:99999,y:-10}),
+    {x:MAP_WIDTH-viewport.width/2,y:viewport.height/2});
 });
