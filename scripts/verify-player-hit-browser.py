@@ -19,15 +19,23 @@ def main():
                 page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click()
                 page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
                 page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
-                page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null")
+                page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && window.__TRILANE_TEST__.snapshot()?.pointerLocked===false")
                 def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
                 mm=page.get_by_test_id("minimap").bounding_box()
                 assert mm
                 readout=page.get_by_test_id("player-last-hit")
                 expect(readout).to_have_count(0)
                 assert snap()["playerLastDamage"] is None
-                page.mouse.click(mm["x"]+mm["width"]*2080/3200,mm["y"]+mm["height"]*815/2200,button="right")
+                # Use actual ordinary mouse coordinates after both the browser
+                # and game pointer-lock state have released. Assert the real
+                # order destination, not merely the broad "move" type.
+                mx=mm["x"]+mm["width"]*2080/3200;my=mm["y"]+mm["height"]*815/2200
+                page.mouse.move(width*.4,height*.45);page.mouse.move(mx,my)
+                page.wait_for_function("window.__TRILANE_TEST__.snapshot().cursor!==null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
+                page.mouse.click(mx,my,button="right")
                 page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='move'")
+                destination=snap()["order"]["destination"]
+                assert abs(destination["x"]-2080)<50 and abs(destination["y"]-815)<50,destination
                 # The player heads towards the enemy while the camera inspects a remote corner.
                 page.mouse.click(mm["x"]+mm["width"]*.05,mm["y"]+mm["height"]*.05)
                 page.mouse.move(width/2,height/2);page.wait_for_timeout(140)
