@@ -15,6 +15,7 @@ def scenario(browser,url,w,h,locked,baseline):
                 cur=snap()["cursor"]
                 page.evaluate("([dx,dy])=>document.pointerLockElement.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:dx,movementY:dy}))",[x-cur["x"],y-cur["y"]])
             else:page.mouse.move(x,y)
+            page.wait_for_function("([x,y])=>{const p=window.__TRILANE_TEST__.snapshot().cursor;return p&&Math.abs(p.x-x)<=1&&Math.abs(p.y-y)<=1}",arg=[x,y],timeout=2000)
             page.wait_for_timeout(100)
             cur=snap()["cursor"];assert cur and abs(cur["x"]-x)<=1 and abs(cur["y"]-y)<=1,(locked,x,y,cur)
         def click(x,y):
@@ -26,6 +27,9 @@ def scenario(browser,url,w,h,locked,baseline):
             page.mouse.move(0,0);page.wait_for_timeout(100);point(w/2,h/2)
         else:
             page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null")
+            # A released pointer may still have its last OS coordinate. Two
+            # distinct trusted positions ensure a fresh actual mousemove.
+            page.mouse.move(2,2);point(w/2,h/2)
         mm=page.get_by_test_id("minimap").bounding_box();assert mm
         def center():
             click(mm["x"]+.5*mm["width"],mm["y"]+.5*mm["height"])
@@ -70,6 +74,11 @@ def main():
         b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
         try:
             sizes=[(1368,912),(1024,768),(390,844)]
-            print(json.dumps({"chromium":b.version,"results":[scenario(b,a.url,w,h,locked,a.baseline) for w,h in sizes for locked in [True,False]]},ensure_ascii=False,indent=2))
+            results=[]
+            for w,h in sizes:
+                for locked in [True,False]:
+                    result=scenario(b,a.url,w,h,locked,a.baseline)
+                    print(json.dumps(result,ensure_ascii=False),flush=True);results.append(result)
+            print(json.dumps({"chromium":b.version,"results":results},ensure_ascii=False,indent=2))
         finally:b.close()
 if __name__=="__main__":main()
