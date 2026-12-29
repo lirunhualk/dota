@@ -597,6 +597,11 @@ export function MobaGame() {
       keysRef.current.clear();
     };
     let pressedTarget:Element|null=null;
+    // The DOM can already be unlocked before its asynchronous change event
+    // updates React/ref state. Interpret real input by the native lock, not
+    // the cached indicator: otherwise absolute movement becomes a bogus
+    // relative delta and a single frame can pan or relay the wrong click.
+    const lockedNow=()=>!!shellRef.current&&document.pointerLockElement===shellRef.current;
     const viewport=()=>{
       const rect=(canvasRef.current??shellRef.current)?.getBoundingClientRect();
       return rect&&rect.width>0&&rect.height>0?rect:null;
@@ -620,7 +625,7 @@ export function MobaGame() {
       return cursor;
     };
     const onLockChange=()=>{
-      const locked=document.pointerLockElement===shellRef.current&&!!shellRef.current;
+      const locked=lockedNow();
       const wasLocked=pointerLockedRef.current;
       pointerLockPendingRef.current=false;pointerLockedRef.current=locked;setPointerLocked(locked);pressedTarget=null;
       if(locked){
@@ -640,7 +645,7 @@ export function MobaGame() {
       if(pointerLockPendingRef.current)return;
       const rect=viewport();
       if(!rect)return;
-      if(pointerLockedRef.current){
+      if(lockedNow()){
         if(event.movementX===0&&event.movementY===0)return;
         const point=mouseScreenRef.current??{x:rect.width/2,y:rect.height/2};
         update(moveCursor(point,{x:event.movementX,y:event.movementY},{width:rect.width,height:rect.height}),rect);
@@ -669,8 +674,9 @@ export function MobaGame() {
       // Native release ends a map drag wherever the pointer currently is,
       // before locked-mode relay synthesizes its final HUD click.
       if(event.isTrusted&&event.type==="mouseup"&&event.button===0)minimapDragRef.current=false;
-      if(!event.isTrusted||!pointerLockedRef.current)return;
+      if(!event.isTrusted||!lockedNow())return;
       event.preventDefault();event.stopImmediatePropagation();
+      if(pointerLockPendingRef.current||!pointerLockedRef.current)return;
       const hit=hitTarget();
       if(!hit){pressedTarget=null;return;}
       // Only real left clicks activate HUD; right clicks are gameplay orders.
@@ -690,11 +696,11 @@ export function MobaGame() {
       }
     };
     const stopLockedClick=(event:MouseEvent)=>{
-      if(event.isTrusted&&pointerLockedRef.current&&event.target===shellRef.current){
+      if(event.isTrusted&&lockedNow()&&event.target===shellRef.current){
         event.preventDefault();event.stopImmediatePropagation();
       }
     };
-    const onLeave=(event:MouseEvent)=>{if(!pointerLockedRef.current&&!event.relatedTarget)clear();};
+    const onLeave=(event:MouseEvent)=>{if(!lockedNow()&&!event.relatedTarget)clear();};
     const release=()=>{
       pointerLockPendingRef.current=false;
       if(document.pointerLockElement===shellRef.current)document.exitPointerLock();
@@ -763,7 +769,7 @@ export function MobaGame() {
           viewportRef.current = viewport;
           const pointer=mouseScreenRef.current;
           const cursor=pointer&&mouseInsideRef.current?clampCursor(pointer,viewport):null;
-          if(cursor&&pointerLockedRef.current){
+          if(cursor&&pointerLockedRef.current&&document.pointerLockElement===shellRef.current){
             mouseScreenRef.current=cursor;
             if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
           }

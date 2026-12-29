@@ -1,4 +1,4 @@
-name: Temporary R34 actual Escape edge diagnostic
+name: Temporary R34 candidate verification
 on:
   push:
     branches:
@@ -6,20 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
-  diagnose:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
-      - name: Checkout exact candidate
+      - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'ee29a2b6910bb2ab4192cb8bd49d14f1185bad45'
+          ref: '6353710501142e0ab9c0bcfa80de08f2295d814a'
           persist-credentials: false
           fetch-depth: 2
-      - name: Verify candidate identity
+      - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'ee29a2b6910bb2ab4192cb8bd49d14f1185bad45'
-          test "$(git rev-parse HEAD^{tree})" = '9888948ddf5b338703c262f9866ca579a1ed69ba'
+          test "$(git rev-parse HEAD)" = '6353710501142e0ab9c0bcfa80de08f2295d814a'
+          test "$(git rev-parse HEAD^{tree})" = 'e5eb6bb23bd6bdf68dcccdd24a15386b606f7e22'
           test "$(git rev-parse HEAD^)" = '047f88218263e4528dae9dfe5afb55c6e9474622'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -37,113 +37,86 @@ jobs:
           CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
           test -x "$CHROMIUM"
           "$CHROMIUM" --version
-          command -v xvfb-run
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Prepare read-only browser diagnostic (not candidate source)
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
         run: |
-          cat > "$RUNNER_TEMP/escape-diagnostic.py" <<'PY'
-          """Read-only actual Chromium headed Escape release trace, no game mutations."""
-          import argparse,json,math
-          from playwright.sync_api import sync_playwright,expect
-          
-          TRACE="""()=>{
-           const b=window.__TRILANE_TEST__,canvas=document.querySelector('[data-testid=battle-canvas]');
-           const trace=[];window.__escapeTrace=trace;
-           function point(kind,event){
-            const s=b.snapshot(),p=s.cursor,r=canvas.getBoundingClientRect();
-            const actual=p?document.elementFromPoint(r.left+p.x,r.top+p.y):null;
-            const eventHit=event&&'clientX' in event?document.elementFromPoint(event.clientX,event.clientY):null;
-            trace.push({kind,t:performance.now(),camera:s.camera,cursor:p,locked:s.pointerLocked,domLocked:!!document.pointerLockElement,
-              hit:actual?.dataset?.testid??actual?.tagName??null,edge:p?{left:p.x<28,right:p.x>=r.width-28,top:p.y<28,bottom:p.y>=r.height-28}:null,
-              event:event?{type:event.type,trusted:event.isTrusted,clientX:event.clientX??null,clientY:event.clientY??null,
-               screenX:event.screenX??null,screenY:event.screenY??null,dx:event.movementX??null,dy:event.movementY??null,buttons:event.buttons??null,
-               key:event.key??null,hit:eventHit?.dataset?.testid??eventHit?.tagName??null}:null});
-           }
-           window.__escapeMark=label=>point(label);
-           for(const name of ['mousemove','mousedown','mouseup','pointerlockchange','keydown','keyup','blur','visibilitychange'])document.addEventListener(name,e=>point('event',e),true);
-           let last='';const frame=()=>{const s=b.snapshot(),key=JSON.stringify([s.camera,s.cursor,s.pointerLocked,!!document.pointerLockElement]);if(key!==last){point('frame');last=key;}requestAnimationFrame(frame);};requestAnimationFrame(frame);
-          }"""
-          def scenario(browser,url,version,mode):
-              w,h=1024,768
-              ctx=browser.new_context(viewport={"width":w,"height":h});page=ctx.new_page()
-              errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              try:
-                  page.goto(url,wait_until="networkidle");page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click()
-                  page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
-                  page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
-                  def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
-                  canvas=page.get_by_test_id("battle-canvas");mm=page.get_by_test_id("minimap");box=mm.bounding_box();assert box
-                  def pos(fx,fy):return (box["x"]+box["width"]*fx,box["y"]+box["height"]*fy)
-                  def move(x,y):
-                      if snap()["pointerLocked"]:
-                          cur=snap()["cursor"]
-                          page.evaluate("([dx,dy])=>document.pointerLockElement.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:dx,movementY:dy}))",[x-cur["x"],y-cur["y"]])
-                      else:page.mouse.move(x,y)
-                      page.wait_for_timeout(120)
-                  def mapmove(fx,fy):move(*pos(fx,fy))
-                  def camera_click(fx,fy):
-                      mapmove(fx,fy);page.mouse.down();page.mouse.up();page.wait_for_timeout(120)
-                  # Exact previous locked input initialization. Center variant deliberately
-                  # normalizes actual CDP absolute position to a non-edge instead of 0,0.
-                  if mode=="center-wait-both":page.mouse.move(w/2,h/2)
-                  else:page.mouse.move(0,0)
-                  page.wait_for_timeout(100);move(w/2,h/2);canvas.focus()
-                  page.keyboard.press("h")
-                  # Same camera before Escape for both versions, established by a real
-                  # click. The new version's following held map gesture is separate.
-                  camera_click(.63,.45)
-                  mapmove(.58,.40);page.mouse.down();mapmove(.63,.45)
-                  before=snap()
-                  assert before["order"]["type"]=="hold" and before["pointerLocked"],before
-                  assert abs(before["camera"]["x"]-3200*.63)<40 and abs(before["camera"]["y"]-2200*.45)<40,before["camera"]
-                  page.evaluate(TRACE);page.evaluate("window.__escapeMark('before-escape')")
-                  page.keyboard.press("Escape")
-                  page.wait_for_function("document.pointerLockElement===null")
-                  page.evaluate("window.__escapeMark('dom-unlocked')")
-                  if mode!="dom-only":
-                      page.wait_for_function("!window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      page.evaluate("window.__escapeMark('bridge-unlocked')")
-                  if mode=="observe-restoration":
-                      page.wait_for_timeout(150);page.evaluate("window.__escapeMark('natural-restoration-150ms')")
-                  page.mouse.move(w*.35,h*.40);page.evaluate("window.__escapeMark('ordinary-center')")
-                  page.mouse.move(*pos(.35,.55));page.wait_for_timeout(120);page.evaluate("window.__escapeMark('ordinary-map')")
-                  after=snap();page.mouse.up();page.wait_for_timeout(120);page.evaluate("window.__escapeMark('mouseup')")
-                  end=snap()
-                  trace=page.evaluate("window.__escapeTrace")
-                  assert after["order"]==before["order"] and end["order"]==before["order"] and end["tick"]==before["tick"]
-                  return {"version":version,"mode":mode,"viewport":[w,h],"beforeCamera":before["camera"],"afterCamera":after["camera"],"endCamera":end["camera"],"dx":after["camera"]["x"]-before["camera"]["x"],"dy":after["camera"]["y"]-before["camera"]["y"],"pageErrors":errors,"trace":trace}
-              finally:ctx.close()
-          def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--version",required=True);a=p.parse_args()
-              with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-                  try:
-                      for mode in ("dom-only","wait-both","observe-restoration","center-wait-both"):
-                          print(json.dumps(scenario(b,a.url,a.version,mode),ensure_ascii=False),flush=True)
-                  finally:b.close()
-          if __name__=="__main__":main()
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
           PY
-      - name: Actual candidate native lock-release trace
+      - name: Native tests, lint, typecheck and production build
+        run: |
+          npm test
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Confirm already verified AI engine is byte-identical
+        run: |
+          test "$(git rev-parse HEAD:app/game/engine.ts)" = '6e3b1f9bff8f4d087c494c41eda95540ad042baf'
+          git diff --exit-code HEAD^ HEAD -- app/game/engine.ts app/game/config.ts app/game/types.ts
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
         continue-on-error: true
         run: |
           set -euo pipefail
-          npm run build
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/candidate-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r34-candidate-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3165/ >/dev/null
-          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/escape-diagnostic.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --version candidate
-      - name: Exact parent native lock-release trace
-        if: always()
+          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pointer-unlock-race-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --headed
+          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r34-scoreboard"
+          timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Parent R32 actual minimap baseline and broad control on failure
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
         run: |
           set -euo pipefail
+          cp scripts/verify-minimap-drag-browser.py "$RUNNER_TEMP/verify-minimap-drag-browser.py"
+          cp scripts/verify-player-hit-browser.py "$RUNNER_TEMP/verify-player-hit-browser.py"
+          cp scripts/verify-pointer-unlock-race-browser.py "$RUNNER_TEMP/verify-pointer-unlock-race-browser.py"
           git checkout --detach '047f88218263e4528dae9dfe5afb55c6e9474622'
           test "$(git rev-parse HEAD^{tree})" = '5ff1cc73e94d21b7a0d61e25da3f042dd90a7a5a'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/parent-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r32-parent-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3166/ >/dev/null
-          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/escape-diagnostic.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --version parent
+          timeout 240s python -u "$RUNNER_TEMP/verify-minimap-drag-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/verify-pointer-unlock-race-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; timeout 180s python -u "$RUNNER_TEMP/verify-player-hit-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
+      - name: Require candidate original and targeted browser success
+        if: always()
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: test "$BROWSER_OUTCOME" = success
