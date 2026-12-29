@@ -20,9 +20,11 @@ if not exist node_modules (
   )
 )
 
-start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Start-Process 'http://127.0.0.1:3000'"
-echo Starting Ancient Guardians at http://127.0.0.1:3000/
-echo Keep this window open while playing. Press Ctrl+C to stop.
-call npm run dev -- --hostname 127.0.0.1 --port 3000
+node scripts\launch-game.mjs
+if errorlevel 1 (
+  echo [ERROR] Game startup failed. See the message above.
+  pause
+  exit /b 1
+)
 
 endlocal
