@@ -36,6 +36,7 @@ import {
 } from "./game/engine";
 import {
   abilityPointerTarget,
+  directPlayerAttackTarget,
   attackAimText,
   previewAttackAimAtPoint,
   previewAbilityAtPoint,
@@ -832,8 +833,9 @@ export function MobaGame() {
         );
       if (isInteractive && key !== "Escape") return;
       if ((shopOpen || helpOpen || scoreboardOpen) && key !== "Escape") return;
+      if(key==="F"&&(event.ctrlKey||event.altKey||event.metaKey||event.isComposing))return;
       if (
-        ["Q", "W", "E", "R", "A", "B", "P", "S", "H", "T", " ", "Escape"].includes(key) ||
+        ["Q", "W", "E", "R", "A", "B", "P", "S", "H", "T", "F", " ", "Escape"].includes(key) ||
         key.startsWith("Arrow")
       ) {
         event.preventDefault();
@@ -850,6 +852,14 @@ export function MobaGame() {
         return;
       }
       if(key==="T"){openScoreboard();return;}
+      if(key==="F"){
+        const state=stateRef.current,target=state?directPlayerAttackTarget(state):null;
+        if(!target){notify("没有可定位的直接攻击目标");return;}
+        // A one-shot camera jump, not a new order or target selection.
+        pressedKeys.delete(" ");
+        cameraRef.current={...target.position};
+        return;
+      }
       if (key === "P") {
         setPaused((value) => !value);
         return;
@@ -904,7 +914,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, beginAttackMove, beginHold, helpOpen, openScoreboard, perform, screen, shopOpen, scoreboardOpen]);
+  }, [beginAbility, beginAttackMove, beginHold, helpOpen, openScoreboard, perform, screen, shopOpen, scoreboardOpen, notify]);
 
   useEffect(() => {
     const dialog = scoreboardOpen
@@ -1384,7 +1394,7 @@ export function MobaGame() {
             className="minimap"
             data-testid="minimap"
             aria-label="小地图；左键移动镜头，右键移动英雄，A 后左键攻击移动"
-            title="左键移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形）"
+            title="左键移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位"
             onMouseDown={handleMinimapMouseDown}
             onContextMenu={(event) => event.preventDefault()}
             onClick={handleMinimapClick}
@@ -1709,7 +1719,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
-                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
+                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格回到英雄。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">
