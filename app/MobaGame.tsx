@@ -55,6 +55,7 @@ import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
 import {shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
+import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
 import type {
   AbilitySlot,
   AimMode,
@@ -65,6 +66,7 @@ import type {
   HeroClass,
   HeroState,
   ShopItemId,
+  StatusEffect,
   Team,
   TargetableEntity,
   Vec2,
@@ -105,6 +107,7 @@ interface TestBridge {
       mana: number;
       gold: number;
       alive: boolean;
+      statuses: StatusEffect[];
     } | null;
   } | null;
   advanceSeconds: (seconds: number) => void;
@@ -539,6 +542,8 @@ export function MobaGame() {
         notify(`等待复活：${currentPlayer.respawnRemaining.toFixed(1)} 秒`);
         return;
       }
+      const stun=heroStunRemaining(currentPlayer);
+      if(stun>0){notify(`英雄正在被控制 · 眩晕 ${effectSeconds(stun)} 秒`);return;}
       if (currentPlayer.cooldowns[slot] > 0) {
         notify(`${ability.name}还有 ${currentPlayer.cooldowns[slot].toFixed(1)} 秒`);
         return;
@@ -957,6 +962,7 @@ export function MobaGame() {
                 mana: currentPlayer.mana,
                 gold: currentPlayer.gold,
                 alive: currentPlayer.alive,
+                statuses: currentPlayer.statuses.map(status=>({...status})),
               }
             : null,
         };
@@ -1211,6 +1217,8 @@ export function MobaGame() {
   const playerTeamWon = state.status === "victory";
   const towerThreat=playerTowerThreat(state);
   const lastHit=recentPlayerHit(state);
+  const playerEffects=playerEffectSummaries(state);
+  const playerStunned=heroStunRemaining(player)>0;
   const shopStatus=shopOpen?previewPlayerShop(state):null;
 
   return (
@@ -1407,12 +1415,20 @@ export function MobaGame() {
           </section>
 
           <section className="hud-panel action-panel" aria-label="技能栏">
+            {playerEffects.length>0&&<div className="player-effects" data-testid="player-effects" role="group" aria-label="英雄当前状态">
+              {playerEffects.map(effect=><span key={effect.type} className={`player-effect${effect.harmful?" harmful":""}`} data-testid={`player-effect-${effect.type}`}
+                aria-label={`${effect.label}${effect.shield!==null?`剩余 ${effectShield(effect.shield)}`:""}，${effect.count>1?`${effect.count} 个效果，最长剩余`:"剩余"} ${effectSeconds(effect.remaining)} 游戏秒`}>
+                {effect.label}{effect.shield!==null?` ${effectShield(effect.shield)}`:""}{effect.count>1?` ×${effect.count}`:""} · {effectSeconds(effect.remaining)}s
+              </span>)}
+            </div>}
             <div className="ability-row">
               {abilitySlots.map((slot) => {
                 const ability = heroDefinition.abilities[slot];
                 const cooldown = player.cooldowns[slot];
                 const disabled =
                   !player.alive ||
+                  playerStunned ||
+                  state.status!=="playing" ||
                   cooldown > 0 ||
                   player.mana < ability.manaCost;
                 return (
@@ -1424,8 +1440,8 @@ export function MobaGame() {
                       disabled ? " disabled" : ""
                     }`}
                     disabled={disabled}
-                    aria-label={`${slot} ${ability.name}；${ability.description}；消耗 ${ability.manaCost} 法力`}
-                    title={`${ability.description}\n法力 ${ability.manaCost} · 冷却 ${ability.cooldown}s`}
+                    aria-label={`${slot} ${ability.name}；${ability.description}；消耗 ${ability.manaCost} 法力${playerStunned?"；眩晕中不可施放":""}`}
+                    title={`${ability.description}\n法力 ${ability.manaCost} · 冷却 ${ability.cooldown}s${playerStunned?" · 眩晕中不可施放":""}`}
                     onClick={() => beginAbility(slot)}
                   >
                     <span className="ability-key">{slot}</span>

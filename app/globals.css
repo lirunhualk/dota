@@ -1588,3 +1588,21 @@ button {
 .shop-return-row {display:flex;align-items:center;gap:10px;margin:0 0 14px;color:#b7c6b9;font-size:11px;flex-wrap:wrap;}
 .buy-button span,.buy-button small {display:block;}
 .buy-button small {margin-top:4px;font-size:9px;line-height:1.25;white-space:normal;}
+
+/* Passive actual status strip above the skill panel. No new hit target and
+ * no resizing/repositioning the skill buttons when effects start or expire. */
+.action-panel {position:relative;}
+.player-effects {
+  position:absolute;bottom:calc(100% + 5px);left:0;right:0;
+  display:flex;justify-content:center;flex-wrap:wrap;gap:4px;pointer-events:none;
+}
+.player-effect {
+  display:block;padding:3px 6px;border:1px solid #4d8468;border-radius:5px;
+  background:rgba(8,24,17,.94);color:#bce8cb;font-size:10px;line-height:1.15;
+  white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.player-effect.harmful {border-color:#ae6351;background:rgba(36,13,10,.94);color:#ffb5a5;}
+@media(max-width:600px){
+  .player-effects {left:110px;justify-content:flex-end;gap:3px;}
+  .player-effect {padding:3px 4px;font-size:8px;}
+}
