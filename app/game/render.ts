@@ -1,6 +1,7 @@
 import {damagePopupColor,damagePopupDisplay,damagePopupLabel,type DamagePopup} from "./damage-popups";
 import {previewEnemyTowerThreat,previewPlayerAbility,previewPlayerAttack,type PlayerAbilityPreview,type PlayerAttackPreview} from "./engine";
 import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
+import {playerMeteorThreats} from "./player-danger";
 import {
   CORE_POSITIONS,
   HERO_CLASSES,
@@ -960,6 +961,16 @@ export const renderMinimap = (
     context.fillRect(point.x - 0.8, point.y - 0.8, 1.6, 1.6);
   }
   context.globalAlpha = 1;
+  // A true pending hostile impact covering the local hero can be located
+  // even while the main camera is elsewhere. Map anisotropy is intentional:
+  // the ellipse is the native circular centre-radius projected onto the map.
+  for(const threat of playerMeteorThreats(state)){
+    const p=minimapPoint(threat.position,viewport);
+    context.save();context.strokeStyle="#ff3c95";context.fillStyle="rgba(255,60,149,.14)";
+    context.lineWidth=1.5;context.setLineDash([3,2]);context.beginPath();
+    context.ellipse(p.x,p.y,threat.centerRadius/MAP_WIDTH*viewport.width,threat.centerRadius/MAP_HEIGHT*viewport.height,0,0,Math.PI*2);
+    context.fill();context.stroke();context.restore();
+  }
   drawMinimapRoute(context,state,viewport);
   for (const hero of state.heroes) {
     if (!hero.alive) continue;
