@@ -3,7 +3,7 @@ import argparse,json,math
 from playwright.sync_api import sync_playwright,expect
 
 def scenario(browser,url,w,h,locked,baseline):
-    page=browser.new_page(viewport={"width":w,"height":h});errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+    context=browser.new_context(viewport={"width":w,"height":h});page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
     try:
         page.goto(url,wait_until="networkidle");page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click()
         page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
@@ -94,7 +94,7 @@ def scenario(browser,url,w,h,locked,baseline):
         assert edge["x"]>edge_start["x"]+25,(edge_start,edge)
         assert snap()["order"]["type"]=="idle" and snap()["tick"]==original["tick"] and not errors,errors
         return {"viewport":[w,h],"locked":locked,"baseline":False,"dragWhileHeld":True,"releaseStops":True,"outsideReleaseStops":True,"attackMoveOnReleaseOnly":True,"rightMove":True,"aimChangeNoAccidentalOrder":True,"spaceCancelsDrag":True,"escapeCancelsDrag":True,"realTabBlurCancelsDrag":True,"edgeScrollPreserved":True,"heroOrderAndTickUnchanged":True,"pageErrors":errors}
-    finally:page.close()
+    finally:context.close()
 
 def main():
     p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");a=p.parse_args()
