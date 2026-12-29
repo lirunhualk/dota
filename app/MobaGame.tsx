@@ -568,6 +568,13 @@ export function MobaGame() {
     [notify, perform],
   );
 
+  // Mouse/touch activation of an immediate battle control should return
+  // to gameplay instead of leaving the keyboard captured by a HUD button.
+  // A native keyboard activation has detail=0 and retains accessible focus.
+  const restoreFocusAfterPointerControl=(event:ReactMouseEvent<HTMLButtonElement>)=>{
+    if(event.detail>0)canvasRef.current?.focus({preventScroll:true});
+  };
+
   // Pointer lock is confined to this game shell, never re-acquired after
   // Escape/blur without a new user gesture. Synthetic events target only UI
   // elements within the shell and preserve the actual virtual coordinates.
@@ -629,7 +636,7 @@ export function MobaGame() {
     const relay=(kind:string,hit:NonNullable<ReturnType<typeof hitTarget>>,event:MouseEvent)=>{
       hit.target.dispatchEvent(new MouseEvent(kind,{
         bubbles:true,cancelable:true,view:window,clientX:hit.clientX,clientY:hit.clientY,
-        button:event.button,buttons:event.buttons,
+        button:event.button,buttons:event.buttons,detail:kind==="click"?1:event.detail,
         altKey:event.altKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,metaKey:event.metaKey,
       }));
     };
@@ -1288,7 +1295,10 @@ export function MobaGame() {
             className={`icon-button${paused ? " active" : ""}`}
             data-testid="pause-toggle"
             aria-label={paused ? "继续游戏" : "暂停游戏"}
-            onClick={() => setPaused((value) => !value)}
+            onClick={(event) => {
+              setPaused((value) => !value);
+              restoreFocusAfterPointerControl(event);
+            }}
           >
             {paused ? "继续 P" : "暂停 P"}
           </button>
@@ -1297,9 +1307,10 @@ export function MobaGame() {
             className="icon-button"
             data-testid="speed-toggle"
             aria-label={`当前游戏速度 ${timeScale} 倍`}
-            onClick={() =>
-              setTimeScale(nextTimeScale)
-            }
+            onClick={(event) => {
+              setTimeScale(nextTimeScale);
+              restoreFocusAfterPointerControl(event);
+            }}
           >
             ×{timeScale}
           </button>
@@ -1465,7 +1476,10 @@ export function MobaGame() {
                     disabled={disabled}
                     aria-label={`${slot} ${ability.name}；${ability.description}；消耗 ${ability.manaCost} 法力${playerStunned?"；眩晕中不可施放":""}`}
                     title={`${ability.description}\n法力 ${ability.manaCost} · 冷却 ${ability.cooldown}s${playerStunned?" · 眩晕中不可施放":""}`}
-                    onClick={() => beginAbility(slot)}
+                    onClick={(event) => {
+                      beginAbility(slot);
+                      restoreFocusAfterPointerControl(event);
+                    }}
                   >
                     <span className="ability-key">{slot}</span>
                     <span className="ability-glyph" aria-hidden="true">
