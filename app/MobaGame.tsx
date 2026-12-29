@@ -57,6 +57,7 @@ import {panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
+import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import type {
   AbilitySlot,
   AimMode,
@@ -362,6 +363,7 @@ export function MobaGame() {
   const virtualCursorRef=useRef<HTMLSpanElement|null>(null);
   const pointerLockedRef=useRef(false);
   const pointerLockPendingRef=useRef(false);
+  const pointerEdgeArmedRef=useRef(true);
   const modalOpenRef=useRef(false);
   const restoreBattleFocusRef=useRef(false);
   const combatVisualsRef=useRef<CombatVisual[]>([]);
@@ -643,6 +645,10 @@ export function MobaGame() {
     };
     const onMove=(event:MouseEvent)=>{
       if(pointerLockPendingRef.current)return;
+      // A browser tab returning to focus may report a trusted zero-delta
+      // mousemove at the restored pointer position, even at (0,0). It is
+      // not a new edge-scroll gesture. Real movement restores edge input.
+      if(event.isTrusted&&document.hasFocus()&&(event.movementX!==0||event.movementY!==0))pointerEdgeArmedRef.current=true;
       const rect=viewport();
       if(!rect)return;
       if(lockedNow()){
@@ -674,6 +680,7 @@ export function MobaGame() {
       // Native release ends a map drag wherever the pointer currently is,
       // before locked-mode relay synthesizes its final HUD click.
       if(event.isTrusted&&event.type==="mouseup"&&event.button===0)minimapDragRef.current=false;
+      if(event.isTrusted&&event.type==="mousedown"&&document.hasFocus())pointerEdgeArmedRef.current=true;
       if(!event.isTrusted||!lockedNow())return;
       event.preventDefault();event.stopImmediatePropagation();
       if(pointerLockPendingRef.current||!pointerLockedRef.current)return;
@@ -702,6 +709,7 @@ export function MobaGame() {
     };
     const onLeave=(event:MouseEvent)=>{if(!lockedNow()&&!event.relatedTarget)clear();};
     const release=()=>{
+      pointerEdgeArmedRef.current=false;
       pointerLockPendingRef.current=false;
       if(document.pointerLockElement===shellRef.current)document.exitPointerLock();
       clear();pressedTarget=null;
@@ -785,7 +793,7 @@ export function MobaGame() {
           // edge before pointerlockchange clears the cached mode. Do not
           // turn that transient restoration into camera motion. Once the
           // modes agree, actual edge scrolling works exactly as before.
-          const overBattlefield=hit===canvas&&nativeLocked===pointerLockedRef.current;
+          const overBattlefield=hit===canvas&&nativeLocked===pointerLockedRef.current&&pointerEdgeArmedRef.current;
           const keys=keysRef.current;
           const followPosition=canScroll&&keys.has(" ")?getPlayer(state)?.position??null:null;
           cameraRef.current=cameraForFrame(cameraRef.current,viewport,cursor,keys,elapsed,canScroll,followPosition,overBattlefield);
@@ -1318,6 +1326,7 @@ export function MobaGame() {
   const towerThreat=playerTowerThreat(state);
   const lastHit=recentPlayerHit(state);
   const playerEffects=playerEffectSummaries(state);
+  const meteorThreats=playerMeteorThreats(state),meteorThreat=meteorThreats[0];
   const playerStunned=heroStunRemaining(player)>0;
   const shopStatus=shopOpen?previewPlayerShop(state):null;
 
@@ -1454,7 +1463,7 @@ export function MobaGame() {
             className="minimap"
             data-testid="minimap"
             aria-label="小地图；左键点击或拖拽移动镜头，右键移动英雄，A 后左键攻击移动"
-            title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位"
+            title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位 · 粉红虚线圈为当前威胁你的敌方星陨"
             onMouseDown={handleMinimapMouseDown}
             onContextMenu={(event) => event.preventDefault()}
             onClick={handleMinimapClick}
@@ -1519,7 +1528,12 @@ export function MobaGame() {
           </section>
 
           <section className="hud-panel action-panel" aria-label="技能栏">
-            {playerEffects.length>0&&<div className="player-effects" data-testid="player-effects" role="group" aria-label="英雄当前状态">
+            {(playerEffects.length>0||meteorThreat)&&<div className="player-effects" data-testid="player-effects" role="group" aria-label="英雄当前状态">
+              {meteorThreat&&<span className="player-effect harmful meteor-warning" data-testid="player-meteor-warning"
+                data-effect-id={meteorThreat.id}
+                aria-label={`敌方${meteorThreat.sourceName}的星陨危险，${effectSeconds(meteorThreat.remaining)}游戏秒后落地，当前距此落点安全边界至少${meteorExitLabel(meteorThreat.exitDistance)}，共${meteorThreats.length}个危险落点`}>
+                敌星陨{meteorThreats.length>1?`×${meteorThreats.length}`:""} · {effectSeconds(meteorThreat.remaining)}s · 出圈≥{meteorExitLabel(meteorThreat.exitDistance)}
+              </span>}
               {playerEffects.map(effect=><span key={effect.type} className={`player-effect${effect.harmful?" harmful":""}`} data-testid={`player-effect-${effect.type}`}
                 aria-label={`${effect.label}${effect.shield!==null?`剩余 ${effectShield(effect.shield)}`:""}，${effect.count>1?`${effect.count} 个效果，最长剩余`:"剩余"} ${effectSeconds(effect.remaining)} 游戏秒`}>
                 {effect.label}{effect.shield!==null?` ${effectShield(effect.shield)}`:""}{effect.count>1?` ×${effect.count}`:""} · {effectSeconds(effect.remaining)}s
