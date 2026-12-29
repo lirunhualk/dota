@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '480ce1711f939761bef58309af041d9f14cb6ccc'
+          ref: 'c701712e35a327b68ac374863ad67b75ce07f242'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '480ce1711f939761bef58309af041d9f14cb6ccc'
-          test "$(git rev-parse HEAD^{tree})" = 'e5af4119ba2a51c021128a669f95721ef24e2424'
+          test "$(git rev-parse HEAD)" = 'c701712e35a327b68ac374863ad67b75ce07f242'
+          test "$(git rev-parse HEAD^{tree})" = '8b4581295296d1d3f9eb333522f5127b9b31c448'
           test "$(git rev-parse HEAD^)" = 'a8ffd702ee4adf47c04fcfdc8e9cf4054d91a67d'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -105,6 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           cp scripts/verify-player-meteor-warning-browser.py "$RUNNER_TEMP/verify-player-meteor-warning-browser.py"
+          cp scripts/r35-meteor-route.json "$RUNNER_TEMP/r35-meteor-route.json"
           git checkout --detach 'a8ffd702ee4adf47c04fcfdc8e9cf4054d91a67d'
           test "$(git rev-parse HEAD^{tree})" = 'ce4efcd1ccb6e1d75e314b3f5fbb9c1e56bd801a'
           npm run build

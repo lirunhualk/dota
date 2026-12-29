@@ -1,18 +1,27 @@
 """Actual naturally cast hostile meteor: offscreen warning, stay vs native dodge."""
 import argparse,json,math
+from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 
 def scenario(browser,url,w,h,dodge,baseline):
-    page=browser.new_page(viewport={"width":w,"height":h});errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+    # Establish one deterministic real input trajectory on the same actual
+    # desktop minimap. Only after a real hostile cast, resize this same
+    # paused game to the requested viewport, as a player could do.
+    route=json.loads(Path(__file__).with_name("r35-meteor-route.json").read_text())
+    page=browser.new_page(viewport={"width":1368,"height":912});errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
     try:
         page.goto(url,wait_until="networkidle");page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click()
         page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
         page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
         page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-        page.mouse.move(w*.4,h*.45);page.get_by_test_id("battle-canvas").focus()
+        page.mouse.move(1368*.4,912*.45);page.get_by_test_id("battle-canvas").focus()
         mm=page.get_by_test_id("minimap");box=mm.bounding_box();assert box
+        assert box["width"]==route["mapWidth"] and box["height"]==route["mapHeight"],box
         warning=page.get_by_test_id("player-meteor-warning");expect(warning).to_have_count(0)
         def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
+        initial=snap()["tick"];assert initial<=route["initialTick"],initial
+        if initial<route["initialTick"]:page.evaluate("n=>window.__TRILANE_TEST__.advanceSeconds(n/30)",route["initialTick"]-initial)
+        assert snap()["tick"]==route["initialTick"]
         def mapclick(x,y,button="left"):
             mx=box["x"]+box["width"]*x/3200;my=box["y"]+box["height"]*y/2200
             page.mouse.move(mx,my);page.mouse.click(mx,my,button=button)
@@ -22,37 +31,48 @@ def scenario(browser,url,w,h,dodge,baseline):
             assert order["type"]=="move",order
             d=order["destination"]
             assert abs(d["x"]-x)<55 and abs(d["y"]-y)<55,(d,x,y)
-        # Fixed UI seed, normal move to one allied top-lane guardian every
-        # eight game seconds. No reset, state injection, random seed search or
-        # programmatic command. Observe authoritative cast event receipts.
-        last=-999;commands=0;found=None
-        scan="""([last])=>{
+        # Frozen native audit determines an exact same-seed user route,
+        # verified from actual UI ally coordinates and ordinary map clicks.
+        next_tick=route["initialTick"];commands=0;found=None
+        scan="""([nextTick])=>{
           const b=window.__TRILANE_TEST__;
-          for(let i=0;i<80;i++){
+          for(let i=0;i<500;i++){
             const s=b.snapshot(),ally=s.aiTactics.find(h=>h.id==='hero-verdant-2-2');
-            if(s.status!=='playing'||s.time>=600)return {done:true,time:s.time};
-            if(s.player.alive&&ally?.alive&&s.time-last>=8)return {command:true,time:s.time,position:ally.position};
-            const es=b.advanceSeconds(.1,true)||[],now=b.snapshot();
+            if(s.status!=='playing'||s.tick>=18000)return {done:true,time:s.time};
+            if(s.player.alive&&ally?.alive&&s.tick>=nextTick)return {command:true,tick:s.tick,position:ally.position};
+            const es=b.advanceSeconds(1/30,true)||[],now=b.snapshot();
+            if(now.tick!==s.tick+1)throw Error('native tick mismatch');
             for(const e of es){
               if(e.type!=='cast'||e.heroClass!=='arcanist'||e.slot!=='R'||e.sourceTeam!=='ember'||!now.player.alive)continue;
               const distance=Math.hypot(now.player.position.x-e.position.x,now.player.position.y-e.position.y);
               const exit=270-distance,remaining=e.at+1-now.time;
-              // Same actual fixed seed, capture first clearly escapable
-              // currently covering hostile cast; no favorable-seed selection.
               if(exit>=0&&remaining>.85&&exit+20<225*remaining&&!now.player.statuses.some(x=>['slow','stun'].includes(x.type)))
                 return {found:true,event:e,player:now.player,remaining,exit,time:now.time,tick:now.tick};
             }
           }
           return {time:b.snapshot().time};
         }"""
-        for _ in range(200):
-            result=page.evaluate(scan,[last])
+        for _ in range(150):
+            result=page.evaluate(scan,[next_tick])
             if result.get("command"):
-                p=result["position"];move_to(p["x"],p["y"]);last=result["time"];commands+=1
+                expected=route["route"][commands];p=result["position"]
+                px=math.floor(p["x"]/3200*box["width"]+.5);py=math.floor(p["y"]/2200*box["height"]+.5)
+                assert (result["tick"],px,py)==(expected["tick"],expected["x"],expected["y"]),(result,expected)
+                page.mouse.move(box["x"]+px,box["y"]+py)
+                page.mouse.click(box["x"]+px,box["y"]+py,button="right")
+                d=snap()["order"]["destination"]
+                assert abs(d["x"]-max(24,min(3176,expected["dest"]["x"])))<1e-5 and abs(d["y"]-max(24,min(2176,expected["dest"]["y"])))<1e-5,(d,expected)
+                commands+=1;next_tick=result["tick"]+route["intervalTicks"]
             elif result.get("found"):found=result;break
             elif result.get("done"):break
         assert found,("fixed UI support route failed to expose real escapable hostile meteor",result,commands)
+        assert commands==route["nativeObservation"]["commands"] and found["tick"]==route["nativeObservation"]["tick"],(commands,found)
         ev=found["event"];source=ev["heroId"];center=ev["position"]
+        # Resizing the actual page does not change the paused native game.
+        if (w,h)!=(1368,912):
+            page.set_viewport_size({"width":w,"height":h});page.wait_for_timeout(180)
+            assert snap()["tick"]==found["tick"]
+            box=mm.bounding_box();assert box
         # Stop the support route and view the opposite map corner; pending
         # native impact and player's position remain, camera alone moves.
         page.keyboard.press("s");page.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='idle'")
