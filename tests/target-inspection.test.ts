@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState,drainEvents,issueAttack,previewPlayerAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
-import {pickEnemy} from "../app/game/render";
+import {attackAimColor,attackAimText,pickEnemy,previewAttackAimAtPoint} from "../app/game/render";
 
 const fixture=()=>{
   const state=createGameState("ranger","inspection"),hero=state.heroes.find(h=>h.isPlayer)!;
@@ -85,4 +85,35 @@ test("friendly creep lock survives hero entry; when it dies the same native targ
   ally.alive=false;assert.equal(previewEnemyTowerThreat(state,tower.id)?.predictedPlayerTarget,true);
   stepGame(state,FIXED_STEP_SECONDS);assert.equal(tower.targetId,hero.id);
   hero.alive=false;assert.equal(previewEnemyTowerThreat(state,tower.id),null);
+});
+
+test("A aim range and readiness use actual target radius, native reach, cooldown and shield rules without changing orders",()=>{
+  const {state,hero,creep}=fixture();
+  const body=hero.radius+hero.stats.attackRange;
+  const ground=previewAttackAimAtPoint(state,null)!;
+  assert.equal(ground.centerRange,body);assert.equal(ground.status,"ground");assert.equal(ground.target,null);
+  const reach=body+creep.radius;
+  creep.position={x:hero.position.x+reach+.01,y:hero.position.y};
+  let guide=previewAttackAimAtPoint(state,creep.position)!;
+  assert.equal(guide.centerRange,reach);assert.equal(guide.target?.id,creep.id);
+  assert.equal(guide.status,"approach");assert.match(attackAimText(guide),/点击后接近/);
+  assert.equal(guide.preview?.canAttackNow,false);
+  // Out of range is valid as an attack order that pursues.
+  assert.equal(issueAttack(state,creep.id).ok,true);
+  creep.position.x-=.01;
+  const before=structuredClone(state);
+  guide=previewAttackAimAtPoint(state,creep.position)!;
+  assert.equal(guide.status,"ready");assert.equal(guide.preview?.canAttackNow,true);
+  assert.equal(attackAimColor(guide),"#a8edbf");assert.deepEqual(state,before);
+  hero.attackCooldown=.8;
+  guide=previewAttackAimAtPoint(state,creep.position)!;
+  assert.equal(guide.status,"cooldown");assert.match(attackAimText(guide),/0.8/);
+  const tower=state.towers.find(t=>t.team!==hero.team)!;
+  tower.position={x:hero.position.x+body+tower.radius,y:hero.position.y+100};
+  guide=previewAttackAimAtPoint(state,tower.position)!;
+  assert.equal(guide.centerRange,body+tower.radius);
+  const core=state.cores.find(c=>c.team!==hero.team)!;
+  guide=previewAttackAimAtPoint(state,core.position)!;
+  assert.equal(guide.status,"blocked");assert.match(attackAimText(guide),/护盾/);
+  hero.alive=false;assert.equal(previewAttackAimAtPoint(state,null),null);
 });

@@ -1,5 +1,5 @@
 import {damagePopupColor,damagePopupDisplay,damagePopupLabel,type DamagePopup} from "./damage-popups";
-import {previewEnemyTowerThreat,previewPlayerAbility,type PlayerAbilityPreview} from "./engine";
+import {previewEnemyTowerThreat,previewPlayerAbility,previewPlayerAttack,type PlayerAbilityPreview,type PlayerAttackPreview} from "./engine";
 import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
 import {
   CORE_POSITIONS,
@@ -719,16 +719,24 @@ const drawIntent = (
       context.beginPath();context.arc(screen.x,screen.y,hovered.radius+7,0,Math.PI*2);context.stroke();context.restore();
     }
   }
-  if(intent.aiming==="attackMove"&&intent.mouseWorld){
-    const target=pickEnemy(state,intent.mouseWorld,32);
-    if(target?.kind==="core"&&target.shielded){
+  if(intent.aiming==="attackMove"){
+    const guide=previewAttackAimAtPoint(state,intent.mouseWorld);
+    if(guide){
+      // Ground mode measures from the hero centre to the target's nearest
+      // edge; a hovered target adds its actual collision radius.
+      context.save();context.strokeStyle=attackAimColor(guide);context.lineWidth=2;
+      context.setLineDash([7,5]);context.beginPath();
+      context.arc(playerScreen.x,playerScreen.y,guide.centerRange,0,Math.PI*2);context.stroke();context.restore();
+    }
+    const target=guide?.target;
+    if(guide?.preview?.blocked==="shielded-core"&&target){
       const screen=worldToScreen(target.position,camera,viewport);
       context.save();context.strokeStyle="#a6b1ba";context.lineWidth=2;
       context.beginPath();context.arc(screen.x,screen.y,target.radius+8,0,Math.PI*2);context.stroke();
       context.fillStyle="#d4dae0";context.font="700 12px sans-serif";context.textAlign="center";
       context.fillText("核心受护盾保护",screen.x,screen.y+target.radius+17);context.restore();
     }else if(target)targetMarker(target,true);
-    else destinationMarker(intent.mouseWorld,true,true);
+    else if(intent.mouseWorld)destinationMarker(intent.mouseWorld,true,true);
   }
   if (intent.aiming && intent.aiming!=="attackMove" && intent.mouseWorld) {
     const preview = previewAbilityAtPoint(state, intent.aiming, intent.mouseWorld);
@@ -1015,6 +1023,43 @@ export const pickEnemy = (
   )[0];
 };
 
+
+export interface AttackAimGuide {
+  center: Vec2;
+  bodyRange: number;
+  centerRange: number;
+  target: {id:string;position:Vec2;radius:number} | null;
+  preview: PlayerAttackPreview | null;
+  status: "ground" | "approach" | "cooldown" | "ready" | "blocked";
+}
+
+/** The A cursor uses the same enemy hit-test and ordinary attack preview as
+ * confirmation/inspection. Out-of-range remains a valid attack order:
+ * this guide reports immediate reach, not permission to issue an order. */
+export function previewAttackAimAtPoint(state:GameState,point:Vec2|null):AttackAimGuide|null{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(state.status!=="playing"||!hero?.alive)return null;
+  const target=point?pickEnemy(state,point,32):undefined;
+  const preview=target?previewPlayerAttack(state,target.id):null;
+  const bodyRange=hero.stats.attackRange+hero.radius;
+  const status:AttackAimGuide["status"]=!preview?"ground":preview.blocked?"blocked":
+    !preview.inRange?"approach":preview.cooldown>0?"cooldown":"ready";
+  return {center:{...hero.position},bodyRange,centerRange:bodyRange+(target?.radius??0),
+    target:target?{id:target.id,position:{...target.position},radius:target.radius}:null,preview,status};
+}
+
+export const attackAimColor=(guide:AttackAimGuide):string=>
+  guide.status==="ready"?"#a8edbf":guide.status==="ground"?"#79e7f0":
+    guide.status==="blocked"?"#a6b1ba":"#ffd495";
+
+export function attackAimText(guide:AttackAimGuide):string{
+  if(guide.status==="ground")return "普攻射程 · 圆线到目标边缘";
+  if(guide.status==="approach")return "射程外 · 点击后接近";
+  if(guide.status==="cooldown")return `射程内 · 普攻冷却 ${guide.preview!.cooldown.toFixed(1)} 秒`;
+  if(guide.status==="ready")return "射程内 · 可立即普攻";
+  return guide.preview?.blocked==="shielded-core"?"核心受护盾保护":
+    guide.preview?.blocked==="stunned"?"眩晕 · 暂不可普攻":"暂不可普攻";
+}
 
 /** Same pointer selection for confirmation and preview. Unit abilities
  * cannot target a building and use the native click hit radius. */

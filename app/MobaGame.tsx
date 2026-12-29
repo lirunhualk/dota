@@ -33,7 +33,10 @@ import {
 } from "./game/engine";
 import {
   abilityPointerTarget,
+  attackAimText,
+  previewAttackAimAtPoint,
   previewAbilityAtPoint,
+  type AttackAimGuide,
   minimapToWorld,
   pickEnemy,
   renderBattle,
@@ -85,6 +88,7 @@ interface TestBridge {
     order: UnitOrder | null;
     inspection: TargetInspection | null;
     abilityAim: PlayerAbilityPreview | null;
+    attackAim: AttackAimGuide | null;
     visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
     scoreboard: ScoreboardTeam[];
     damagePopups: {targetId:string;position:Vec2;direction:"outgoing"|"incoming";amount:number;label:string;packets:number;start:number;targetRadius:number;lane:number}[];
@@ -217,7 +221,7 @@ function TargetInspectionPanel({info,paused}:{info:TargetInspection;paused:boole
     </div>}
     <div className="inspection-advice" data-testid="target-readiness">{paused?"暂停中 · ":""}{blocked??(ready?
       (view.canAttackNow?"当前一击可补刀":"一击可补刀，"+(view.inRange?`等普攻 ${view.cooldown.toFixed(1)} 秒`:"需进入射程")):
-      view.cooldown>0?`普攻冷却 ${view.cooldown.toFixed(1)} 秒`:"普攻可用 · 以实际命中为准")}</div>
+      !view.inRange?"射程外 · 需接近":view.cooldown>0?`普攻冷却 ${view.cooldown.toFixed(1)} 秒`:"普攻可用 · 以实际命中为准")}</div>
   </aside>;
 }
 
@@ -325,6 +329,7 @@ export function MobaGame() {
   const [toast, setToast] = useState<string | null>(null);
   const [inspection,setInspection]=useState<TargetInspection|null>(null);
   const [abilityAim,setAbilityAim]=useState<PlayerAbilityPreview|null>(null);
+  const [attackAim,setAttackAim]=useState<AttackAimGuide|null>(null);
 
   const stateRef = useRef<GameState | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -431,6 +436,7 @@ export function MobaGame() {
       }
       mouseWorldRef.current = null;
       setInspection(null);
+      setAttackAim(null);
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
       combatVisualsRef.current=[];damagePopupsRef.current=[];
@@ -482,6 +488,7 @@ export function MobaGame() {
     const state=stateRef.current,hero=getPlayer(state);
     if(!state||state.status!=="playing"||!hero?.alive){notify("当前无法下达攻击移动指令");return;}
     aimingRef.current="attackMove";
+    setAttackAim(previewAttackAimAtPoint(state,mouseWorldRef.current));
     setAiming("attackMove");
     canvasRef.current?.focus({preventScroll:true});
   },[notify]);
@@ -733,6 +740,7 @@ export function MobaGame() {
           setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current));
           const aim=aimingRef.current,point=mouseWorldRef.current;
           setAbilityAim(!modalOpenRef.current&&aim&&aim!=="attackMove"&&point?previewAbilityAtPoint(state,aim,point):null);
+          setAttackAim(!modalOpenRef.current&&aim==="attackMove"?previewAttackAimAtPoint(state,point):null);
         }
       }
       animationFrame = window.requestAnimationFrame(frame);
@@ -908,6 +916,8 @@ export function MobaGame() {
           inspection:modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current),
           abilityAim:!modalOpenRef.current&&aimingRef.current&&aimingRef.current!=="attackMove"&&mouseWorldRef.current
             ?previewAbilityAtPoint(state,aimingRef.current,mouseWorldRef.current):null,
+          attackAim:!modalOpenRef.current&&aimingRef.current==="attackMove"
+            ?previewAttackAimAtPoint(state,mouseWorldRef.current):null,
           visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
           scoreboard:buildScoreboard(state),
           damagePopups:damagePopupsRef.current.map(p=>({targetId:p.targetId,position:{...p.position},direction:p.direction,amount:p.amount,label:damagePopupLabel(p),packets:p.packets,start:p.start,targetRadius:p.targetRadius,lane:p.lane})),
@@ -1297,6 +1307,12 @@ export function MobaGame() {
           <div className="targeting-banner" data-testid="targeting-status">
             {aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
             右键或 Esc 取消
+            {aiming==="attackMove"&&attackAim&&(
+              <span data-testid="attack-aim-readiness" data-status={attackAim.status}
+                className={attackAim.status==="ready"?"aim-valid":attackAim.status==="blocked"?"aim-invalid":undefined}>
+                {" · "}{attackAimText(attackAim)}
+              </span>
+            )}
             {aiming!=="attackMove"&&abilityAim&&(
               <span data-testid="ability-aim-validity" className={abilityAim.valid?"aim-valid":"aim-invalid"}>
                 {abilityAim.valid?" · ✓ 可施放":` · × ${abilityAim.reason}`}
@@ -1418,7 +1434,7 @@ export function MobaGame() {
                 </span>
                 <button type="button" className={`command-attack-move${aiming==="attackMove"?" active":""}`}
                   data-testid="attack-move-toggle" aria-pressed={aiming==="attackMove"}
-                  title="A 后左键地面：沿途攻击；点击敌人：锁定攻击"
+                  title="A 后左键地面：沿途攻击；点击敌人：锁定攻击；圆线显示当前普攻射程"
                   onClick={beginAttackMove} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>A</kbd> 攻击移动
                 </button>
