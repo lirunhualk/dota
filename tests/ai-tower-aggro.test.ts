@@ -26,7 +26,8 @@ test("midgame tower lock hands off to actual in-range allied creep and resumes n
   for(let i=0;i<150;i++){
     stepGame(state,FIXED_STEP_SECONDS);
     if(tower.targetId===creep.id)handoff=true;
-    if(handoff&&hero.order.type==="attack"&&hero.order.targetId===tower.id){resumed=true;break;}
+    const currentOrder:typeof hero.order=structuredClone(hero.order);
+    if(handoff&&(currentOrder.type as string)==="attack"&&currentOrder.targetId===tower.id){resumed=true;break;}
   }
   assert.ok(handoff,"native tower selected real creep after lock left range");assert.ok(resumed,"resumes forced siege after handoff");
   assert.equal(hero.alive,true);
