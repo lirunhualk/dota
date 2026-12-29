@@ -81,7 +81,7 @@ interface FeedEntry {
 }
 
 interface TestBridge {
-  snapshot: () => {
+  snapshot: (includeTowerTactics?:boolean) => {
     tick: number;
     time: number;
     status: GameState["status"];
@@ -89,7 +89,9 @@ interface TestBridge {
     playerLastDamage: ReturnType<typeof recentPlayerHit>;
     heroes: number;
     ai: number;
-    aiTactics: {id:string;team:Team;alive:boolean;state:HeroState["aiState"];order:UnitOrder;position:Vec2;health:number;heroDamage:number;attackRange:number;radius:number}[];
+    aiTactics: {id:string;team:Team;alive:boolean;state:HeroState["aiState"];order:UnitOrder;position:Vec2;health:number;maxHealth:number;heroDamage:number;attackRange:number;radius:number;lane:HeroState["lane"]}[];
+    towerTactics?: {id:string;team:Team;alive:boolean;position:Vec2;radius:number;attackRange:number;targetId?:string;lane:HeroState["lane"]}[];
+    creepTactics?: {id:string;team:Team;alive:boolean;position:Vec2;radius:number;lane:HeroState["lane"]}[];
     coreTactics: {id:string;team:Team;alive:boolean;shielded:boolean;position:Vec2;radius:number;health:number}[];
     creeps: number;
     towersAlive: number;
@@ -961,7 +963,7 @@ export function MobaGame() {
 
   useEffect(() => {
     window.__TRILANE_TEST__ = {
-      snapshot: () => {
+      snapshot: (includeTowerTactics=false) => {
         const state = stateRef.current;
         const currentPlayer = getPlayer(state);
         if (!state) return null;
@@ -975,7 +977,9 @@ export function MobaGame() {
           ai: state.heroes.filter((hero) => !hero.isPlayer).length,
           aiTactics:state.heroes.filter(hero=>!hero.isPlayer).map(hero=>({id:hero.id,team:hero.team,alive:hero.alive,state:hero.aiState,
             order:{...hero.order,...(hero.order.destination?{destination:{...hero.order.destination}}:{})},position:{...hero.position},health:hero.health,
-            heroDamage:hero.heroDamage,attackRange:hero.stats.attackRange,radius:hero.radius})),
+            heroDamage:hero.heroDamage,attackRange:hero.stats.attackRange,radius:hero.radius,maxHealth:hero.stats.maxHealth,lane:hero.lane})),
+          ...(includeTowerTactics?{towerTactics:state.towers.map(t=>({id:t.id,team:t.team,alive:t.alive,position:{...t.position},radius:t.radius,attackRange:t.attackRange,targetId:t.targetId,lane:t.lane})),
+            creepTactics:state.creeps.map(c=>({id:c.id,team:c.team,alive:c.alive,position:{...c.position},radius:c.radius,lane:c.lane}))}:{}),
           coreTactics:state.cores.map(core=>({id:core.id,team:core.team,alive:core.alive,shielded:core.shielded,position:{...core.position},radius:core.radius,health:core.health})),
           creeps: state.creeps.length,
           towersAlive: state.towers.filter((tower) => tower.alive).length,
