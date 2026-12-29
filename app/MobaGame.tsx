@@ -112,7 +112,7 @@ interface TestBridge {
       statuses: StatusEffect[];
     } | null;
   } | null;
-  advanceSeconds: (seconds: number) => void;
+  advanceSeconds: (seconds: number, includeEvents?:boolean) => void|GameEvent[];
   setTimeScale: (scale: number) => void;
 }
 
@@ -987,7 +987,7 @@ export function MobaGame() {
             : null,
         };
       },
-      advanceSeconds: (seconds: number) => {
+      advanceSeconds: (seconds: number,includeEvents=false) => {
         const state = stateRef.current;
         if (!state || !Number.isFinite(seconds) || seconds <= 0) return;
         let remaining = Math.min(seconds, 1_800);
@@ -1001,6 +1001,9 @@ export function MobaGame() {
         combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
         damagePopupsRef.current=collectDamagePopups(damagePopupsRef.current,events,state.time+state.accumulator,state.playerHeroId);
         setGameState(snapshotForUi(state));
+        // Optional read-only observation of the exact already-drained native
+        // events. Existing callers retain the original void return.
+        if(includeEvents)return events;
       },
       setTimeScale: (scale: number) => {
         if (!TIME_SCALES.some(value=>value===scale)) return;
