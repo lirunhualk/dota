@@ -769,7 +769,8 @@ export function MobaGame() {
           viewportRef.current = viewport;
           const pointer=mouseScreenRef.current;
           const cursor=pointer&&mouseInsideRef.current?clampCursor(pointer,viewport):null;
-          if(cursor&&pointerLockedRef.current&&document.pointerLockElement===shellRef.current){
+          const nativeLocked=!!shellRef.current&&document.pointerLockElement===shellRef.current;
+          if(cursor&&pointerLockedRef.current&&nativeLocked){
             mouseScreenRef.current=cursor;
             if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
           }
@@ -780,7 +781,11 @@ export function MobaGame() {
           // The actual hit-tested battlefield (not a HUD panel or minimap)
           // accepts edge pressure. Passive pointer-transparent cues preserve
           // access to the canvas; keyboard navigation and Space remain independent.
-          const overBattlefield=hit===canvas;
+          // Browser lock release can restore the physical pointer at an
+          // edge before pointerlockchange clears the cached mode. Do not
+          // turn that transient restoration into camera motion. Once the
+          // modes agree, actual edge scrolling works exactly as before.
+          const overBattlefield=hit===canvas&&nativeLocked===pointerLockedRef.current;
           const keys=keysRef.current;
           const followPosition=canScroll&&keys.has(" ")?getPlayer(state)?.position??null:null;
           cameraRef.current=cameraForFrame(cameraRef.current,viewport,cursor,keys,elapsed,canScroll,followPosition,overBattlefield);

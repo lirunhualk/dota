@@ -40,18 +40,25 @@ def scenario(browser,url,w,h,mode,baseline):
             x,y=pos(.65,.37);page.mouse.move(x,y);page.mouse.click(x,y,button="right");page.wait_for_timeout(120)
         after=snap();obs=page.evaluate("window.__releaseObservations")
         transitional=[e for e in obs if e["type"]=="mousemove" and e["stale"] and e["actual"] and 28<=e["actual"]["x"]<w-28 and 28<=e["actual"]["y"]<h-28]
+        edge_transitional=[e for e in obs if e["type"]=="mousemove" and e["stale"] and e["actual"] and 0<=e["actual"]["x"]<w and 0<=e["actual"]["y"]<h and e not in transitional]
         misread=[e for e in transitional if e["cursor"] and math.hypot(e["cursor"]["x"]-e["actual"]["x"],e["cursor"]["y"]-e["actual"]["y"])>2]
+        edge_misread=[e for e in edge_transitional if e["cursor"] and math.hypot(e["cursor"]["x"]-e["actual"]["x"],e["cursor"]["y"]-e["actual"]["y"])>2]
         drift=math.hypot(after["camera"]["x"]-before["camera"]["x"],after["camera"]["y"]-before["camera"]["y"])
         d=after["order"].get("destination") if after["order"] else None
         command_correct=mode!="command" or (after["order"]["type"]=="move" and d is not None and abs(d["x"]-2080)<50 and abs(d["y"]-814)<50)
         if not baseline:
-            assert not misread,misread
+            assert not misread and not edge_misread,(misread,edge_misread)
             assert drift<2,(before["camera"],after["camera"],obs)
             assert command_correct,(after["order"],obs)
             if mode=="camera":assert after["order"]==before["order"]
-        assert after["tick"]==before["tick"] and not errors,errors
+        # After both native and UI state actually agree, a genuine bare
+        # edge gesture must still move the camera (not a blanket edge ban).
+        page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
+        page.mouse.move(w-2,h*.44);page.wait_for_timeout(350);edge=snap()
+        assert edge["camera"]["x"]>after["camera"]["x"]+25,(after["camera"],edge["camera"])
+        assert edge["order"]==after["order"] and edge["tick"]==before["tick"] and not errors,errors
         return {"viewport":[w,h],"mode":mode,"baseline":baseline,"staleAtNativeRelease":stale_at_release,
-                "transitionEvents":len(transitional),"incorrectAbsoluteReads":len(misread),"cameraDrift":drift,
+                "transitionEvents":len(transitional),"edgeRestorationEvents":len(edge_transitional),"incorrectAbsoluteReads":len(misread),"incorrectEdgeAbsoluteReads":len(edge_misread),"cameraDrift":drift,"stableEdgeScroll":True,
                 "commandCorrect":command_correct,"pageErrors":errors}
     finally:context.close()
 
