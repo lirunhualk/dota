@@ -1800,7 +1800,7 @@ const attackOrder = (hero: HeroState, target: TargetableEntity): void => {
   hero.order = { type: "attack", targetId: target.id };
 };
 
-const buyItemForHero = (
+const purchaseEligibility = (
   state: GameState,
   hero: HeroState,
   itemId: ShopItemId,
@@ -1821,6 +1821,17 @@ const buyItemForHero = (
     return { ok: false, reason: "物品栏已满" };
   }
 
+  return { ok: true };
+};
+
+const buyItemForHero = (
+  state: GameState,
+  hero: HeroState,
+  itemId: ShopItemId,
+): CommandResult => {
+  const eligible = purchaseEligibility(state, hero, itemId);
+  if (!eligible.ok) return eligible;
+  const item = SHOP_ITEMS[itemId];
   hero.gold -= item.cost;
   if (item.consumable === "heal") {
     healHero(state, hero, item.consumableAmount ?? 0);
@@ -2230,6 +2241,33 @@ const reject = (
 
 const playerHero = (state: GameState): HeroState | undefined =>
   state.heroes.find((hero) => hero.id === state.playerHeroId);
+
+export interface PlayerShopView {
+  status: "unavailable" | "dead" | "out-of-range" | "in-range";
+  distanceOutside: number;
+}
+
+/** Read-only player shop access, using the same base and radius as settlement. */
+export function previewPlayerShop(state: GameState): PlayerShopView {
+  const hero = playerHero(state);
+  if (!hero || state.status !== "playing") return { status: "unavailable", distanceOutside: 0 };
+  if (!hero.alive) return { status: "dead", distanceOutside: 0 };
+  const outside = Math.max(0, distance(hero.position, CORE_POSITIONS[hero.team]) - SHOP_RADIUS);
+  return { status: outside > 0 ? "out-of-range" : "in-range", distanceOutside: outside };
+}
+
+/** Exact eligibility; this creates neither a rejection event nor a purchase. */
+export function previewPlayerPurchase(state: GameState, itemId: ShopItemId): CommandResult {
+  const hero = playerHero(state);
+  return hero ? purchaseEligibility(state, hero, itemId) : { ok: false, reason: "找不到玩家英雄" };
+}
+
+/** Explicit ordinary movement command; does not teleport, auto-buy or change camera. */
+export function returnPlayerToShop(state: GameState): CommandResult {
+  const hero = playerHero(state);
+  if (!hero) return reject(state, "move", "找不到玩家英雄");
+  return issueMove(state, CORE_POSITIONS[hero.team]);
+}
 
 export function issueMove(
   state: GameState,

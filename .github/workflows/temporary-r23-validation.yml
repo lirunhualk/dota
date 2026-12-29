@@ -1,4 +1,4 @@
-name: Temporary R24 candidate verification
+name: Temporary R25 candidate verification
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '71089f047a07ecd513d185dca7cc0907c0b82ce6'
+          ref: 'd786ef4190aa4eafa2441147c95bb0612a1a8aec'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '71089f047a07ecd513d185dca7cc0907c0b82ce6'
-          test "$(git rev-parse HEAD^{tree})" = '7aeb37250729e159a589c8b232f03de18cdf5a81'
-          test "$(git rev-parse HEAD^)" = '3492cfc4104b71774c68c4f0e58e36c326427b02'
+          test "$(git rev-parse HEAD)" = 'd786ef4190aa4eafa2441147c95bb0612a1a8aec'
+          test "$(git rev-parse HEAD^{tree})" = 'a3d9297a664294554ee489d27507f08230832ffa'
+          test "$(git rev-parse HEAD^)" = '71089f047a07ecd513d185dca7cc0907c0b82ce6'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -49,7 +49,7 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r24-candidate-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r25-candidate-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
@@ -57,29 +57,30 @@ jobs:
           timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-      - name: Confirm original parent lacks persistent objective after actual exposure
+          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Confirm original parent exposes invalid purchase button
         if: steps.candidate_browser.outcome == 'success'
         run: |
           set -euo pipefail
-          cp scripts/verify-core-objectives-browser.py "$RUNNER_TEMP/verify-core-objectives-browser.py"
-          git checkout --detach '3492cfc4104b71774c68c4f0e58e36c326427b02'
-          test "$(git rev-parse HEAD^{tree})" = '596cdecacb36734c572c075788df072144f4056e'
+          cp scripts/verify-player-shop-browser.py "$RUNNER_TEMP/verify-player-shop-browser.py"
+          git checkout --detach '71089f047a07ecd513d185dca7cc0907c0b82ce6'
+          test "$(git rev-parse HEAD^{tree})" = '7aeb37250729e159a589c8b232f03de18cdf5a81'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3167 > "$RUNNER_TEMP/r23-baseline-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3167 > "$RUNNER_TEMP/r24-baseline-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3167/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3167/ >/dev/null
-          timeout 180s python -u "$RUNNER_TEMP/verify-core-objectives-browser.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline
-      - name: Parent R23 control if candidate browser failed
+          timeout 180s python -u "$RUNNER_TEMP/verify-player-shop-browser.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline
+      - name: Parent R24 control if candidate browser failed
         if: steps.candidate_browser.outcome == 'failure'
         continue-on-error: true
         run: |
           set -euo pipefail
-          git checkout --detach '3492cfc4104b71774c68c4f0e58e36c326427b02'
-          test "$(git rev-parse HEAD^{tree})" = '596cdecacb36734c572c075788df072144f4056e'
+          git checkout --detach '71089f047a07ecd513d185dca7cc0907c0b82ce6'
+          test "$(git rev-parse HEAD^{tree})" = '7aeb37250729e159a589c8b232f03de18cdf5a81'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r23-parent-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r24-parent-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
