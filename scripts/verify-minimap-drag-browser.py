@@ -79,13 +79,25 @@ def scenario(browser,url,w,h,locked,baseline):
         page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null")
         page.mouse.move(w*.35,h*.40);page.mouse.move(*pos(.35,.55));page.wait_for_timeout(120);no_drift(esc)
         page.mouse.up();page.wait_for_timeout(120);no_drift(esc)
-        # Test actual browser page focus loss by creating/fronting another
-        # page, then restore this same tab while releasing the old gesture.
+        # Playwright normally emulates focus independently of tab selection.
+        # Disable that testing override so a real headed tab switch can blur
+        # this window; do not synthesize a blur or visibility event.
+        context.new_cdp_session(page).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+        page.bring_to_front();page.wait_for_function("document.hasFocus()",polling=100,timeout=3000)
+        if locked:
+            page.get_by_test_id("pointer-lock-toggle").click()
+            page.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
+            page.mouse.move(0,0);page.wait_for_timeout(100);move(w/2,h/2)
         canvas.focus();mapmove(.52,.43);page.mouse.down();mapmove(.64,.52);blur=camera_at(.64,.52)
         page.evaluate("window.__dragBlurObserved=false; window.addEventListener('blur',()=>{window.__dragBlurObserved=true},{once:true})")
-        other=page.context.new_page();other.bring_to_front()
-        page.wait_for_function("window.__dragBlurObserved || document.visibilityState==='hidden'",timeout=3000)
-        page.bring_to_front();page.mouse.move(*pos(.32,.63));page.wait_for_timeout(120);no_drift(blur)
+        other=context.new_page()
+        context.new_cdp_session(other).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+        other.bring_to_front()
+        other.wait_for_function("document.hasFocus()",polling=100,timeout=3000)
+        page.wait_for_function("(window.__dragBlurObserved || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=3000)
+        if locked:page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked",polling=100,timeout=3000)
+        page.bring_to_front();page.wait_for_function("document.hasFocus()",polling=100,timeout=3000)
+        page.mouse.move(*pos(.32,.63));page.wait_for_timeout(120);no_drift(blur)
         page.mouse.up();other.close();page.wait_for_timeout(120);no_drift(blur)
         # A new ordinary gesture works after release/cancel, and edge scroll
         # still works when the actual pointer returns to bare battle canvas.
@@ -97,9 +109,9 @@ def scenario(browser,url,w,h,locked,baseline):
     finally:context.close()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--headed",action="store_true");a=p.parse_args()
     with sync_playwright() as pl:
-        b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+        b=pl.chromium.launch(executable_path=a.chromium,headless=not a.headed,args=["--no-sandbox","--disable-dev-shm-usage"])
         try:
             for w,h in [(1368,912),(1024,768),(390,844)]:
                 for locked in (True,False):
