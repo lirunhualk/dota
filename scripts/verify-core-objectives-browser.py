@@ -2,7 +2,7 @@
 import argparse,json
 from playwright.sync_api import sync_playwright,expect
 
-TEAMS={"verdant":"苍翠","ember":"烬火"}
+TEAMS={"verdant":"苍翠军团","ember":"烬火军团"}
 LANES={"top":"上","mid":"中","bottom":"下"}
 
 def scenario(browser,url,width,height,baseline):
