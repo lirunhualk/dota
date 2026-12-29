@@ -1908,6 +1908,19 @@ const enemyNearCore = (
     700,
   );
 
+/** Intercept only a real, immediately hittable attacker of our exposed core.
+ * This is a local late-game exception to forced siege, not a team-wide recall. */
+const localCoreAttacker = (state:GameState,hero:HeroState):HeroState|CreepState|undefined => {
+  const core=state.cores.find(candidate=>candidate.alive&&candidate.team===hero.team&&!candidate.shielded);
+  if(!core)return undefined;
+  return nearestEntity(hero.position,enemyUnits(state,hero.team).filter(enemy=>{
+    const targetingCore=enemy.kind==="hero"?enemy.order.type==="attack"&&enemy.order.targetId===core.id:enemy.targetId===core.id;
+    const enemyRange=enemy.kind==="hero"?enemy.stats.attackRange:enemy.attackRange;
+    return targetingCore&&inAttackRange(enemy.position,enemyRange,core,enemy.radius)&&
+      inAttackRange(hero.position,hero.stats.attackRange,enemy,hero.radius);
+  }));
+};
+
 const alliedCreepNear = (
   state: GameState,
   hero: HeroState,
@@ -1999,6 +2012,17 @@ const setAIState = (hero: HeroState, aiState: AIState): void => {
   hero.aiState = aiState;
 };
 
+const tryLocalCoreDefense = (state:GameState,hero:HeroState):boolean => {
+  const threat=localCoreAttacker(state,hero);
+  if(!threat)return false;
+  setAIState(hero,"defend-core");
+  if(threat.kind==="hero")tryAICast(state,hero,threat);
+  // Hold uses the actual native attack range and cooldown and never chases.
+  // Re-evaluate on the next standard AI decision, preserving remote siege.
+  hero.order={type:"hold",targetId:threat.id};
+  return true;
+};
+
 const updateAI = (state: GameState, hero: HeroState): void => {
   if (!hero.alive || hero.isPlayer || isStunned(hero)) return;
 
@@ -2022,6 +2046,7 @@ const updateAI = (state: GameState, hero: HeroState): void => {
     (core) => core.alive && core.team !== hero.team && !core.shielded,
   );
   if (state.time >= 720 && assaultCore) {
+    if(tryLocalCoreDefense(state,hero))return;
     setAIState(hero, "push");
     attackOrder(hero, assaultCore);
     return;
