@@ -1554,3 +1554,27 @@ button {
     background: rgba(12, 17, 12, .9);
   }
 }
+
+/* Objective status is part of the existing scoreboard and keeps its HP meter.
+ * No new interactive target or extra battlefield overlay. */
+.core-objective {
+  display:flex;
+  min-width:0;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  pointer-events:none;
+}
+.core-objective-label {
+  color:#a4c9d5;
+  font-size:10px;
+  line-height:1;
+  white-space:nowrap;
+}
+.core-objective[data-status="exposed"] .core-objective-label { color:#ffc785; }
+.core-objective[data-status="destroyed"] .core-objective-label {color:#ff9e90;}
+.core-objective[data-status="unknown"] .core-objective-label {color:#a0a7a0;}
+@media(max-width:600px){
+  .core-objective {gap:0;}
+  .core-objective-label {font-size:8px;}
+}
