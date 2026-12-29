@@ -1,0 +1,77 @@
+name: Temporary R23 candidate verification
+on:
+  push:
+    branches:
+      - 'ci/r23-validation-20261229-utc'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
+        with:
+          ref: '3492cfc4104b71774c68c4f0e58e36c326427b02'
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = '3492cfc4104b71774c68c4f0e58e36c326427b02'
+          test "$(git rev-parse HEAD^{tree})" = '596cdecacb36734c572c075788df072144f4056e'
+          test "$(git rev-parse HEAD^)" = 'f8b7bd68998693bd442d873db293bc988a9b3cda'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact dependency lock and standard browser
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROMIUM"
+          "$CHROMIUM" --version
+          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
+      - name: Native tests, lint, typecheck and production build
+        run: |
+          npm test
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Original both-viewport browser regression and new targeted cue
+        id: candidate_browser
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r23-candidate-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3165/ >/dev/null
+          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Parent R22 control if candidate browser failed
+        if: steps.candidate_browser.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git checkout --detach 'f8b7bd68998693bd442d873db293bc988a9b3cda'
+          test "$(git rev-parse HEAD^{tree})" = 'a40825efc6a5dc30d5dd0b59f6d30c537336473e'
+          npm run build
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r22-parent-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3166/ >/dev/null
+          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"
+      - name: Require candidate original and targeted browser success
+        if: always()
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: test "$BROWSER_OUTCOME" = success
