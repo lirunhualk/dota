@@ -1,0 +1,387 @@
+{
+  "parent": "37eb0c342f1a677d04d1f46221e08d8f94b2f3f4",
+  "horizonSeconds": 1200,
+  "rows": [
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-1",
+      "time": 1023.23333333306,
+      "status": "victory",
+      "qualifying": 62,
+      "missed": 40,
+      "uniqueSampleCount": 4,
+      "actualCoreDamage": 10835.917840905651
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-2",
+      "time": 981.7666666664311,
+      "status": "victory",
+      "qualifying": 50,
+      "missed": 27,
+      "uniqueSampleCount": 4,
+      "actualCoreDamage": 9269.743699492185
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-1",
+      "time": 1113.433333332978,
+      "status": "victory",
+      "qualifying": 38,
+      "missed": 38,
+      "uniqueSampleCount": 4,
+      "actualCoreDamage": 9373.30670454184
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-2",
+      "time": 1034.6999999997163,
+      "status": "defeat",
+      "qualifying": 17,
+      "missed": 17,
+      "uniqueSampleCount": 4,
+      "actualCoreDamage": 9177.227803027487
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-1",
+      "time": 899.4999999998392,
+      "status": "defeat",
+      "qualifying": 83,
+      "missed": 24,
+      "uniqueSampleCount": 4,
+      "actualCoreDamage": 10691.398421715048
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-2",
+      "time": 959.4666666664514,
+      "status": "defeat",
+      "qualifying": 55,
+      "missed": 49,
+      "uniqueSampleCount": 4,
+      "actualCoreDamage": 10183.347638886426
+    }
+  ],
+  "samples": [
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-1",
+      "tick": 29556,
+      "time": 985.1999999997613,
+      "heroId": "hero-ember-1-6",
+      "attackerIds": [
+        "hero-verdant-3-3"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-1",
+      "tick": 29634,
+      "time": 987.7999999997589,
+      "heroId": "hero-ember-3-8",
+      "attackerIds": [
+        "hero-verdant-3-3",
+        "hero-verdant-4-4"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-1",
+      "tick": 29664,
+      "time": 988.799999999758,
+      "heroId": "hero-ember-3-8",
+      "attackerIds": [
+        "hero-verdant-3-3"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-1",
+      "tick": 29792,
+      "time": 993.0666666664208,
+      "heroId": "hero-ember-5-10",
+      "attackerIds": [
+        "hero-verdant-3-3"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-2",
+      "tick": 28883,
+      "time": 962.7666666664484,
+      "heroId": "hero-ember-2-7",
+      "attackerIds": [
+        "hero-verdant-5-5"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-2",
+      "tick": 28890,
+      "time": 962.9999999997815,
+      "heroId": "hero-ember-2-7",
+      "attackerIds": [
+        "hero-verdant-2-2",
+        "hero-verdant-5-5"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-2",
+      "tick": 28989,
+      "time": 966.2999999997785,
+      "heroId": "hero-ember-3-8",
+      "attackerIds": [
+        "hero-verdant-2-2",
+        "hero-verdant-5-5"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "guardian",
+      "seed": "r17-retreat-frozen-guardian-2",
+      "tick": 29021,
+      "time": 967.3666666664442,
+      "heroId": "hero-ember-3-8",
+      "attackerIds": [
+        "hero-verdant-5-5"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-1",
+      "tick": 31734,
+      "time": 1057.7999999996953,
+      "heroId": "hero-ember-2-7",
+      "attackerIds": [
+        "hero-verdant-3-3"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-1",
+      "tick": 31756,
+      "time": 1058.533333333028,
+      "heroId": "hero-ember-3-8",
+      "attackerIds": [
+        "hero-verdant-3-3"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-1",
+      "tick": 31954,
+      "time": 1065.133333333022,
+      "heroId": "hero-ember-5-10",
+      "attackerIds": [
+        "hero-verdant-3-3"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-1",
+      "tick": 32184,
+      "time": 1072.7999999996816,
+      "heroId": "hero-verdant-5-5",
+      "attackerIds": [
+        "hero-ember-1-6",
+        "hero-ember-3-8"
+      ],
+      "core": "core-verdant-17",
+      "baselineTarget": "core-ember-24",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-2",
+      "tick": 27642,
+      "time": 921.3999999998193,
+      "heroId": "hero-verdant-2-2",
+      "attackerIds": [
+        "hero-ember-5-10"
+      ],
+      "core": "core-verdant-17",
+      "baselineTarget": "core-ember-24",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-2",
+      "tick": 27652,
+      "time": 921.7333333331524,
+      "heroId": "hero-verdant-2-2",
+      "attackerIds": [
+        "hero-ember-2-7",
+        "hero-ember-5-10"
+      ],
+      "core": "core-verdant-17",
+      "baselineTarget": "core-ember-24",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-2",
+      "tick": 27809,
+      "time": 926.9666666664809,
+      "heroId": "hero-verdant-4-4",
+      "attackerIds": [
+        "hero-ember-3-8"
+      ],
+      "core": "core-verdant-17",
+      "baselineTarget": "core-ember-24",
+      "baselineState": "push"
+    },
+    {
+      "klass": "ranger",
+      "seed": "r17-retreat-frozen-ranger-2",
+      "tick": 29239,
+      "time": 974.6333333331042,
+      "heroId": "hero-ember-2-7",
+      "attackerIds": [
+        "hero-verdant-2-2",
+        "hero-verdant-4-4"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-1",
+      "tick": 25171,
+      "time": 839.0333333332276,
+      "heroId": "hero-ember-1-6",
+      "attackerIds": [
+        "hero-verdant-2-2"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-1",
+      "tick": 25618,
+      "time": 853.933333333214,
+      "heroId": "hero-verdant-4-4",
+      "attackerIds": [
+        "hero-ember-3-8"
+      ],
+      "core": "core-verdant-17",
+      "baselineTarget": "core-ember-24",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-1",
+      "tick": 25694,
+      "time": 856.466666666545,
+      "heroId": "hero-verdant-5-5",
+      "attackerIds": [
+        "hero-ember-5-10"
+      ],
+      "core": "core-verdant-17",
+      "baselineTarget": "core-ember-24",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-1",
+      "tick": 25877,
+      "time": 862.5666666665395,
+      "heroId": "hero-verdant-2-2",
+      "attackerIds": [
+        "hero-ember-2-7"
+      ],
+      "core": "core-verdant-17",
+      "baselineTarget": "core-ember-24",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-2",
+      "tick": 25433,
+      "time": 847.766666666553,
+      "heroId": "hero-ember-5-10",
+      "attackerIds": [
+        "hero-verdant-3-3",
+        "hero-verdant-5-5"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-2",
+      "tick": 25442,
+      "time": 848.0666666665527,
+      "heroId": "hero-ember-5-10",
+      "attackerIds": [
+        "hero-verdant-3-3"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-2",
+      "tick": 25517,
+      "time": 850.5666666665504,
+      "heroId": "hero-ember-1-6",
+      "attackerIds": [
+        "hero-verdant-4-4"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    },
+    {
+      "klass": "arcanist",
+      "seed": "r17-retreat-frozen-arcanist-2",
+      "tick": 25756,
+      "time": 858.5333333332098,
+      "heroId": "hero-ember-2-7",
+      "attackerIds": [
+        "hero-verdant-4-4"
+      ],
+      "core": "core-ember-24",
+      "baselineTarget": "core-verdant-17",
+      "baselineState": "push"
+    }
+  ]
+}
