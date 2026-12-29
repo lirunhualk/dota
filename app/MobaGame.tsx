@@ -368,6 +368,10 @@ export function MobaGame() {
   const damagePopupsRef=useRef<DamagePopup[]>([]);
 
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
+  const minimapDragRef=useRef(false);
+  // A left gesture is classified on mouse-down, so changing aim while
+  // dragging a camera cannot turn its eventual click into a hero order.
+  const minimapGestureRef=useRef<"camera"|"attackMove"|"cancelled"|null>(null);
   const shopDialogRef = useRef<HTMLElement | null>(null);
   const helpDialogRef = useRef<HTMLElement | null>(null);
   const scoreboardDialogRef=useRef<HTMLElement|null>(null);
@@ -401,6 +405,8 @@ export function MobaGame() {
   useEffect(() => {
     modalOpenRef.current=shopOpen||helpOpen||scoreboardOpen;
     if(modalOpenRef.current){
+      minimapDragRef.current=false;
+      if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
       keysRef.current.clear();
       mouseWorldRef.current=null;
     }
@@ -475,6 +481,7 @@ export function MobaGame() {
       aimingRef.current=null;
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
+      minimapDragRef.current=false;minimapGestureRef.current=null;
       combatVisualsRef.current=[];damagePopupsRef.current=[];
       keysRef.current.clear();
       setFeed([
@@ -523,6 +530,7 @@ export function MobaGame() {
   const beginAttackMove=useCallback(()=>{
     const state=stateRef.current,hero=getPlayer(state);
     if(!state||state.status!=="playing"||!hero?.alive){notify("当前无法下达攻击移动指令");return;}
+    minimapDragRef.current=false;
     aimingRef.current="attackMove";
     setAttackAim(previewAttackAimAtPoint(state,mouseWorldRef.current));
     setAiming("attackMove");
@@ -584,9 +592,16 @@ export function MobaGame() {
   useEffect(()=>{
     const clear=()=>{
       mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;
+      minimapDragRef.current=false;
+      if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
       keysRef.current.clear();
     };
     let pressedTarget:Element|null=null;
+    // The DOM can already be unlocked before its asynchronous change event
+    // updates React/ref state. Interpret real input by the native lock, not
+    // the cached indicator: otherwise absolute movement becomes a bogus
+    // relative delta and a single frame can pan or relay the wrong click.
+    const lockedNow=()=>!!shellRef.current&&document.pointerLockElement===shellRef.current;
     const viewport=()=>{
       const rect=(canvasRef.current??shellRef.current)?.getBoundingClientRect();
       return rect&&rect.width>0&&rect.height>0?rect:null;
@@ -595,10 +610,22 @@ export function MobaGame() {
       const cursor=clampCursor(point,{width:rect.width,height:rect.height});
       mouseScreenRef.current=cursor;mouseInsideRef.current=true;
       if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
+      if(minimapDragRef.current&&!modalOpenRef.current&&stateRef.current?.status==="playing"){
+        const map=minimapRef.current?.getBoundingClientRect();
+        if(map&&map.width>0&&map.height>0){
+          const x=rect.left+cursor.x-map.left,y=rect.top+cursor.y-map.top;
+          // While held, only points within the map move its camera. Leaving
+          // the map freezes its last position; release outside still ends drag.
+          if(x>=0&&x<=map.width&&y>=0&&y<=map.height){
+            keysRef.current.delete(" ");
+            cameraRef.current=minimapToWorld({x,y},{width:map.width,height:map.height});
+          }
+        }
+      }
       return cursor;
     };
     const onLockChange=()=>{
-      const locked=document.pointerLockElement===shellRef.current&&!!shellRef.current;
+      const locked=lockedNow();
       const wasLocked=pointerLockedRef.current;
       pointerLockPendingRef.current=false;pointerLockedRef.current=locked;setPointerLocked(locked);pressedTarget=null;
       if(locked){
@@ -618,7 +645,7 @@ export function MobaGame() {
       if(pointerLockPendingRef.current)return;
       const rect=viewport();
       if(!rect)return;
-      if(pointerLockedRef.current){
+      if(lockedNow()){
         if(event.movementX===0&&event.movementY===0)return;
         const point=mouseScreenRef.current??{x:rect.width/2,y:rect.height/2};
         update(moveCursor(point,{x:event.movementX,y:event.movementY},{width:rect.width,height:rect.height}),rect);
@@ -644,8 +671,12 @@ export function MobaGame() {
       }));
     };
     const onButton=(event:MouseEvent)=>{
-      if(!event.isTrusted||!pointerLockedRef.current)return;
+      // Native release ends a map drag wherever the pointer currently is,
+      // before locked-mode relay synthesizes its final HUD click.
+      if(event.isTrusted&&event.type==="mouseup"&&event.button===0)minimapDragRef.current=false;
+      if(!event.isTrusted||!lockedNow())return;
       event.preventDefault();event.stopImmediatePropagation();
+      if(pointerLockPendingRef.current||!pointerLockedRef.current)return;
       const hit=hitTarget();
       if(!hit){pressedTarget=null;return;}
       // Only real left clicks activate HUD; right clicks are gameplay orders.
@@ -665,11 +696,11 @@ export function MobaGame() {
       }
     };
     const stopLockedClick=(event:MouseEvent)=>{
-      if(event.isTrusted&&pointerLockedRef.current&&event.target===shellRef.current){
+      if(event.isTrusted&&lockedNow()&&event.target===shellRef.current){
         event.preventDefault();event.stopImmediatePropagation();
       }
     };
-    const onLeave=(event:MouseEvent)=>{if(!pointerLockedRef.current&&!event.relatedTarget)clear();};
+    const onLeave=(event:MouseEvent)=>{if(!lockedNow()&&!event.relatedTarget)clear();};
     const release=()=>{
       pointerLockPendingRef.current=false;
       if(document.pointerLockElement===shellRef.current)document.exitPointerLock();
@@ -738,11 +769,12 @@ export function MobaGame() {
           viewportRef.current = viewport;
           const pointer=mouseScreenRef.current;
           const cursor=pointer&&mouseInsideRef.current?clampCursor(pointer,viewport):null;
-          if(cursor&&pointerLockedRef.current){
+          if(cursor&&pointerLockedRef.current&&document.pointerLockElement===shellRef.current){
             mouseScreenRef.current=cursor;
             if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
           }
-          const canScroll=state.status==="playing"&&!modalOpenRef.current;
+          if(state.status!=="playing")minimapDragRef.current=false;
+          const canScroll=state.status==="playing"&&!modalOpenRef.current&&!minimapDragRef.current;
           const rect=canvas.getBoundingClientRect();
           const hit=cursor&&canScroll?document.elementFromPoint(rect.left+cursor.x,rect.top+cursor.y):null;
           // The actual hit-tested battlefield (not a HUD panel or minimap)
@@ -806,7 +838,7 @@ export function MobaGame() {
         return;
       }
       const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
-      if(key==="Escape")pressedKeys.delete(" ");
+      if(key==="Escape"){pressedKeys.delete(" ");minimapDragRef.current=false;if(minimapGestureRef.current)minimapGestureRef.current="cancelled";}
       if(key==="Escape"&&pointerLockedRef.current){
         document.exitPointerLock();
         setAiming(null);
@@ -858,7 +890,8 @@ export function MobaGame() {
         const state=stateRef.current,target=state?directPlayerAttackTarget(state):null;
         if(!target){notify("没有可定位的直接攻击目标");return;}
         // A one-shot camera jump, not a new order or target selection.
-        pressedKeys.delete(" ");
+        pressedKeys.delete(" ");minimapDragRef.current=false;
+        if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
         cameraRef.current={...target.position};
         return;
       }
@@ -889,6 +922,8 @@ export function MobaGame() {
       if (key === " ") {
         const state=stateRef.current,currentPlayer=getPlayer(state);
         if(state?.status==="playing"&&currentPlayer){
+          minimapDragRef.current=false;
+          if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
           pressedKeys.add(key);
           cameraRef.current = { ...currentPlayer.position };
         }
@@ -1122,10 +1157,23 @@ export function MobaGame() {
   };
 
   const handleMinimapMouseDown = (event: ReactMouseEvent<HTMLCanvasElement>) => {
-    if(event.button!==2)return;
+    if(event.button!==0&&event.button!==2)return;
     event.preventDefault();
-    if(modalOpenRef.current)return;
+    if(modalOpenRef.current||stateRef.current?.status!=="playing")return;
     canvasRef.current?.focus({preventScroll:true});
+    if(event.button===0){
+      minimapGestureRef.current=aimingRef.current==="attackMove"?"attackMove":"camera";
+      if(minimapGestureRef.current==="camera"){
+        const destination=minimapDestination(event);
+        if(destination){
+          minimapDragRef.current=true;
+          keysRef.current.delete(" ");
+          cameraRef.current=destination;
+        }
+      }else minimapDragRef.current=false;
+      return;
+    }
+    minimapDragRef.current=false;
     // Same cancellation semantics as battlefield right-click. Cancelling aim
     // must not silently replace the hero's existing order or move the camera.
     if(aimingRef.current){
@@ -1138,6 +1186,9 @@ export function MobaGame() {
 
   const handleMinimapClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
     if(event.button!==0||modalOpenRef.current)return;
+    const gesture=minimapGestureRef.current;
+    minimapGestureRef.current=null;minimapDragRef.current=false;
+    if(gesture==="camera"||gesture==="cancelled"||(gesture==="attackMove"&&aimingRef.current!=="attackMove"))return;
     const destination=minimapDestination(event);
     if(!destination)return;
     if(aimingRef.current==="attackMove"&&stateRef.current){
@@ -1397,8 +1448,8 @@ export function MobaGame() {
             ref={minimapRef}
             className="minimap"
             data-testid="minimap"
-            aria-label="小地图；左键移动镜头，右键移动英雄，A 后左键攻击移动"
-            title="左键移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位"
+            aria-label="小地图；左键点击或拖拽移动镜头，右键移动英雄，A 后左键攻击移动"
+            title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位"
             onMouseDown={handleMinimapMouseDown}
             onContextMenu={(event) => event.preventDefault()}
             onClick={handleMinimapClick}
@@ -1722,7 +1773,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>移动与攻击</b>
                   <span>
-                    右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
+                    右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键点击或按住拖拽实时移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
                     停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格回到英雄。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
