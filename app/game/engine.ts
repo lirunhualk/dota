@@ -2023,6 +2023,27 @@ const tryLocalCoreDefense = (state:GameState,hero:HeroState):boolean => {
   return true;
 };
 
+/** Briefly drop an actual tower lock onto an already in-range friendly
+ * creep, without abandoning the midgame push or chasing other enemies. */
+const tryTowerAggroHandoff = (state:GameState,hero:HeroState,tower:TowerState):boolean => {
+  if(state.time<540||state.time>=720||hero.health/hero.stats.maxHealth>0.55||
+     tower.targetId!==hero.id||!towerTargetValid(tower,hero))return false;
+  if(!state.creeps.some(creep=>creep.team===hero.team&&towerTargetValid(tower,creep)))return false;
+  const retreatDirection=normalize(subtract(hero.position,tower.position));
+  const reach=tower.attackRange+hero.radius;
+  const destination=clampPosition(add(tower.position,scale(retreatDirection,reach+18)));
+  const home=CORE_POSITIONS[hero.team];
+  // Only a real exit that moves toward safety. Do not run deeper into
+  // another hostile tower's range or toward the enemy base.
+  if(distance(destination,tower.position)<=reach||
+     distance(destination,home)>=distance(hero.position,home))return false;
+  if(state.towers.some(other=>other.alive&&other.team!==hero.team&&other.id!==tower.id&&
+    distance(destination,other.position)<=other.attackRange+hero.radius&&
+    distance(destination,other.position)<distance(hero.position,other.position)))return false;
+  moveOrder(hero,destination);
+  return true;
+};
+
 const updateAI = (state: GameState, hero: HeroState): void => {
   if (!hero.alive || hero.isPlayer || isStunned(hero)) return;
 
@@ -2064,6 +2085,7 @@ const updateAI = (state: GameState, hero: HeroState): void => {
     );
     if (assaultTower) {
       setAIState(hero, "push");
+      if(tryTowerAggroHandoff(state,hero,assaultTower))return;
       attackOrder(hero, assaultTower);
       return;
     }
