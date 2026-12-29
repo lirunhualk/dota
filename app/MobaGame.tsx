@@ -51,6 +51,7 @@ import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/dama
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
 import {shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
+import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import type {
   AbilitySlot,
   AimMode,
@@ -202,6 +203,16 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null):TargetInspection|nu
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
     source:hover?"hover":"order",preview,towerThreat:target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null};
+}
+
+function CoreObjectiveMeter({team,info,health,maxHealth}:{team:Team;info:CoreObjective;health:number;maxHealth:number}) {
+  return <div className="core-objective" data-testid={`core-objective-${team}`} data-status={info.status}
+    data-open-lanes={info.openLanes.join(",")} role="group" aria-label={`${TEAM_LABELS[team]}：${info.description}`} title={info.description}>
+    <span className="core-objective-label">{info.label}</span>
+    <span className="core-meter" title={`${TEAM_LABELS[team]}核心生命`}>
+      <span style={{width:`${percent(health,maxHealth)}%`}} />
+    </span>
+  </div>;
 }
 
 function towerThreatText(info:PlayerTowerThreat):string{
@@ -1219,16 +1230,8 @@ export function MobaGame() {
           <div className="team-score verdant">
             <span className="score-dot" />
             <strong>苍翠 {score.verdant}</strong>
-            <span className="core-meter" title="苍翠核心生命">
-              <span
-                style={{
-                  width: `${percent(
-                    verdantCore?.health ?? 0,
-                    verdantCore?.maxHealth ?? 1,
-                  )}%`,
-                }}
-              />
-            </span>
+            <CoreObjectiveMeter team="verdant" info={coreObjective(state,"verdant")}
+              health={verdantCore?.health??0} maxHealth={verdantCore?.maxHealth??1} />
           </div>
           <button type="button" className="match-clock scoreboard-toggle" data-testid="scoreboard-toggle"
             aria-label="查看双方战绩 T" title="查看双方战绩 T" onClick={openScoreboard}>
@@ -1236,16 +1239,8 @@ export function MobaGame() {
             <small>第 {state.waveNumber} 波 · 战绩 T</small>
           </button>
           <div className="team-score ember">
-            <span className="core-meter" title="烬火核心生命">
-              <span
-                style={{
-                  width: `${percent(
-                    emberCore?.health ?? 0,
-                    emberCore?.maxHealth ?? 1,
-                  )}%`,
-                }}
-              />
-            </span>
+            <CoreObjectiveMeter team="ember" info={coreObjective(state,"ember")}
+              health={emberCore?.health??0} maxHealth={emberCore?.maxHealth??1} />
             <strong>{score.ember} 烬火</strong>
             <span className="score-dot" />
           </div>
