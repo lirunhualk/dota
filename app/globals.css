@@ -1602,6 +1602,7 @@ button {
   white-space:nowrap;font-variant-numeric:tabular-nums;
 }
 .player-effect.harmful {border-color:#ae6351;background:rgba(36,13,10,.94);color:#ffb5a5;}
+.player-effect.meteor-warning {border-color:#ff3c95;background:rgba(50,10,29,.96);color:#ffd4e9;font-weight:800;}
 @media(max-width:600px){
   .player-effects {left:110px;justify-content:flex-end;gap:3px;}
   .player-effect {padding:3px 4px;font-size:8px;}

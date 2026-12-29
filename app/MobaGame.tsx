@@ -57,6 +57,7 @@ import {panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
+import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import type {
   AbilitySlot,
   AimMode,
@@ -1318,6 +1319,7 @@ export function MobaGame() {
   const towerThreat=playerTowerThreat(state);
   const lastHit=recentPlayerHit(state);
   const playerEffects=playerEffectSummaries(state);
+  const meteorThreats=playerMeteorThreats(state),meteorThreat=meteorThreats[0];
   const playerStunned=heroStunRemaining(player)>0;
   const shopStatus=shopOpen?previewPlayerShop(state):null;
 
@@ -1454,7 +1456,7 @@ export function MobaGame() {
             className="minimap"
             data-testid="minimap"
             aria-label="小地图；左键点击或拖拽移动镜头，右键移动英雄，A 后左键攻击移动"
-            title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位"
+            title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位 · 粉红虚线圈为当前威胁你的敌方星陨"
             onMouseDown={handleMinimapMouseDown}
             onContextMenu={(event) => event.preventDefault()}
             onClick={handleMinimapClick}
@@ -1519,7 +1521,12 @@ export function MobaGame() {
           </section>
 
           <section className="hud-panel action-panel" aria-label="技能栏">
-            {playerEffects.length>0&&<div className="player-effects" data-testid="player-effects" role="group" aria-label="英雄当前状态">
+            {(playerEffects.length>0||meteorThreat)&&<div className="player-effects" data-testid="player-effects" role="group" aria-label="英雄当前状态">
+              {meteorThreat&&<span className="player-effect harmful meteor-warning" data-testid="player-meteor-warning"
+                data-effect-id={meteorThreat.id}
+                aria-label={`敌方${meteorThreat.sourceName}的星陨危险，${effectSeconds(meteorThreat.remaining)}游戏秒后落地，当前距此落点安全边界至少${meteorExitLabel(meteorThreat.exitDistance)}，共${meteorThreats.length}个危险落点`}>
+                敌星陨{meteorThreats.length>1?`×${meteorThreats.length}`:""} · {effectSeconds(meteorThreat.remaining)}s · 出圈≥{meteorExitLabel(meteorThreat.exitDistance)}
+              </span>}
               {playerEffects.map(effect=><span key={effect.type} className={`player-effect${effect.harmful?" harmful":""}`} data-testid={`player-effect-${effect.type}`}
                 aria-label={`${effect.label}${effect.shield!==null?`剩余 ${effectShield(effect.shield)}`:""}，${effect.count>1?`${effect.count} 个效果，最长剩余`:"剩余"} ${effectSeconds(effect.remaining)} 游戏秒`}>
                 {effect.label}{effect.shield!==null?` ${effectShield(effect.shield)}`:""}{effect.count>1?` ×${effect.count}`:""} · {effectSeconds(effect.remaining)}s
