@@ -1099,3 +1099,31 @@ export function abilityPointerTarget(state: GameState, slot: AbilitySlot, point:
 export function previewAbilityAtPoint(state: GameState, slot: AbilitySlot, point: Vec2): PlayerAbilityPreview | null {
   return previewPlayerAbility(state,slot,abilityPointerTarget(state,slot,point));
 }
+
+/** Inspection must agree with the actual pointer command. In unit-skill
+ * aim mode use the native unit-only target (including its larger click halo)
+ * and never fall back to an ordinary attack target or a stale order.
+ * Point/self skills and ordinary attack inspection retain existing semantics. */
+export interface PlayerInspectionSelection {
+  target: TargetableEntity;
+  source: "hover" | "order" | "ability";
+  ability?: {name:string;preview:PlayerAbilityPreview;distance:number};
+}
+export function playerInspectionSelection(state:GameState,point:Vec2|null,aim:AimMode|null):PlayerInspectionSelection|null{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(!hero?.alive||state.status!=="playing")return null;
+  if(aim&&aim!=="attackMove"&&HERO_CLASSES[hero.heroClass].abilities[aim].targetMode==="unit"){
+    if(!point)return null;
+    const preview=previewAbilityAtPoint(state,aim,point);
+    const target=preview?.targetId?[...state.heroes,...state.creeps].find(e=>e.id===preview.targetId&&e.alive&&e.team!==hero.team):undefined;
+    if(!target||!preview)return null;
+    return {target,source:"ability",ability:{name:HERO_CLASSES[hero.heroClass].abilities[aim].name,preview,
+      distance:Math.hypot(hero.position.x-target.position.x,hero.position.y-target.position.y)}};
+  }
+  const hover=point?pickEnemy(state,point,32):undefined;
+  if(hover)return {target:hover,source:"hover"};
+  const activeId=(hero.order.type==="attack"||hero.order.type==="attackMove"||hero.order.type==="hold")?hero.order.targetId:undefined;
+  const target=activeId?[...state.heroes,...state.creeps,...state.towers,...state.cores]
+    .find(e=>e.id===activeId&&e.alive&&e.team!==hero.team):undefined;
+  return target?{target,source:"order"}:null;
+}
