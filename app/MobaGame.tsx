@@ -50,6 +50,7 @@ import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "
 import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
 import {shouldCancelPlayerAim} from "./game/player-input";
+import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import type {
   AbilitySlot,
   AimMode,
@@ -78,6 +79,7 @@ interface TestBridge {
     time: number;
     status: GameState["status"];
     playerDeathSource: string | null;
+    playerLastDamage: ReturnType<typeof recentPlayerHit>;
     heroes: number;
     ai: number;
     creeps: number;
@@ -915,6 +917,7 @@ export function MobaGame() {
           time: state.time,
           status: state.status,
           playerDeathSource:state.playerDeathSource,
+          playerLastDamage:recentPlayerHit(state),
           heroes: state.heroes.length,
           ai: state.heroes.filter((hero) => !hero.isPlayer).length,
           creeps: state.creeps.length,
@@ -1192,6 +1195,7 @@ export function MobaGame() {
   const abilitySlots = ["Q", "W", "E", "R"] as const;
   const playerTeamWon = state.status === "victory";
   const towerThreat=playerTowerThreat(state);
+  const lastHit=recentPlayerHit(state);
 
   return (
     <main
@@ -1352,6 +1356,11 @@ export function MobaGame() {
                 ?.glyph ?? "英"}
               <span className="level-badge">{player.level}</span>
             </div>
+            {lastHit&&<div className="player-hit-readout" data-testid="player-last-hit"
+              aria-label={`最近受击 −${playerHitLossLabel(lastHit)}，来源 ${lastHit.source}`}>
+              <strong>受击 −{playerHitLossLabel(lastHit)}</strong>
+              <span>{lastHit.source}</span>
+            </div>}
             <div>
               <div className="hero-name">
                 {player.name} · {heroDefinition.name}

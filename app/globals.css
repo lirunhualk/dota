@@ -497,6 +497,7 @@ button {
 }
 
 .hero-status {
+  position: relative;
   display: grid;
   padding: 13px;
   grid-template-columns: 72px 1fr;
@@ -1520,4 +1521,36 @@ button {
   .scoreboard-modal { padding:10px; }
   .scoreboard-team th,.scoreboard-team td { padding:5px 2px; font-size:10px; }
   .scoreboard-team td:first-child { white-space:normal; }
+}
+
+/* A passive, time-limited latest-hit label occupies unused portrait space,
+ * never shifts the health or action panels and never receives input. */
+.player-hit-readout {
+  position: absolute;
+  left: 13px;
+  bottom: 8px;
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  gap: 2px;
+  font-size: 10px;
+  line-height: 1.15;
+  color: #ffb29e;
+  pointer-events: none;
+}
+.player-hit-readout > strong { color: #ff8f75; font-weight: 750; }
+.player-hit-readout > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 601px) and (max-width: 960px) {
+  .player-hit-readout { width: 58px; font-size: 9px; }
+}
+@media (max-width: 600px) {
+  .player-hit-readout {
+    left: 105px;
+    bottom: calc(100% + 6px);
+    width: 90px;
+    padding: 4px;
+    border-radius: 4px;
+    background: rgba(12, 17, 12, .9);
+  }
 }

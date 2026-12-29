@@ -334,6 +334,12 @@ export type GameEvent =
       reason: string;
     });
 
+export interface PlayerHitReceipt {
+  source: string;
+  healthLost: number;
+  at: number;
+}
+
 export interface GameState {
   seed: number;
   rngState: number;
@@ -346,6 +352,8 @@ export interface GameState {
   playerHeroId: EntityId;
   /** Human-only readout, captured at lethal settlement and cleared on respawn. */
   playerDeathSource: string | null;
+  /** Most recent positive nonlethal player health loss, from actual settlement. */
+  playerLastDamage: PlayerHitReceipt | null;
   waveNumber: number;
   nextWaveAt: number;
   passiveGoldAccumulator: number;

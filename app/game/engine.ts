@@ -431,8 +431,8 @@ const creditHeroForSource = (
   return source?.kind === "hero" ? source : undefined;
 };
 
-/** Snapshot the actual final blow, independent of hero-only kill credit. */
-const deathSourceLabel = (source: TargetableEntity | undefined): string => {
+/** Snapshot actual damage-source identity, independent of hero-only kill credit. */
+const combatSourceLabel = (source: TargetableEntity | undefined): string => {
   if (!source) return "来源不明";
   if (source.kind === "hero") return source.name;
   if (source.kind === "core") return source.team === "verdant" ? "苍翠军团核心" : "烬火军团核心";
@@ -451,7 +451,8 @@ const handleDeath = (
   target.health = 0;
   const killer = creditHeroForSource(state, sourceId);
   if (target.id === state.playerHeroId) {
-    state.playerDeathSource = deathSourceLabel(findEntity(state, sourceId));
+    state.playerDeathSource = combatSourceLabel(findEntity(state, sourceId));
+    state.playerLastDamage = null;
   }
 
   emit(state, {
@@ -602,7 +603,15 @@ const applyDamage = (
   }
 
   amount = Math.max(0, amount);
+  const healthBefore=target.health;
   target.health = Math.max(0, target.health - amount);
+  if(target.id===state.playerHeroId&&target.health>0&&target.health<healthBefore){
+    state.playerLastDamage={
+      source:combatSourceLabel(findEntity(state,sourceId)),
+      healthLost:healthBefore-target.health,
+      at:state.time,
+    };
+  }
   emit(state, {
     type: "damage",
     sourceId,
@@ -757,6 +766,7 @@ const createEmptyState = (seed: number): GameState => ({
   winner: null,
   playerHeroId: "",
   playerDeathSource: null,
+  playerLastDamage: null,
   waveNumber: 0,
   nextWaveAt: WAVE_INTERVAL_SECONDS,
   passiveGoldAccumulator: 0,
@@ -1020,7 +1030,10 @@ const updateHeroTimersAndRegen = (
     hero.respawnRemaining = Math.max(0, hero.respawnRemaining - dt);
     if (hero.respawnRemaining <= 0 && state.status === "playing") {
       hero.alive = true;
-      if (hero.id === state.playerHeroId) state.playerDeathSource = null;
+      if (hero.id === state.playerHeroId) {
+        state.playerDeathSource = null;
+        state.playerLastDamage = null;
+      }
       hero.position = cloneVec(hero.spawnPosition);
       hero.health = hero.stats.maxHealth;
       hero.mana = hero.stats.maxMana;
