@@ -732,13 +732,13 @@ export function MobaGame() {
           const canScroll=state.status==="playing"&&!modalOpenRef.current;
           const rect=canvas.getBoundingClientRect();
           const hit=cursor&&canScroll?document.elementFromPoint(rect.left+cursor.x,rect.top+cursor.y):null;
-          // The map overlaps the left edge scrolling zone on compact windows.
-          // Pointing at the map is a map interaction, not an edge-pan gesture.
-          // Direction keys remain usable even when the cursor is over the map.
-          const overMinimap=hit!==null&&minimapRef.current?.parentElement?.contains(hit);
+          // The actual hit-tested battlefield (not a HUD panel or minimap)
+          // accepts edge pressure. Passive pointer-transparent cues preserve
+          // access to the canvas; keyboard navigation and Space remain independent.
+          const overBattlefield=hit===canvas;
           const keys=keysRef.current;
           const followPosition=canScroll&&keys.has(" ")?getPlayer(state)?.position??null:null;
-          cameraRef.current=cameraForFrame(cameraRef.current,viewport,overMinimap?null:cursor,keys,elapsed,canScroll,followPosition);
+          cameraRef.current=cameraForFrame(cameraRef.current,viewport,cursor,keys,elapsed,canScroll,followPosition,overBattlefield);
           // Target against the actual current camera after any permitted pan.
           mouseWorldRef.current=cursor&&hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
           renderBattle(context, state, cameraRef.current, viewport, {

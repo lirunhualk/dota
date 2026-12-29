@@ -59,8 +59,11 @@ export function cameraForFrame(
   camera: Camera, viewport: Viewport, cursor: Vec2 | null,
   keys: ReadonlySet<string>, wallSeconds: number, canNavigate: boolean,
   playerPosition: Vec2 | null,
+  pointerOverBattlefield = true,
 ): Camera {
   if (!canNavigate) return clampCamera(camera, viewport);
   if (keys.has(" ") && playerPosition) return clampCamera(playerPosition, viewport);
-  return panCamera(camera, viewport, cameraDirection(cursor, viewport, keys), wallSeconds);
+  // HUD overlap must not create incidental pointer pressure. Keyboard and
+  // Space follow still work even when the physical pointer is over controls.
+  return panCamera(camera, viewport, cameraDirection(pointerOverBattlefield?cursor:null, viewport, keys), wallSeconds);
 }
