@@ -1,4 +1,4 @@
-name: Temporary R29 candidate verification
+name: Temporary R30 candidate verification
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'a8b456023f4ca7495797f7b84707399746d05277'
+          ref: '3a813155b233114f6acfd07725e48363e36d808d'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'a8b456023f4ca7495797f7b84707399746d05277'
-          test "$(git rev-parse HEAD^{tree})" = 'a7e9ac3fb7cad22f38c499af86e7c04ccb4e9e99'
-          test "$(git rev-parse HEAD^)" = '37eb0c342f1a677d04d1f46221e08d8f94b2f3f4'
+          test "$(git rev-parse HEAD)" = '3a813155b233114f6acfd07725e48363e36d808d'
+          test "$(git rev-parse HEAD^{tree})" = '30979148d4053e350b410406e0c2fb5936bf771e'
+          test "$(git rev-parse HEAD^)" = 'a8b456023f4ca7495797f7b84707399746d05277'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -44,17 +44,12 @@ jobs:
           npm run lint
           npx --no-install tsc --noEmit
           npm run build
-      - name: Exact frozen windows, development matches and six fresh full matches
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/r29-parent" '37eb0c342f1a677d04d1f46221e08d8f94b2f3f4'
-          test "$(git -C "$RUNNER_TEMP/r29-parent" rev-parse HEAD^{tree})" = '4adc464a88a7be047b9a962c7ccb2e0bcfb8f4e9'
-          timeout 300s node --import tsx scripts/benchmark-ai-local-core-defense.mjs "$RUNNER_TEMP/r29-parent"
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
         continue-on-error: true
         run: |
           set -euo pipefail
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r29-candidate-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r30-candidate-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
@@ -65,23 +60,27 @@ jobs:
           timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r29-scoreboard"
+          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r30-scoreboard"
           timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-      - name: Parent R28 control if candidate browser failed
-        if: steps.candidate_browser.outcome == 'failure'
-        continue-on-error: true
+          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Parent R29 actual HUD baseline and broad control on failure
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
         run: |
           set -euo pipefail
-          git checkout --detach '37eb0c342f1a677d04d1f46221e08d8f94b2f3f4'
-          test "$(git rev-parse HEAD^{tree})" = '4adc464a88a7be047b9a962c7ccb2e0bcfb8f4e9'
+          cp scripts/verify-hud-focus-browser.py "$RUNNER_TEMP/verify-hud-focus-browser.py"
+          git checkout --detach 'a8b456023f4ca7495797f7b84707399746d05277'
+          test "$(git rev-parse HEAD^{tree})" = 'a7e9ac3fb7cad22f38c499af86e7c04ccb4e9e99'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r28-parent-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r29-parent-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3166/ >/dev/null
-          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"
+          timeout 240s python -u "$RUNNER_TEMP/verify-hud-focus-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
       - name: Require candidate original and targeted browser success
         if: always()
         env:
