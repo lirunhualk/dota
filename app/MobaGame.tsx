@@ -49,6 +49,7 @@ import { cameraForFrame, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeSc
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
 import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
+import {shouldCancelPlayerAim} from "./game/player-input";
 import type {
   AbilitySlot,
   AimMode,
@@ -392,6 +393,14 @@ export function MobaGame() {
   }, []);
 
   const pushEvents = useCallback((events: GameEvent[], state: GameState) => {
+    // The native death/respawn batch invalidates a targeting gesture even
+    // when multiple simulation ticks complete before a UI render.
+    if (aimingRef.current !== null && shouldCancelPlayerAim(state, events)) {
+      aimingRef.current=null;
+      setAiming(null);
+      setAbilityAim(null);
+      setAttackAim(null);
+    }
     const messages = events
       .map((event) => describeEvent(event, state))
       .filter((message): message is string => Boolean(message))
@@ -436,7 +445,9 @@ export function MobaGame() {
       }
       mouseWorldRef.current = null;
       setInspection(null);
+      setAbilityAim(null);
       setAttackAim(null);
+      aimingRef.current=null;
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
       combatVisualsRef.current=[];damagePopupsRef.current=[];
