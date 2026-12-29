@@ -363,6 +363,7 @@ export function MobaGame() {
   const virtualCursorRef=useRef<HTMLSpanElement|null>(null);
   const pointerLockedRef=useRef(false);
   const pointerLockPendingRef=useRef(false);
+  const pointerEdgeArmedRef=useRef(true);
   const modalOpenRef=useRef(false);
   const restoreBattleFocusRef=useRef(false);
   const combatVisualsRef=useRef<CombatVisual[]>([]);
@@ -644,6 +645,10 @@ export function MobaGame() {
     };
     const onMove=(event:MouseEvent)=>{
       if(pointerLockPendingRef.current)return;
+      // A browser tab returning to focus may report a trusted zero-delta
+      // mousemove at the restored pointer position, even at (0,0). It is
+      // not a new edge-scroll gesture. Real movement restores edge input.
+      if(event.isTrusted&&document.hasFocus()&&(event.movementX!==0||event.movementY!==0))pointerEdgeArmedRef.current=true;
       const rect=viewport();
       if(!rect)return;
       if(lockedNow()){
@@ -675,6 +680,7 @@ export function MobaGame() {
       // Native release ends a map drag wherever the pointer currently is,
       // before locked-mode relay synthesizes its final HUD click.
       if(event.isTrusted&&event.type==="mouseup"&&event.button===0)minimapDragRef.current=false;
+      if(event.isTrusted&&event.type==="mousedown"&&document.hasFocus())pointerEdgeArmedRef.current=true;
       if(!event.isTrusted||!lockedNow())return;
       event.preventDefault();event.stopImmediatePropagation();
       if(pointerLockPendingRef.current||!pointerLockedRef.current)return;
@@ -703,6 +709,7 @@ export function MobaGame() {
     };
     const onLeave=(event:MouseEvent)=>{if(!lockedNow()&&!event.relatedTarget)clear();};
     const release=()=>{
+      pointerEdgeArmedRef.current=false;
       pointerLockPendingRef.current=false;
       if(document.pointerLockElement===shellRef.current)document.exitPointerLock();
       clear();pressedTarget=null;
@@ -786,7 +793,7 @@ export function MobaGame() {
           // edge before pointerlockchange clears the cached mode. Do not
           // turn that transient restoration into camera motion. Once the
           // modes agree, actual edge scrolling works exactly as before.
-          const overBattlefield=hit===canvas&&nativeLocked===pointerLockedRef.current;
+          const overBattlefield=hit===canvas&&nativeLocked===pointerLockedRef.current&&pointerEdgeArmedRef.current;
           const keys=keysRef.current;
           const followPosition=canScroll&&keys.has(" ")?getPlayer(state)?.position??null:null;
           cameraRef.current=cameraForFrame(cameraRef.current,viewport,cursor,keys,elapsed,canScroll,followPosition,overBattlefield);
