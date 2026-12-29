@@ -43,6 +43,17 @@ test("diagonal and keys never exceed camera speed; map clamps on every viewport 
   assert.equal(screenToWorld(cursor,b,viewport).x-screenToWorld(cursor,a,viewport).x,CAMERA_SPEED*.1);
 });
 
+test("HUD overlap suppresses only pointer edge pressure; battlefield, keys and Space follow retain exact camera speed",()=>{
+  const camera={x:1600,y:1100},cursor={x:500,y:699};
+  const ms=.5;
+  assert.deepEqual(cameraForFrame(camera,viewport,cursor,keys,ms,true,null,false),camera);
+  assert.deepEqual(cameraForFrame(camera,viewport,cursor,keys,ms,true,null,true),{x:1600,y:1100+CAMERA_SPEED*ms});
+  assert.deepEqual(cameraForFrame(camera,viewport,cursor,new Set(["ArrowUp"]),ms,true,null,false),{x:1600,y:1100-CAMERA_SPEED*ms});
+  const player={x:1500,y:1000};
+  assert.deepEqual(cameraForFrame(camera,viewport,cursor,new Set([" ","ArrowUp"]),ms,true,player,false),player);
+  assert.deepEqual(cameraForFrame(camera,viewport,cursor,keys,ms,false,null,true),camera);
+});
+
 test("native hero attack and actual damage share the exact impact tick, trail remembers dead/moved targets",()=>{
   const state=createGameState("ranger","feedback-attack");
   const hero=state.heroes.find(h=>h.isPlayer)!;
