@@ -15,6 +15,9 @@ import {
 } from "./game/config";
 import {
   buyItem,
+  previewPlayerPurchase,
+  previewPlayerShop,
+  returnPlayerToShop,
   castAbility,
   createGameState,
   drainEvents,
@@ -891,14 +894,15 @@ export function MobaGame() {
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    const focusable = Array.from(
+    const currentFocusable = () => Array.from(
       dialog.querySelectorAll<HTMLElement>(
         "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])",
       ),
     );
-    focusable[0]?.focus();
+    currentFocusable()[0]?.focus();
 
     const trapFocus = (event: KeyboardEvent) => {
+      const focusable=currentFocusable();
       if (event.key !== "Tab" || focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -1207,6 +1211,7 @@ export function MobaGame() {
   const playerTeamWon = state.status === "victory";
   const towerThreat=playerTowerThreat(state);
   const lastHit=recentPlayerHit(state);
+  const shopStatus=shopOpen?previewPlayerShop(state):null;
 
   return (
     <main
@@ -1544,7 +1549,7 @@ export function MobaGame() {
           </div>
         )}
 
-        {shopOpen && (
+        {shopOpen && shopStatus && (
           <div className="overlay" role="presentation">
             <section
               ref={shopDialogRef}
@@ -1558,8 +1563,12 @@ export function MobaGame() {
                 <div>
                   <h2 id="shop-title">泉水商店</h2>
                   <p>
-                    当前 {Math.floor(player.gold)} 金币 ·
-                    只有靠近己方泉水时才能购买
+                    当前 {Math.floor(player.gold)} 金币 · 物品栏 {player.inventory.length}/6
+                  </p>
+                  <p className="shop-access-state" data-testid="shop-access-state" data-status={shopStatus.status}>
+                    {shopStatus.status==="in-range"?"已进入泉水商店范围":shopStatus.status==="out-of-range"?
+                      `尚未进入商店范围 · 距边界 ${Math.ceil(shopStatus.distanceOutside)}`:
+                      shopStatus.status==="dead"?"英雄阵亡，复活后可购买":"当前比赛无法购物"}
                   </p>
                 </div>
                 <button
@@ -1570,13 +1579,22 @@ export function MobaGame() {
                   关闭 Esc
                 </button>
               </div>
+              {shopStatus.status==="out-of-range"&&<div className="shop-return-row">
+                <button type="button" className="secondary-button" data-testid="return-to-shop" onClick={()=>{
+                  const liveState=stateRef.current;
+                  if(!liveState)return;
+                  if(perform(returnPlayerToShop(liveState),"已下达返回泉水的普通移动指令"))setShopOpen(false);
+                }}>返回泉水</button>
+                <span>普通移动，可随时停止；不会自动购买</span>
+              </div>}
               <div className="shop-grid">
                 {(
                   Object.entries(SHOP_ITEMS) as Array<
                     [ShopItemId, (typeof SHOP_ITEMS)[ShopItemId]]
                   >
-                ).map(([itemId, item]) => (
-                  <article className="shop-card" key={itemId}>
+                ).map(([itemId, item]) => {
+                  const eligibility=previewPlayerPurchase(state,itemId);
+                  return <article className="shop-card" key={itemId}>
                     <div className="item-glyph" aria-hidden="true">
                       {ITEM_GLYPHS[itemId]}
                     </div>
@@ -1588,7 +1606,9 @@ export function MobaGame() {
                       type="button"
                       className="buy-button"
                       data-testid={`buy-${itemId}`}
-                      disabled={player.gold < item.cost}
+                      disabled={!eligibility.ok}
+                      title={eligibility.reason??`购买 ${item.name}`}
+                      aria-label={`${item.name}，${item.cost} 金${eligibility.reason?`，${eligibility.reason}`:"，可购买"}`}
                       onClick={() => {
                         const liveState = stateRef.current;
                         if (!liveState) return;
@@ -1599,10 +1619,11 @@ export function MobaGame() {
                         );
                       }}
                     >
-                      {item.cost} 金
+                      <span>{item.cost} 金</span>
+                      {!eligibility.ok&&shopStatus.status==="in-range"&&<small>{eligibility.reason}</small>}
                     </button>
-                  </article>
-                ))}
+                  </article>;
+                })}
               </div>
             </section>
           </div>
