@@ -47,6 +47,8 @@ import type {
   Vec2,
 } from "./types";
 
+import { heroStunRemaining } from "./player-effects";
+
 export * from "./types";
 export * from "./config";
 
@@ -362,10 +364,7 @@ const effectiveAttackInterval = (
   return Math.max(0.32, baseInterval / (1 + bonus));
 };
 
-const isStunned = (hero: HeroState): boolean =>
-  hero.statuses.some(
-    (status) => status.type === "stun" && status.remaining > 0,
-  );
+const isStunned = (hero: HeroState): boolean => heroStunRemaining(hero) > 0;
 
 const addStatus = (
   statuses: StatusEffect[],
