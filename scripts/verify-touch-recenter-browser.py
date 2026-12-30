@@ -38,6 +38,9 @@ def scenario(browser,url,w,h,baseline):
         for i,a in enumerate(boxes):
             for b in boxes[:i]:assert not(min(a['x']+a['width'],b['x']+b['width'])-max(a['x'],b['x'])>1 and min(a['y']+a['height'],b['y']+b['height'])-max(a['y'],b['y'])>1),(a,b)
         assert boxes[4]['width']>=32 and boxes[4]['height']>=32,boxes[4]
+        pause_badge=page.locator('.pause-banner');expect(pause_badge).to_be_visible();badge=pause_badge.bounding_box();assert badge and pause_badge.evaluate('e=>getComputedStyle(e).pointerEvents')=='none'
+        for b in boxes+[mm.bounding_box(),*[page.get_by_test_id('ability-'+k).bounding_box() for k in 'QWER']]:
+            assert b and not(min(badge['x']+badge['width'],b['x']+b['width'])-max(badge['x'],b['x'])>1 and min(badge['y']+badge['height'],b['y']+b['height'])-max(badge['y'],b['y'])>1),(badge,b)
         center.tap();after,delta=recentered();no_change(before,after);event=page.evaluate('window.centerInputs');assert any(x[:3]==['pointerdown','touch','recenter-hero'] for x in event),event
         # Single tap is a camera jump, not a persistent follow mode: actual
         # native hero movement continues but free camera stays put.
@@ -48,8 +51,11 @@ def scenario(browser,url,w,h,baseline):
         center.click();mouse,_=recentered();assert mouse['order']==again['order'];expect(banner).to_contain_text('贯风箭')
         # Original Space hold still follows native movement and then releases.
         canvas.focus();page.keyboard.down('Space');advance(.5);follow,_=recentered();assert follow['order']==mouse['order'];page.keyboard.up('Space');free=snap()['camera'];advance(.4);assert dist(snap()['camera'],free)<2
+        # Actual paused/resumed touch controls remain visible and usable;
+        # the passive status cannot obscure the real button or steal a tap.
+        prior=snap()['order'];pause=page.get_by_test_id('pause-toggle');pause.tap();expect(pause).to_contain_text('暂停');pause.tap();expect(pause).to_contain_text('继续');expect(banner).to_contain_text('贯风箭');assert snap()['order']==prior
         assert not errors,errors
-        return {'viewport':[w,h],'baseline':False,'heroWasOffscreen':True,'offscreenDistance':dist(before['camera'],before['player']['position']),'touchCenterError':delta,'unchangedOrderAndAim':True,'touchOneShotNotFollow':True,'edgePanAfterCenter':True,'mouseRecenter':True,'keyboardHoldRelease':True,'buttonDimensions':[boxes[4]['width'],boxes[4]['height']],'pageErrors':errors}
+        return {'viewport':[w,h],'baseline':False,'heroWasOffscreen':True,'offscreenDistance':dist(before['camera'],before['player']['position']),'touchCenterError':delta,'unchangedOrderAndAim':True,'touchOneShotNotFollow':True,'edgePanAfterCenter':True,'mouseRecenter':True,'keyboardHoldRelease':True,'buttonDimensions':[boxes[4]['width'],boxes[4]['height']],'pauseBadgeNoOverlapAndTap':True,'pageErrors':errors}
     finally:page.close()
 
 def main():
