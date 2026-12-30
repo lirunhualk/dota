@@ -643,6 +643,18 @@ export function MobaGame() {
     canvasRef.current?.focus({preventScroll:true});
   },[perform]);
 
+  // A one-shot camera recenter uses the same world point as Space. Only
+  // a physical held Space requests persistent following; touch/mouse clicks
+  // never add an input key or replace a hero's order/ability aim.
+  const recenterPlayer=useCallback((follow=false)=>{
+    const state=stateRef.current,currentPlayer=getPlayer(state);
+    if(state?.status!=="playing"||!currentPlayer)return;
+    minimapDragRef.current=false;
+    if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
+    if(follow)keysRef.current.add(" ");
+    cameraRef.current={...currentPlayer.position};
+  },[]);
+
   // Stop is a momentary command, distinct from persistent H/hold. Both
   // keyboard and single-touch activation use the original native S order.
   const beginStop=useCallback(()=>{
@@ -1037,16 +1049,7 @@ export function MobaGame() {
         return;
       }
       if (key === "S") {beginStop();return;}
-      if (key === " ") {
-        const state=stateRef.current,currentPlayer=getPlayer(state);
-        if(state?.status==="playing"&&currentPlayer){
-          minimapDragRef.current=false;
-          if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
-          pressedKeys.add(key);
-          cameraRef.current = { ...currentPlayer.position };
-        }
-        return;
-      }
+      if (key === " ") {recenterPlayer(true);return;}
       if (["Q", "W", "E", "R"].includes(key)) {
         beginAbility(key as AbilitySlot);
       }
@@ -1069,7 +1072,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
+  }, [beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, recenterPlayer, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
 
   useEffect(() => {
     const dialog = scoreboardOpen
@@ -1577,6 +1580,15 @@ export function MobaGame() {
             title="锁定鼠标；Esc 或此按钮释放"
             onClick={()=>pointerLockedRef.current?document.exitPointerLock():requestMouseLock()}
           >{pointerLocked?"释放鼠标":"锁鼠标"}</button>
+          <button
+            type="button"
+            className="icon-button"
+            data-testid="recenter-hero"
+            aria-label="镜头回到英雄"
+            title="回到英雄；键盘 Space 回中，按住 Space 跟随"
+            disabled={state.status!=="playing"}
+            onClick={(event)=>{recenterPlayer();restoreFocusAfterPointerControl(event);}}
+          >回中</button>
           <button
             type="button"
             className="icon-button"

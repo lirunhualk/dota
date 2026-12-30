@@ -859,6 +859,7 @@ button {
 .pause-banner {
   font-size: 14px;
   letter-spacing: 0.16em;
+  pointer-events: none;
 }
 
 .toast {
@@ -1367,6 +1368,9 @@ button {
   }
 
   .targeting-banner { top: 106px; }
+  /* The passive pause badge occupies the free left side of the compact
+     control row instead of covering its visible play/pause button. */
+  .pause-banner { left: 5px; transform: none; }
 
   .overlay {
     padding: 8px;
