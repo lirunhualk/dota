@@ -93,3 +93,28 @@ export function settledTracerGeometry(visual:CombatVisual,time:number):{head:Vec
     alpha:fade,
   };
 }
+
+export const tracerStrokeWidth=(visual:CombatVisual):number=>visual.kind==="beam"?7:Math.max(2,visual.radius*.85);
+export const tracerSourceRingRadius=(visual:CombatVisual):number=>Math.min(13,Math.max(10,visual.radius+3));
+
+/** An actual impact flashing where an emphasized settled trace intersects
+ * its ring must paint afterward, once, with its existing fade and radius.
+ * Unrelated impacts stay in chronological order. All geometry is from the
+ * native event, not a unit's subsequently moved position. */
+export function impactIntersectsPlayerTrace(impact:CombatVisual,trace:CombatVisual,time:number):boolean{
+  if(impact.kind!=="impact"||!trace.playerRelation||time<impact.start||time>=impact.start+impact.duration||
+     time<trace.start||time>=trace.start+trace.duration||distance(trace.from,trace.to)<=1)return false;
+  const ray=settledTracerGeometry(trace,time);if(!ray)return false;
+  const r=impact.radius*(.65+visualProgress(impact,time)*.5);
+  const intersectsSegment=(a:Vec2,b:Vec2,width:number)=>{
+    const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
+    const t=den?clamp(((impact.to.x-a.x)*dx+(impact.to.y-a.y)*dy)/den,0,1):0;
+    const nearest=distance(impact.to,{x:a.x+dx*t,y:a.y+dy*t}),farthest=Math.max(distance(impact.to,a),distance(impact.to,b));
+    const extent=width/2+1;
+    return nearest<=r+extent&&farthest>=Math.max(0,r-extent);
+  };
+  const sourceRadius=tracerSourceRingRadius(trace),sourceDistance=distance(impact.to,trace.from);
+  return intersectsSegment(ray.tail,ray.head,tracerStrokeWidth(trace)+5)||
+    intersectsSegment(trace.from,trace.to,trace.kind==="beam"?trace.radius*1.15:2)||
+    (sourceDistance<=r+sourceRadius+2&&sourceDistance>=Math.max(0,Math.abs(r-sourceRadius)-2));
+}
