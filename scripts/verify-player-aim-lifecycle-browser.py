@@ -25,11 +25,16 @@ def main():
                 page.keyboard.press("p")
                 expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
                 page.keyboard.press("Escape")
-                page.wait_for_function("document.pointerLockElement===null")
+                page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
                 def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
                 def advance(seconds):return page.evaluate("s=>{window.__TRILANE_TEST__.advanceSeconds(s);return window.__TRILANE_TEST__.snapshot()}",seconds)
                 def aim():return snap()["abilityAim" if mode=="q" else "attackAim"]
+                # Native lock release precedes the asynchronous game cache
+                # clear; real movement after both agree establishes a fresh
+                # cursor, not a synthetic position or a stale center event.
+                page.mouse.move(width*.42,height*.44)
                 page.mouse.move(width/2,height/2)
+                page.wait_for_function("window.__TRILANE_TEST__.snapshot().cursor!==null")
                 page.get_by_test_id("battle-canvas").focus()
                 page.keyboard.press(mode)
                 expect(page.get_by_test_id("targeting-status")).to_be_visible()
@@ -89,9 +94,14 @@ def main():
                 assert after["order"]==before["order"] and after["player"]["mana"]==before["player"]["mana"],"stale aim altered the first click"
                 if locked:
                     page.keyboard.press("Escape")
-                    page.wait_for_function("document.pointerLockElement===null")
+                    page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
                 # A new deliberate gesture after revival remains valid.
+                # Native lock release precedes the asynchronous game cache
+                # clear; real movement after both agree establishes a fresh
+                # cursor, not a synthetic position or a stale center event.
+                page.mouse.move(width*.42,height*.44)
                 page.mouse.move(width/2,height/2)
+                page.wait_for_function("window.__TRILANE_TEST__.snapshot().cursor!==null")
                 page.get_by_test_id("battle-canvas").focus()
                 page.keyboard.press("Space")
                 page.wait_for_timeout(130)

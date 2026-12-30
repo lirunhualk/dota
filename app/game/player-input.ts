@@ -1,4 +1,4 @@
-import type { GameEvent, GameState } from "./types";
+import type { AbilitySlot, AimMode, GameEvent, GameState } from "./types";
 
 /**
  * An unfinished targeting gesture belongs to one player life. Inspect the
@@ -26,4 +26,9 @@ export function panelShortcutCloses(panel:BattlePanel,key:string,options:{
   if(options.editable||options.modified||options.composing||options.repeat)return false;
   const normalized=key.length===1?key.toUpperCase():key;
   return (panel==="shop"&&normalized==="B")||(panel==="scoreboard"&&normalized==="T");
+}
+
+/** Ground-order modes are not skill slots. */
+export function isAbilityAim(aim:AimMode|null):aim is AbilitySlot {
+  return aim==="Q"||aim==="W"||aim==="E"||aim==="R";
 }
