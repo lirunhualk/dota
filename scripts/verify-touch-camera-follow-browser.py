@@ -57,6 +57,11 @@ def scenario(b,url,w,h,baseline,smooth):
         native(30);free=snap();assert d(free["player"]["position"],released["player"]["position"])>100;camera(released["camera"]);aim()
         # Ordinary short tap remains one jump, not a toggle or automatic move.
         prior=snap();center.tap();settle();following();assert fixed(snap())==fixed(prior);aim();cam=snap()["camera"];native(15);camera(cam);aim()
+        # Original hybrid mouse edge movement must work immediately after
+        # a true touch tap, even with Chromium's zero-relative first event.
+        preEdge=snap();p.mouse.move(w-2,h*.45);p.wait_for_timeout(280);edge=snap()
+        assert edge["camera"]["x"]>preEdge["camera"]["x"]+30,(preEdge["camera"],edge["camera"],edge["cursor"])
+        assert fixed(edge)==fixed(preEdge);aim();p.mouse.move(w/2,h/2);settle()
         # Physical keyboard Space works independently, even with the touch HUD.
         c.focus();p.keyboard.down("Space");native(15);following();p.keyboard.up("Space");settle();cam=snap()["camera"];native(15);camera(cam);aim()
         if not baseline:
@@ -81,7 +86,7 @@ def scenario(b,url,w,h,baseline,smooth):
             center.click();settle();following();cam=snap()["camera"];native(15);camera(cam)
         inputs=p.evaluate("window.r66inputs");assert any(x["n"]=="pointerdown" and x["pointer"]=="touch" and x["target"]=="recenter-hero" for x in inputs)
         assert not errors,errors
-        print(json.dumps({"viewport":[w,h],"baseline":baseline,"smooth":smooth,"actualHeroTravel":d(moved["player"]["position"],base["player"]["position"]),"heldCameraError":heldError,"releaseError":releaseError,"physicalHoldMsAtLeast":700,"releaseFreeCamera":True,"shortTapAndPhysicalSpace":True,"nativeOrderAndAimPreserved":True,"realCancelBlurModalAndCommands":not baseline,"trustedTouches":sum(x["pointer"]=="touch" for x in inputs),"pageErrors":errors}),flush=True)
+        print(json.dumps({"viewport":[w,h],"baseline":baseline,"smooth":smooth,"actualHeroTravel":d(moved["player"]["position"],base["player"]["position"]),"heldCameraError":heldError,"releaseError":releaseError,"physicalHoldMsAtLeast":700,"releaseFreeCamera":True,"shortTapAndPhysicalSpace":True,"actualHybridEdgeTravel":edge["camera"]["x"]-preEdge["camera"]["x"],"nativeOrderAndAimPreserved":True,"realCancelBlurModalAndCommands":not baseline,"trustedTouches":sum(x["pointer"]=="touch" for x in inputs),"pageErrors":errors}),flush=True)
     finally:ctx.close()
 
 if __name__=="__main__":

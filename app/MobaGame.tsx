@@ -806,7 +806,12 @@ export function MobaGame() {
     recenterPlayer();
     recenterTouchRef.current={id:event.pointerId,target:event.currentTarget};
     event.currentTarget.setPointerCapture(event.pointerId);
-    mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;pointerEdgeArmedRef.current=false;
+    mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;
+    // This trusted touch is already deliberate input. The original touch
+    // compatibility mousedown armed hybrid mouse edge input; preventDefault
+    // suppresses it here. Arm that same path without restoring a stale cursor.
+    // Real window blur/lock changes retain their original release protection.
+    if(document.hasFocus())pointerEdgeArmedRef.current=true;
     canvasRef.current?.focus({preventScroll:true});
   };
   const finishTouchRecenter=(event:ReactPointerEvent<HTMLButtonElement>,commit:boolean)=>{
