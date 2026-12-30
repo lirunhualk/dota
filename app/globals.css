@@ -1516,6 +1516,12 @@ button {
 .inspection-heading { display:flex;flex-direction:column;gap:3px;margin-bottom:5px; }
 .inspection-heading span { color:#ff9f89;font-size:10px; }
 .inspection-heading b { font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+/* Distinguish the real native direct attack order from temporary hover.
+ * Keep the existing passive inspection layout and do not create a hit target. */
+.inspection-locked-attack { display:flex;align-items:center;gap:3px;margin:0 0 5px;min-width:0;white-space:nowrap;color:#ffb29e;font-size:10px;pointer-events:none; }
+.inspection-locked-attack > span { flex:none; }
+.locked-attack-name { min-width:0;overflow:hidden;text-overflow:ellipsis;color:#ffd4c4; }
+.locked-attack-status { margin-left:auto;color:#e6c59b; }
 .inspection-health { height:16px;margin-bottom:6px; }
 .inspection-health>span { background:#c5614c; }
 .inspection-stats { display:flex;gap:4px 9px;flex-wrap:wrap; }
