@@ -2376,6 +2376,19 @@ export function MobaGame() {
                 }}>返回泉水</button>
                 <span>普通移动，可随时停止；不会自动购买</span>
               </div>}
+              <section className="shop-owned-inventory" data-testid="shop-owned-inventory" aria-label="当前装备栏">
+                <h3>当前装备 · {player.inventory.length}/6</h3>
+                <div className="shop-owned-slots">
+                  {Array.from({length:6},(_,index)=>{
+                    const itemId=player.inventory[index];
+                    return <div key={index} className={"shop-owned-slot"+(itemId?" filled":"")}
+                      data-slot={index+1} data-item-id={itemId??""}
+                      aria-label={`第 ${index+1} 槽：${itemId?SHOP_ITEMS[itemId].name:"空"}`}>
+                      {itemId?SHOP_ITEMS[itemId].name:"空"}
+                    </div>;
+                  })}
+                </div>
+              </section>
               <div className="shop-grid">
                 {(
                   Object.entries(SHOP_ITEMS) as Array<
@@ -2384,12 +2397,14 @@ export function MobaGame() {
                 ).map(([itemId, item]) => {
                   const eligibility=previewPlayerPurchase(state,itemId);
                   const effect=previewPlayerItemEffect(state,itemId);
+                  const ownedCount=player.inventory.filter(id=>id===itemId).length;
                   return <article className="shop-card" key={itemId}>
                     <div className="item-glyph" aria-hidden="true">
                       {ITEM_GLYPHS[itemId]}
                     </div>
                     <div className="shop-item-details">
                       <h3>{item.name}</h3>
+                      {!item.consumable&&<p className="shop-owned-count" data-owned-count={ownedCount}>已拥有 {ownedCount}</p>}
                       <p>{item.description}</p>
                       <ShopItemEffect itemId={itemId} effect={effect}/>
                     </div>
