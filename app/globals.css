@@ -1663,3 +1663,7 @@ button {
   .command-hint > span { display:none; }
   .command-hint > button { flex:1;min-width:0;padding:1px 2px;font-size:9px;touch-action:manipulation; }
 }
+
+/* An observed, already-issued enemy action belongs to the existing passive
+ * inspection panel; it creates no new battlefield hit target or marker. */
+.inspection-observed-action { margin-top:4px;color:#ffcba0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none; }
