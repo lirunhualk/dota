@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -491,10 +492,58 @@ const canvasViewport = (
 const DISPLAY_DPR = { sharp: 2, smooth: 1.35 } as const;
 type DisplayQuality = keyof typeof DISPLAY_DPR;
 
+type BrowserFullscreen="unsupported"|"windowed"|"active";
+// A native locked mouse uses the existing virtual-cursor relay. Only the
+// particular one-shot event produced by a verified physical left release
+// on the same fullscreen button is trusted by this display control.
+const trustedFullscreenRelay=new WeakSet<MouseEvent>();
+const browserFullscreen=():BrowserFullscreen=>{
+  if(typeof document==="undefined")return "unsupported";
+  if(document.fullscreenElement)return "active";
+  return document.fullscreenEnabled&&typeof document.documentElement.requestFullscreen==="function"&&typeof document.exitFullscreen==="function"
+    ?"windowed":"unsupported";
+};
+const serverFullscreen=():BrowserFullscreen=>"unsupported";
+const subscribeFullscreen=(changed:()=>void)=>{
+  document.addEventListener("fullscreenchange",changed);
+  return ()=>document.removeEventListener("fullscreenchange",changed);
+};
+
 function DisplayQualityControl({quality,onToggle,location}:{quality:DisplayQuality;onToggle:()=>void;location:"menu"|"help"}) {
+  // Browser-native state, not an optimistic game flag. The root document
+  // remains fullscreen when explicitly returning to selection. No automatic
+  // request or pointer-lock change is made by game startup or the renderer.
+  const fullscreen=useSyncExternalStore(subscribeFullscreen,browserFullscreen,serverFullscreen);
+  const [fullscreenError,setFullscreenError]=useState<string|null>(null);
+  const toggleFullscreen=(event:ReactMouseEvent<HTMLButtonElement>)=>{
+    setFullscreenError(null);
+    // A programmatic DOM click cannot borrow another control's transient
+    // browser activation. The exact internally relayed physical click is
+    // consumed once; the browser still decides whether fullscreen is legal.
+    if(!event.nativeEvent.isTrusted&&!trustedFullscreenRelay.delete(event.nativeEvent)){
+      setFullscreenError("未能切换全屏，请直接点按全屏按钮。");
+      return;
+    }
+    const current=browserFullscreen();
+    if(current==="unsupported")return;
+    const fail=()=>setFullscreenError("浏览器未能切换全屏，请重试或继续窗口模式。");
+    try{
+      // Called directly by the user's native button click, so browser
+      // transient activation and permission checks remain in force.
+      const transition=current==="active"?document.exitFullscreen():document.documentElement.requestFullscreen();
+      void transition.catch(fail);
+    }catch{fail();}
+  };
   return <div className="display-quality-setting">
     <button type="button" className="secondary-button" data-testid={`display-quality-${location}`} aria-pressed={quality==="smooth"} onClick={onToggle}>画质：{quality==="smooth"?"流畅":"清晰"}</button>
-    <span>流畅模式降低高分屏渲染精度，边缘可能较柔；不改变游戏速度、命令或镜头。</span>
+    <button type="button" className="secondary-button" data-testid={`fullscreen-${location}`}
+      aria-pressed={fullscreen==="active"} disabled={fullscreen==="unsupported"} onClick={toggleFullscreen}>
+      {fullscreen==="active"?"退出全屏":"全屏"}
+    </button>
+    <span>流畅模式降低高分屏渲染精度，边缘可能较柔；不改变游戏速度、命令或镜头。<small
+      className={`fullscreen-status${fullscreenError?" fullscreen-error":""}`} role="status" data-testid={`fullscreen-status-${location}`}>
+      {fullscreenError??(fullscreen==="unsupported"?"当前浏览器不支持或禁止全屏，仍可正常游戏。":fullscreen==="active"?"已全屏；可点击退出或使用系统退出键。":"可自行进入全屏，不会自动锁定鼠标。")}
+    </small></span>
   </div>;
 }
 
@@ -1025,11 +1074,16 @@ export function MobaGame() {
       return {target:hit.closest("button,canvas")??hit,clientX:x,clientY:y};
     };
     const relay=(kind:string,hit:NonNullable<ReturnType<typeof hitTarget>>,event:MouseEvent)=>{
-      hit.target.dispatchEvent(new MouseEvent(kind,{
+      const forwarded=new MouseEvent(kind,{
         bubbles:true,cancelable:true,view:window,clientX:hit.clientX,clientY:hit.clientY,
         button:event.button,buttons:event.buttons,detail:kind==="click"?1:event.detail,
         altKey:event.altKey,ctrlKey:event.ctrlKey,shiftKey:event.shiftKey,metaKey:event.metaKey,
-      }));
+      });
+      if(kind==="click"&&event.isTrusted&&event.type==="mouseup"&&event.button===0&&lockedNow()&&
+        hit.target instanceof HTMLButtonElement&&hit.target.dataset.testid?.startsWith("fullscreen-")){
+        trustedFullscreenRelay.add(forwarded);
+      }
+      hit.target.dispatchEvent(forwarded);
     };
     const onButton=(event:MouseEvent)=>{
       if(suppressBattleTouchMouseRef.current&&event.target===canvasRef.current&&isTouchGeneratedMouse(event)){event.preventDefault();event.stopImmediatePropagation();return;}
