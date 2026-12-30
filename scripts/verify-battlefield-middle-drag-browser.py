@@ -90,13 +90,17 @@ def scenario(browser,mouse,url,w,h,baseline):
         if not baseline:
             # Native tab switch while middle held, without simulated blur.
             ctx.new_cdp_session(page).send("Emulation.setFocusEmulationEnabled",{"enabled":False});page.bring_to_front();page.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-            mapclick(1600,1100);x,y=center_pointer();before_blur_grab=snap()["camera"];mouse.button(True);page.wait_for_timeout(80);mouse.move(40,20);page.wait_for_timeout(120);blur_before=snap()["camera"];assert dist(before_blur_grab,blur_before)>30
+            # The independent native X11 diagnosis showed that after a real
+            # tab switch XTest moves the root pointer but neither page receives
+            # motion. In unlocked mode use Playwright's real mouse button/move
+            # input, retaining the trusted middle-held mask across focus.
+            mapclick(1600,1100);x,y=center_pointer();before_blur_grab=snap()["camera"];page.mouse.down(button="middle");page.mouse.move(x+40,y+20,steps=2);page.wait_for_timeout(120);blur_before=snap()["camera"];assert dist(before_blur_grab,blur_before)>30
             page.evaluate("window.realMiddleBlur=false;window.addEventListener('blur',()=>window.realMiddleBlur=true,{once:true})")
             other=ctx.new_page();ctx.new_cdp_session(other).send("Emulation.setFocusEmulationEnabled",{"enabled":False});other.bring_to_front();other.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
             page.wait_for_function("(window.realMiddleBlur||document.visibilityState==='hidden')&&!document.hasFocus()",polling=100,timeout=4000)
-            page.bring_to_front();page.wait_for_function("document.hasFocus()",polling=100,timeout=4000);reset_inputs();mouse.move(25,10);no_drift(blur_before)
-            resumed=[e for e in observed() if e["n"]=="mousemove" and (e["dx"]!=0 or e["dy"]!=0)];assert resumed,"real motion after blur missing"
-            mouse.button(False);other.close();no_drift(blur_before);unchanged(before)
+            page.bring_to_front();page.wait_for_function("document.hasFocus()",polling=100,timeout=4000);reset_inputs();page.mouse.move(x+65,y+30,steps=2);no_drift(blur_before)
+            resumed=[e for e in observed() if e["n"]=="mousemove" and (e["dx"]!=0 or e["dy"]!=0)];assert any(e["buttons"]&4 for e in resumed),"real middle-held motion after blur missing"
+            page.mouse.up(button="middle");other.close();no_drift(blur_before);unchanged(before)
         assert not errors,errors
         return {"viewport":[w,h],"baseline":baseline,"unlockedTrustedDelta":[70,38],"lockedTrustedDelta":[dx,dy],"unlockedActualCameraTravel":dist(before["camera"],after["camera"]),"lockedActualCameraTravel":dist(s["camera"],locked["camera"]),"releaseStops":True,"edgePreserved":True,"nativeOrderAndAimPreservedDuringDrag":True,"realBlurCancels":not baseline,"pageErrors":errors}
     finally:

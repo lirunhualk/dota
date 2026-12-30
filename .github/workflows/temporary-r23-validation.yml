@@ -1,4 +1,4 @@
-name: Temporary R59 real midpoint blur diagnostic
+name: Temporary R59 verified blur input complete retest
 on:
   push:
     branches:
@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'b34aa51bdd6b35d20ed0a370e5548d7841585bfe'
+          ref: '7ecc3f81da96a447451e07a0aff6f0706b54ca28'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'b34aa51bdd6b35d20ed0a370e5548d7841585bfe'
-          test "$(git rev-parse HEAD^{tree})" = '8ecc1a9a5d1bd292d8846a3aa53b161e639a5b1a'
+          test "$(git rev-parse HEAD)" = '7ecc3f81da96a447451e07a0aff6f0706b54ca28'
+          test "$(git rev-parse HEAD^{tree})" = 'e5820d8c1631f1c7e659b16be861c59fe6d2c3a4'
           test "$(git rev-parse HEAD^)" = 'eefa2421b20bcd289571a2160a2a23f257f97239'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -38,35 +38,100 @@ jobs:
           test -x "$CHROMIUM"
           "$CHROMIUM" --version
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Compare actual headed native input routing in candidate and parent
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Native tests, lint, typecheck and production build
+        run: |
+          npm test
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Confirm every native engine and gameplay rule is unchanged
+        run: |
+          git diff --exit-code HEAD^ HEAD -- app/game
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: true
         run: |
           set -euo pipefail
-          cat <<'B64' | base64 -d > "$RUNNER_TEMP/r59-blur.py"
-          aW1wb3J0IGFyZ3BhcnNlLGN0eXBlcyxqc29uLG1hdGgKZnJvbSBwbGF5d3JpZ2h0LnN5bmNfYXBpIGltcG9ydCBzeW5jX3BsYXl3cmlnaHQsZXhwZWN0CmNsYXNzIE1vdXNlOgogICAgZGVmIF9faW5pdF9fKHNlbGYpOgogICAgICAgIHNlbGYueD1jdHlwZXMuQ0RMTCgibGliWDExLnNvLjYiKTtzZWxmLnQ9Y3R5cGVzLkNETEwoImxpYlh0c3Quc28uNiIpCiAgICAgICAgc2VsZi54LlhPcGVuRGlzcGxheS5hcmd0eXBlcz1bY3R5cGVzLmNfY2hhcl9wXTtzZWxmLnguWE9wZW5EaXNwbGF5LnJlc3R5cGU9Y3R5cGVzLmNfdm9pZF9wCiAgICAgICAgc2VsZi54LlhGbHVzaC5hcmd0eXBlcz1bY3R5cGVzLmNfdm9pZF9wXTtzZWxmLnguWENsb3NlRGlzcGxheS5hcmd0eXBlcz1bY3R5cGVzLmNfdm9pZF9wXQogICAgICAgIHNlbGYueC5YRGVmYXVsdFJvb3RXaW5kb3cuYXJndHlwZXM9W2N0eXBlcy5jX3ZvaWRfcF07c2VsZi54LlhEZWZhdWx0Um9vdFdpbmRvdy5yZXN0eXBlPWN0eXBlcy5jX3Vsb25nCiAgICAgICAgc2VsZi54LlhHZXRJbnB1dEZvY3VzLmFyZ3R5cGVzPVtjdHlwZXMuY192b2lkX3AsY3R5cGVzLlBPSU5URVIoY3R5cGVzLmNfdWxvbmcpLGN0eXBlcy5QT0lOVEVSKGN0eXBlcy5jX2ludCldCiAgICAgICAgc2VsZi54LlhRdWVyeVBvaW50ZXIuYXJndHlwZXM9W2N0eXBlcy5jX3ZvaWRfcCxjdHlwZXMuY191bG9uZyxjdHlwZXMuUE9JTlRFUihjdHlwZXMuY191bG9uZyksY3R5cGVzLlBPSU5URVIoY3R5cGVzLmNf
-          dWxvbmcpLCpbY3R5cGVzLlBPSU5URVIoY3R5cGVzLmNfaW50KV0qNCxjdHlwZXMuUE9JTlRFUihjdHlwZXMuY191aW50KV0KICAgICAgICBzZWxmLnQuWFRlc3RGYWtlUmVsYXRpdmVNb3Rpb25FdmVudC5hcmd0eXBlcz1bY3R5cGVzLmNfdm9pZF9wLGN0eXBlcy5jX2ludCxjdHlwZXMuY19pbnQsY3R5cGVzLmNfdWxvbmddCiAgICAgICAgc2VsZi50LlhUZXN0RmFrZUJ1dHRvbkV2ZW50LmFyZ3R5cGVzPVtjdHlwZXMuY192b2lkX3AsY3R5cGVzLmNfdWludCxjdHlwZXMuY19pbnQsY3R5cGVzLmNfdWxvbmddCiAgICAgICAgc2VsZi5kPXNlbGYueC5YT3BlbkRpc3BsYXkoTm9uZSk7YXNzZXJ0IHNlbGYuZAogICAgZGVmIG1vdmUoc2VsZix4LHkpOmFzc2VydCBzZWxmLnQuWFRlc3RGYWtlUmVsYXRpdmVNb3Rpb25FdmVudChzZWxmLmQseCx5LDApO3NlbGYueC5YRmx1c2goc2VsZi5kKQogICAgZGVmIGJ1dHRvbihzZWxmLGIpOmFzc2VydCBzZWxmLnQuWFRlc3RGYWtlQnV0dG9uRXZlbnQoc2VsZi5kLDIsaW50KGIpLDApO3NlbGYueC5YRmx1c2goc2VsZi5kKQogICAgZGVmIHF1ZXJ5KHNlbGYpOgogICAgICAgIHJvb3QsY2hpbGQ9Y3R5cGVzLmNfdWxvbmcoKSxjdHlwZXMuY191bG9uZygpO3J4LHJ5LHd4LHd5PVtjdHlwZXMuY19pbnQoKSBmb3IgXyBpbiByYW5nZSg0KV07bWFzaz1jdHlwZXMuY191aW50KCk7Zj1jdHlwZXMuY191bG9uZygpO3Jldj1jdHlwZXMuY19pbnQoKQogICAgICAgIHNlbGYueC5YUXVlcnlQb2lu
-          dGVyKHNlbGYuZCxzZWxmLnguWERlZmF1bHRSb290V2luZG93KHNlbGYuZCksY3R5cGVzLmJ5cmVmKHJvb3QpLGN0eXBlcy5ieXJlZihjaGlsZCksY3R5cGVzLmJ5cmVmKHJ4KSxjdHlwZXMuYnlyZWYocnkpLGN0eXBlcy5ieXJlZih3eCksY3R5cGVzLmJ5cmVmKHd5KSxjdHlwZXMuYnlyZWYobWFzaykpCiAgICAgICAgc2VsZi54LlhHZXRJbnB1dEZvY3VzKHNlbGYuZCxjdHlwZXMuYnlyZWYoZiksY3R5cGVzLmJ5cmVmKHJldikpCiAgICAgICAgcmV0dXJuIHsicm9vdFhZIjpbcngudmFsdWUscnkudmFsdWVdLCJtYXNrIjptYXNrLnZhbHVlLCJ4Rm9jdXMiOmYudmFsdWV9CiAgICBkZWYgY2xvc2Uoc2VsZik6c2VsZi5idXR0b24oRmFsc2UpO3NlbGYueC5YQ2xvc2VEaXNwbGF5KHNlbGYuZCkKZGVmIHJ1bihicm93c2VyLG1vdXNlLHVybCxjYW5kaWRhdGUsdmFyaWFudCk6CiAgICBjb250ZXh0PWJyb3dzZXIubmV3X2NvbnRleHQodmlld3BvcnQ9eyJ3aWR0aCI6MTM2OCwiaGVpZ2h0Ijo5MTJ9KTtwYWdlPWNvbnRleHQubmV3X3BhZ2UoKTtvdGhlcj1Ob25lCiAgICB0cnk6CiAgICAgICAgcGFnZS5nb3RvKHVybCx3YWl0X3VudGlsPSJuZXR3b3JraWRsZSIpO3BhZ2UuZ2V0X2J5X3Rlc3RfaWQoImhlcm8tcmFuZ2VyIikuY2xpY2soKTtwYWdlLmdldF9ieV90ZXN0X2lkKCJzdGFydC1nYW1lIikuY2xpY2soKTtwYWdlLndhaXRfZm9yX2Z1bmN0aW9uKCJ3aW5kb3cuX19UUklMQU5FX1RFU1RfXy5zbmFwc2hvdCgpPy5wb2lu
-          dGVyTG9ja2VkIikKICAgICAgICBwYWdlLmtleWJvYXJkLnByZXNzKCJwIik7ZXhwZWN0KHBhZ2UuZ2V0X2J5X3Rlc3RfaWQoInBhdXNlLXRvZ2dsZSIpKS50b19jb250YWluX3RleHQoIue7p+e7rSIpO3BhZ2Uua2V5Ym9hcmQucHJlc3MoIkVzY2FwZSIpO3BhZ2Uud2FpdF9mb3JfZnVuY3Rpb24oImRvY3VtZW50LnBvaW50ZXJMb2NrRWxlbWVudD09PW51bGwgJiYgIXdpbmRvdy5fX1RSSUxBTkVfVEVTVF9fLnNuYXBzaG90KCkucG9pbnRlckxvY2tlZCIpCiAgICAgICAgY3R4PWNvbnRleHQubmV3X2NkcF9zZXNzaW9uKHBhZ2UpO2N0eC5zZW5kKCJFbXVsYXRpb24uc2V0Rm9jdXNFbXVsYXRpb25FbmFibGVkIix7ImVuYWJsZWQiOkZhbHNlfSk7cGFnZS5icmluZ190b19mcm9udCgpO3BhZ2Uud2FpdF9mb3JfZnVuY3Rpb24oImRvY3VtZW50Lmhhc0ZvY3VzKCkiLHBvbGxpbmc9MTAwLHRpbWVvdXQ9NDAwMCkKICAgICAgICBtbT1wYWdlLmdldF9ieV90ZXN0X2lkKCJtaW5pbWFwIikuYm91bmRpbmdfYm94KCk7cGFnZS5tb3VzZS5jbGljayhtbVsieCJdK21tWyJ3aWR0aCJdLzIsbW1bInkiXSttbVsiaGVpZ2h0Il0vMik7cGFnZS53YWl0X2Zvcl90aW1lb3V0KDE1MCkKICAgICAgICB4LHk9NjEwLDM5MDtwYWdlLm1vdXNlLm1vdmUoeC0zMCx5LTIwKTtwYWdlLm1vdXNlLm1vdmUoeCx5KTtwYWdlLndhaXRfZm9yX3RpbWVvdXQoMTIwKQogICAgICAgIHBhZ2UuZXZhbHVhdGUoIiIid2luZG93Lm9ic2VydmVkPVtdO3dpbmRv
-          dy5ibHVyU2Vlbj1mYWxzZTtmb3IoY29uc3QgbiBvZiBbJ21vdXNlbW92ZScsJ21vdXNlZG93bicsJ21vdXNldXAnXSl3aW5kb3cuYWRkRXZlbnRMaXN0ZW5lcihuLGU9PntpZihlLmlzVHJ1c3RlZCl3aW5kb3cub2JzZXJ2ZWQucHVzaCh7bix4OmUuY2xpZW50WCx5OmUuY2xpZW50WSxkeDplLm1vdmVtZW50WCxkeTplLm1vdmVtZW50WSxidXR0b25zOmUuYnV0dG9ucyxidXR0b246ZS5idXR0b259KTt9LHRydWUpO3dpbmRvdy5hZGRFdmVudExpc3RlbmVyKCdibHVyJywoKT0+d2luZG93LmJsdXJTZWVuPXRydWUse29uY2U6dHJ1ZX0pIiIiKQogICAgICAgIGRlZiBzbmFwKCk6cmV0dXJuIHBhZ2UuZXZhbHVhdGUoIndpbmRvdy5fX1RSSUxBTkVfVEVTVF9fLnNuYXBzaG90KCkiKQogICAgICAgIGRlZiBjYW0oKTpyZXR1cm4gc25hcCgpWyJjYW1lcmEiXQogICAgICAgIGRlZiBkaXN0KGEsYik6cmV0dXJuIG1hdGguaHlwb3QoYVsieCJdLWJbIngiXSxhWyJ5Il0tYlsieSJdKQogICAgICAgIGRlZiBzdGF0ZSgpOnJldHVybiB7Kiptb3VzZS5xdWVyeSgpLCoqcGFnZS5ldmFsdWF0ZSgiKHtmb2N1c2VkOmRvY3VtZW50Lmhhc0ZvY3VzKCksdmlzaWJpbGl0eTpkb2N1bWVudC52aXNpYmlsaXR5U3RhdGUsc2NyZWVuOltzY3JlZW5YLHNjcmVlblldLGN1cnNvcjp3aW5kb3cuX19UUklMQU5FX1RFU1RfXy5zbmFwc2hvdCgpLmN1cnNvcixpbnB1dHM6d2luZG93Lm9ic2VydmVkfSkiKX0KICAgICAgICBiZWZvcmU9Y2FtKCk7b2xk
-          PXNuYXAoKQogICAgICAgIGlmIHZhcmlhbnQ9PSJ4dGVzdCI6bW91c2UuYnV0dG9uKFRydWUpO3BhZ2Uud2FpdF9mb3JfdGltZW91dCg4MCk7bW91c2UubW92ZSg0MCwyMCkKICAgICAgICBlbHNlOnBhZ2UubW91c2UuZG93bihidXR0b249Im1pZGRsZSIpO3BhZ2UubW91c2UubW92ZSh4KzQwLHkrMjAsc3RlcHM9MikKICAgICAgICBwYWdlLndhaXRfZm9yX3RpbWVvdXQoMTQwKTtncmFiPWNhbSgpO3ByZT1zdGF0ZSgpO2Fzc2VydCBhbnkoZVsibiJdPT0ibW91c2Vtb3ZlIiBhbmQgZVsiYnV0dG9ucyJdJjQgZm9yIGUgaW4gcHJlWyJpbnB1dHMiXSkscHJlCiAgICAgICAgYXNzZXJ0IChkaXN0KGJlZm9yZSxncmFiKT4zMCBpZiBjYW5kaWRhdGUgZWxzZSBkaXN0KGJlZm9yZSxncmFiKTwyKSwoYmVmb3JlLGdyYWIsdmFyaWFudCkKICAgICAgICBvdGhlcj1jb250ZXh0Lm5ld19wYWdlKCk7Y29udGV4dC5uZXdfY2RwX3Nlc3Npb24ob3RoZXIpLnNlbmQoIkVtdWxhdGlvbi5zZXRGb2N1c0VtdWxhdGlvbkVuYWJsZWQiLHsiZW5hYmxlZCI6RmFsc2V9KTtvdGhlci5icmluZ190b19mcm9udCgpO290aGVyLndhaXRfZm9yX2Z1bmN0aW9uKCJkb2N1bWVudC5oYXNGb2N1cygpIixwb2xsaW5nPTEwMCx0aW1lb3V0PTQwMDApCiAgICAgICAgcGFnZS53YWl0X2Zvcl9mdW5jdGlvbigiKHdpbmRvdy5ibHVyU2Vlbnx8ZG9jdW1lbnQudmlzaWJpbGl0eVN0YXRlPT09J2hpZGRlbicpJiYhZG9jdW1lbnQuaGFzRm9jdXMoKSIscG9sbGlu
-          Zz0xMDAsdGltZW91dD00MDAwKQogICAgICAgIGJsdXJyZWQ9c3RhdGUoKTtwYWdlLmJyaW5nX3RvX2Zyb250KCk7cGFnZS53YWl0X2Zvcl9mdW5jdGlvbigiZG9jdW1lbnQuaGFzRm9jdXMoKSIscG9sbGluZz0xMDAsdGltZW91dD00MDAwKTtwYWdlLmV2YWx1YXRlKCJ3aW5kb3cub2JzZXJ2ZWQ9W10iKQogICAgICAgIHJldHVybmVkPXN0YXRlKCkKICAgICAgICBpZiB2YXJpYW50PT0ieHRlc3QiOm1vdXNlLm1vdmUoMjUsMTApCiAgICAgICAgZWxzZTpwYWdlLm1vdXNlLm1vdmUoeCs2NSx5KzMwLHN0ZXBzPTIpCiAgICAgICAgcGFnZS53YWl0X2Zvcl90aW1lb3V0KDIyMCk7cG9zdD1zdGF0ZSgpO2FmdGVyPWNhbSgpCiAgICAgICAgYWN0dWFsPVtlIGZvciBlIGluIHBvc3RbImlucHV0cyJdIGlmIGVbIm4iXT09Im1vdXNlbW92ZSIgYW5kIChlWyJkeCJdIG9yIGVbImR5Il0pXQogICAgICAgIGlmIHZhcmlhbnQ9PSJwbGF5d3JpZ2h0Ijphc3NlcnQgYW55KGVbImJ1dHRvbnMiXSY0IGZvciBlIGluIGFjdHVhbCksKHZhcmlhbnQscHJlLHJldHVybmVkLHBvc3QpCiAgICAgICAgaWYgYWN0dWFsOmFzc2VydCBkaXN0KGdyYWIsYWZ0ZXIpPDIsKGdyYWIsYWZ0ZXIscG9zdCkKICAgICAgICBhc3NlcnQgc25hcCgpWyJwbGF5ZXIiXT09b2xkWyJwbGF5ZXIiXSBhbmQgc25hcCgpWyJvcmRlciJdPT1vbGRbIm9yZGVyIl0gYW5kIHNuYXAoKVsidGljayJdPT1vbGRbInRpY2siXQogICAgICAgIHByaW50KGpzb24uZHVtcHMoeyJj
-          YW5kaWRhdGUiOmNhbmRpZGF0ZSwidmFyaWFudCI6dmFyaWFudCwiYmVmb3JlIjpiZWZvcmUsImdyYWIiOmdyYWIsImFmdGVyIjphZnRlciwicHJlIjpwcmUsImJsdXJyZWQiOmJsdXJyZWQsInJldHVybmVkIjpyZXR1cm5lZCwicG9zdCI6cG9zdCwiYWN0dWFsUmVzdW1lZE1vdGlvbiI6YWN0dWFsfSxlbnN1cmVfYXNjaWk9RmFsc2UpLGZsdXNoPVRydWUpCiAgICAgICAgaWYgdmFyaWFudD09Inh0ZXN0Ijptb3VzZS5idXR0b24oRmFsc2UpCiAgICAgICAgZWxzZTpwYWdlLm1vdXNlLnVwKGJ1dHRvbj0ibWlkZGxlIikKICAgIGZpbmFsbHk6CiAgICAgICAgbW91c2UuYnV0dG9uKEZhbHNlKTtjb250ZXh0LmNsb3NlKCkKZGVmIG1haW4oKToKICAgIHA9YXJncGFyc2UuQXJndW1lbnRQYXJzZXIoKTtwLmFkZF9hcmd1bWVudCgiLS11cmwiLHJlcXVpcmVkPVRydWUpO3AuYWRkX2FyZ3VtZW50KCItLWNocm9taXVtIixyZXF1aXJlZD1UcnVlKTtwLmFkZF9hcmd1bWVudCgiLS1jYW5kaWRhdGUiLGFjdGlvbj0ic3RvcmVfdHJ1ZSIpO2E9cC5wYXJzZV9hcmdzKCk7bW91c2U9TW91c2UoKQogICAgdHJ5OgogICAgICAgIHdpdGggc3luY19wbGF5d3JpZ2h0KCkgYXMgcGw6CiAgICAgICAgICAgIGI9cGwuY2hyb21pdW0ubGF1bmNoKGV4ZWN1dGFibGVfcGF0aD1hLmNocm9taXVtLGhlYWRsZXNzPUZhbHNlLGFyZ3M9WyItLW5vLXNhbmRib3giLCItLWRpc2FibGUtZGV2LXNobS11c2FnZSJdKQogICAgICAgICAgICB0cnk6CiAgICAg
-          ICAgICAgICAgICBmb3IgdiBpbiBbInh0ZXN0IiwicGxheXdyaWdodCJdOnJ1bihiLG1vdXNlLGEudXJsLGEuY2FuZGlkYXRlLHYpCiAgICAgICAgICAgIGZpbmFsbHk6Yi5jbG9zZSgpCiAgICBmaW5hbGx5Om1vdXNlLmNsb3NlKCkKaWYgX19uYW1lX189PSJfX21haW5fXyI6bWFpbigpCg==
-          B64
-          test "$(git hash-object "$RUNNER_TEMP/r59-blur.py")" = 'dfb8baac0fd80d9deca64ce3f21c7995fe5831fc'
-          npm run build
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r59-diag-candidate.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r49-candidate-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3165/ >/dev/null
-          timeout 120s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r59-blur.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --candidate
-          kill "$server" 2>/dev/null || true
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-battlefield-middle-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-target-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-instant-ability-coverage-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-locked-target-context-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-aim-cancel-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-recenter-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-stop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-observed-enemy-actions-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-ability-readiness-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-item-effect-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-forced-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 150s python -u scripts/verify-unit-skill-inspection-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 120s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-focus-edge-restore-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 360s python -u scripts/verify-player-meteor-warning-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pointer-unlock-race-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --headed
+          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r49-scoreboard"
+          timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-attack-aim-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-damage-popups-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-aim-lifecycle-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Exact R57 parent real native middle camera gap
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify-battlefield-middle-drag-browser.py "$RUNNER_TEMP/verify-battlefield-middle-drag-browser.py"
           git checkout --detach 'eefa2421b20bcd289571a2160a2a23f257f97239'
           test "$(git rev-parse HEAD^{tree})" = '7b05cfe991f6bbf3068b593dd520f56b514a9e5a'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r59-diag-parent.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r47-parent-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3166/ >/dev/null
-          timeout 120s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r59-blur.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/verify-battlefield-middle-drag-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
+      - name: Require candidate original and targeted browser success
+        if: always()
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: test "$BROWSER_OUTCOME" = success
