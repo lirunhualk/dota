@@ -1874,3 +1874,16 @@ button {
 @media(max-width:600px) {
   .match-clock .wave-countdown { font-size: 8px; margin-top: 1px; }
 }
+
+/* Live ordinary attack cooldown belongs to the hero's own status, not a
+   hovered target. Preserve the existing name and never add a hit control. */
+.hero-name { display:flex; flex-wrap:wrap; align-items:baseline; gap:1px 6px; }
+.hero-name-text { min-width:0; }
+.hero-attack-cycle { display:block; flex:none; white-space:nowrap; font-size:10px; line-height:1.2; color:#e6c59b; }
+.hero-attack-cycle[data-status="ready"] { color:#a9dfb9; }
+.hero-attack-cycle[data-status="stunned"],.hero-attack-cycle[data-status="dead"],.hero-attack-cycle[data-status="ended"] { color:#ffc0ae; }
+@media (max-width:960px) { .hero-attack-cycle { font-size:9px; } }
+@media (max-width:600px) {
+  .hero-name { display:block; }
+  .hero-attack-cycle { font-size:9px; }
+}

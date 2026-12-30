@@ -72,7 +72,7 @@ import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {nextWavePreview} from "./game/wave-preview";
 import {playerExperienceReadout} from "./player-experience";
-import {effectSeconds,effectShield,playerEffectSummaries} from "./game/player-effects";
+import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
 import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import {collectObservedHeroActions,observedHeroAction,pruneObservedHeroActions,type ObservedHeroAction} from "./game/observed-actions";
 import type {
@@ -105,6 +105,7 @@ interface TestBridge {
     time: number;
     status: GameState["status"];
     playerDeathSource: string | null;
+    playerAttackCooldown: number | null;
     playerLastDamage: ReturnType<typeof recentPlayerHit>;
     heroes: number;
     ai: number;
@@ -1512,6 +1513,7 @@ export function MobaGame() {
           time: state.time,
           status: state.status,
           playerDeathSource:state.playerDeathSource,
+          playerAttackCooldown:currentPlayer?Math.max(0,currentPlayer.attackCooldown):null,
           playerLastDamage:recentPlayerHit(state),
           heroes: state.heroes.length,
           ai: state.heroes.filter((hero) => !hero.isPlayer).length,
@@ -1930,6 +1932,14 @@ export function MobaGame() {
   }
 
   const experience = playerExperienceReadout(player);
+  // This is the live native ordinary attack timer, not the interval
+  // used to set a new timer and never a prediction of a legal target.
+  const ordinaryAttackCooldown=Math.max(0,player.attackCooldown);
+  const ordinaryAttackStatus=state.status!=="playing"?"ended":!player.alive?"dead":
+    heroStunRemaining(player)>0?"stunned":ordinaryAttackCooldown>0?"cooldown":"ready";
+  const ordinaryAttackLabel=ordinaryAttackStatus==="ended"?"已结束":ordinaryAttackStatus==="dead"?"复活中":
+    ordinaryAttackStatus==="stunned"?"眩晕":ordinaryAttackStatus==="ready"?"就绪":
+    (Math.max(1,Math.ceil(ordinaryAttackCooldown*10-1e-8))/10).toFixed(1)+"s";
   const verdantCore = state.cores.find((core) => core.team === "verdant");
   const emberCore = state.cores.find((core) => core.team === "ember");
   const abilitySlots = ["Q", "W", "E", "R"] as const;
@@ -2152,7 +2162,13 @@ export function MobaGame() {
             </div>}
             <div>
               <div className="hero-name">
-                {player.name} · {heroDefinition.name}
+                <span className="hero-name-text">{player.name} · {heroDefinition.name}</span>
+                <span className="hero-attack-cycle" data-testid="player-attack-cycle" data-status={ordinaryAttackStatus}
+                  data-cooldown={ordinaryAttackCooldown}
+                  title="当前普通攻击剩余冷却（游戏秒）；就绪仍须合法目标且在射程内"
+                  aria-label={`普攻 ${ordinaryAttackLabel}；当前剩余冷却 ${ordinaryAttackCooldown.toFixed(2)} 游戏秒，就绪仍须目标合法且在射程内`}>
+                  普攻 {ordinaryAttackLabel}
+                </span>
               </div>
               <div className="status-bar">
                 <span
