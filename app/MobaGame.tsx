@@ -2555,6 +2555,27 @@ export function MobaGame() {
                   <span>建筑伤害</span>
                 </div>
               </div>
+              <section className="match-contributions" data-testid="match-contributions" aria-label="本局英雄贡献">
+                <h3>本局英雄贡献</h3>
+                <p>历史结算伤害，含过量伤害；不计对小兵伤害，不代表实际净掉血。</p>
+                <div className="match-contribution-teams">
+                  {(["verdant","ember"] as const).map(team=><section key={team} className={`match-contribution-team ${team}`}>
+                    <h4>{TEAM_LABELS[team]}</h4>
+                    <table aria-label={`${TEAM_LABELS[team]}英雄贡献`}>
+                      <thead><tr><th scope="col">英雄</th><th scope="col">K/D/A</th><th scope="col">英雄伤害</th><th scope="col">建筑伤害</th></tr></thead>
+                      <tbody>{state.heroes.filter(unit=>unit.team===team).map(unit=><tr key={unit.id}
+                        className={unit.id===state.playerHeroId?"own-row":undefined}
+                        data-contribution-id={unit.id} data-contribution-team={unit.team}
+                        data-hero-damage={unit.heroDamage} data-building-damage={unit.buildingDamage}>
+                        <th scope="row">{unit.name}{unit.id===state.playerHeroId?"（你）":""}<small>{HERO_CLASSES[unit.heroClass].name}</small></th>
+                        <td>{unit.kills}/{unit.deaths}/{unit.assists}</td>
+                        <td data-stat="hero-damage">{Math.round(unit.heroDamage)}</td>
+                        <td data-stat="building-damage">{Math.round(unit.buildingDamage)}</td>
+                      </tr>)}</tbody>
+                    </table>
+                  </section>)}
+                </div>
+              </section>
               <div className="start-row">
                 <button
                   type="button"

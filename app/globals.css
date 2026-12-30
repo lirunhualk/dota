@@ -1060,6 +1060,24 @@ button {
   text-align: center;
 }
 
+/* Terminal-only historical contribution, separate from the live scoreboard.
+   Each native hero occupies one row, with no aggregate double-counting. */
+.match-contributions {margin:12px 0 18px;text-align:left;}
+.match-contributions h3 {margin:0 0 4px;font-size:15px;color:#e8d7a5;}
+.match-contributions>p {margin:0 0 9px;color:#a7b4a9;font-size:10px;line-height:1.45;}
+.match-contribution-teams {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.match-contribution-team {min-width:0;}
+.match-contribution-team h4 {margin:0 0 4px;color:#89dfae;font-size:12px;}
+.match-contribution-team.ember h4 {color:#ff9a82;}
+.match-contribution-team table {width:100%;table-layout:fixed;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums;}
+.match-contribution-team th,.match-contribution-team td {padding:5px 2px;border-bottom:1px solid var(--line);text-align:center;overflow-wrap:anywhere;}
+.match-contribution-team thead th {color:#b6c2b7;font-weight:600;}
+.match-contribution-team th:first-child {width:29%;text-align:left;}
+.match-contribution-team tbody th {font-weight:600;}
+.match-contribution-team tbody th small {display:block;color:#a1afa3;font-size:9px;font-weight:400;}
+.match-contribution-team .own-row {background:rgba(232,207,130,.10);color:#f7de99;}
+@media(max-width:600px){.match-contribution-teams {grid-template-columns:1fr;gap:10px;} .match-contribution-team table {font-size:11px;}}
+
 .result-kicker {
   color: var(--gold);
   font-size: 11px;
