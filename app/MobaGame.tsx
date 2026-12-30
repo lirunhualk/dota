@@ -550,6 +550,9 @@ export function MobaGame() {
   // A single unarmed native touch begins as a normal tap. Only deliberate
   // movement promotes it to a camera grab, never a hero command.
   const battleTouchRef=useRef<{id:number;start:Vec2;last:Vec2;dragging:boolean}|null>(null);
+  // Physical touch on the existing recenter control is a temporary camera
+  // hold, independent of the physical keyboard Space key.
+  const recenterTouchRef=useRef<{id:number;target:HTMLButtonElement}|null>(null);
   const suppressBattleTouchMouseRef=useRef(false);
   const minimapTouchPointerRef=useRef<number|null>(null);
   // A left gesture is classified on mouse-down, so changing aim while
@@ -571,13 +574,20 @@ export function MobaGame() {
   const seedSerialRef = useRef(20_260_727);
   const toastTimerRef = useRef<number | null>(null);
 
+  const cancelRecenterTouch=useCallback(()=>{
+    const held=recenterTouchRef.current;
+    if(!held)return;
+    recenterTouchRef.current=null;
+    if(held.target.hasPointerCapture(held.id))held.target.releasePointerCapture(held.id);
+  },[]);
   const cancelBattleTouch=useCallback(()=>{
+    cancelRecenterTouch();
     const touch=battleTouchRef.current;
     if(!touch)return;
     battleTouchRef.current=null;suppressBattleTouchMouseRef.current=true;
     const canvas=canvasRef.current;
     if(canvas?.hasPointerCapture(touch.id))canvas.releasePointerCapture(touch.id);
-  },[]);
+  },[cancelRecenterTouch]);
 
   const player = getPlayer(gameState);
   const heroDefinition = player ? HERO_CLASSES[player.heroClass] : null;
@@ -774,9 +784,9 @@ export function MobaGame() {
     canvasRef.current?.focus({preventScroll:true});
   },[perform,cancelBattleTouch]);
 
-  // A one-shot camera recenter uses the same world point as Space. Only
-  // a physical held Space requests persistent following; touch/mouse clicks
-  // never add an input key or replace a hero's order/ability aim.
+  // A one-shot camera recenter uses the same world point as Space.
+  // Physical Space and a held trusted touch may temporarily follow; an
+  // ordinary mouse click or completed short tap stays a one-shot operation.
   const recenterPlayer=useCallback((follow=false)=>{
     const state=stateRef.current,currentPlayer=getPlayer(state);
     if(state?.status!=="playing"||!currentPlayer)return;
@@ -786,6 +796,32 @@ export function MobaGame() {
     if(follow)keysRef.current.add(" ");
     cameraRef.current={...currentPlayer.position};
   },[cancelBattleTouch]);
+
+  const beginTouchRecenter=(event:ReactPointerEvent<HTMLButtonElement>)=>{
+    if(!event.isTrusted||event.pointerType!=="touch"||!event.isPrimary||
+       document.pointerLockElement||pointerLockPendingRef.current||modalOpenRef.current||stateRef.current?.status!=="playing")return;
+    event.preventDefault();
+    // Same immediate player location as a short tap. Capture only this
+    // one physical finger so release/cancel can never replay a command.
+    recenterPlayer();
+    recenterTouchRef.current={id:event.pointerId,target:event.currentTarget};
+    event.currentTarget.setPointerCapture(event.pointerId);
+    mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;
+    // This trusted touch is already deliberate input. The original touch
+    // compatibility mousedown armed hybrid mouse edge input; preventDefault
+    // suppresses it here. Arm that same path without restoring a stale cursor.
+    // Real window blur/lock changes retain their original release protection.
+    if(document.hasFocus())pointerEdgeArmedRef.current=true;
+    canvasRef.current?.focus({preventScroll:true});
+  };
+  const finishTouchRecenter=(event:ReactPointerEvent<HTMLButtonElement>,commit:boolean)=>{
+    if(event.pointerType!=="touch"||recenterTouchRef.current?.id!==event.pointerId)return;
+    event.preventDefault();
+    cancelRecenterTouch();
+    // Recenter at the actual release point in game time, including very
+    // short taps that started and ended between animation frames.
+    if(commit)recenterPlayer();
+  };
 
   // Reuse native F semantics for a single pointer/touch camera jump.
   // Only an existing legal direct attack target is eligible, never a
@@ -1110,8 +1146,11 @@ export function MobaGame() {
           // modes agree, actual edge scrolling works exactly as before.
           const overBattlefield=hit===canvas&&nativeLocked===pointerLockedRef.current&&pointerEdgeArmedRef.current;
           const keys=keysRef.current;
-          const followPosition=canScroll&&keys.has(" ")?getPlayer(state)?.position??null:null;
-          cameraRef.current=cameraForFrame(cameraRef.current,viewport,cursor,keys,elapsed,canScroll,followPosition,overBattlefield);
+          const touchFollowing=canScroll&&recenterTouchRef.current!==null;
+          const followPosition=canScroll&&(keys.has(" ")||touchFollowing)?getPlayer(state)?.position??null:null;
+          cameraRef.current=touchFollowing&&followPosition
+            ?clampCamera(followPosition,viewport)
+            :cameraForFrame(cameraRef.current,viewport,cursor,keys,elapsed,canScroll,followPosition,overBattlefield);
           // Cheap geometric pruning after every camera move: a later return
           // cannot resurrect a trace that left the viewport. Actual HUD hit
           // testing is also checked at receipt and inspection time.
@@ -1856,9 +1895,19 @@ export function MobaGame() {
             className="icon-button"
             data-testid="recenter-hero"
             aria-label="镜头回到英雄"
-            title="回到英雄；键盘 Space 回中，按住 Space 跟随"
+            title="回到英雄；触摸按住跟随，松手恢复自由镜头；键盘 Space 回中/按住跟随"
             disabled={state.status!=="playing"}
-            onClick={(event)=>{recenterPlayer();restoreFocusAfterPointerControl(event);}}
+            onPointerDown={beginTouchRecenter}
+            onPointerUp={event=>finishTouchRecenter(event,true)}
+            onPointerCancel={event=>finishTouchRecenter(event,false)}
+            onLostPointerCapture={event=>finishTouchRecenter(event,false)}
+            onContextMenu={event=>event.preventDefault()}
+            onClick={(event)=>{
+              // The native touch path has already completed or cancelled.
+              // Its compatibility click must not revive a cancelled hold.
+              if(isTouchGeneratedMouse(event.nativeEvent))return;
+              recenterPlayer();restoreFocusAfterPointerControl(event);
+            }}
           >回中</button>
           <button
             type="button"
@@ -2300,7 +2349,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面或小地图纯移动；战场右键敌方单位锁定攻击；M 后左键强制移动（包括敌人旁边的地面），右键/Esc 取消，M 后小地图左键也只移动英雄。小地图左键点击或按住拖拽实时移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
-                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 或点击顶部“目标”跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格或“回中”回到英雄。鼠标触边/方向键自由滚屏，也可在战场按住鼠标中键，或未瞄准时单指拖动战场移动镜头，松开即结束，不改变英雄指令。锁定鼠标时光标不会离开游戏，Esc 释放。
+                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格或顶部“回中”回到英雄，按住空格或单指按住“回中”持续跟随，松开恢复自由镜头；小地图可取消跟随并移动镜头。F 或点击顶部“目标”跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格或“回中”回到英雄。鼠标触边/方向键自由滚屏，也可在战场按住鼠标中键，或未瞄准时单指拖动战场移动镜头，松开即结束，不改变英雄指令。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">
