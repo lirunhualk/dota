@@ -53,6 +53,7 @@ import {
   renderBattle,
   renderMinimap,
   screenToWorld,
+  worldToScreen,
   type Camera,
   type Viewport,
 } from "./game/render";
@@ -65,6 +66,7 @@ import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {effectSeconds,effectShield,playerEffectSummaries} from "./game/player-effects";
 import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
+import {collectObservedHeroActions,observedHeroAction,pruneObservedHeroActions,type ObservedHeroAction} from "./game/observed-actions";
 import type {
   AbilitySlot,
   AimMode,
@@ -209,9 +211,24 @@ interface TargetInspection {
   health:number;maxHealth:number;armor:number;attack:number|null;
   source:PlayerInspectionSelection["source"];preview:PlayerAttackPreview;towerThreat:PlayerTowerThreat|null;
   ability?:PlayerInspectionSelection["ability"];
+  observedAction?:ObservedHeroAction|null;
 }
 
-function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null):TargetInspection|null{
+// Receipt coordinates and the live endpoints must hit the actual battlefield,
+// not a HUD control or a point outside the current camera viewport. Lazily
+// obtain layout only when at least one action needs checking.
+function observedVisibility(canvas:HTMLCanvasElement|null,camera:Camera):(point:Vec2)=>boolean{
+  let rect:DOMRect|null=null;
+  return point=>{
+    if(!canvas)return false;
+    rect??=canvas.getBoundingClientRect();
+    const p=worldToScreen(point,camera,{width:rect.width,height:rect.height});
+    return p.x>=0&&p.y>=0&&p.x<rect.width&&p.y<rect.height&&
+      document.elementFromPoint(rect.left+p.x,rect.top+p.y)===canvas;
+  };
+}
+
+function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null,actions:Map<string,ObservedHeroAction>,visible:(point:Vec2)=>boolean):TargetInspection|null{
   const selected=playerInspectionSelection(state,mouseWorld,aim);
   if(!selected)return null;
   const {target,source,ability}=selected;
@@ -222,7 +239,8 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null):Ta
     `${LANE_LABELS[target.lane]}${{melee:"近战兵",ranged:"远程兵",siege:"攻城兵"}[target.creepType]}`;
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
-    source,ability,preview,towerThreat:target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null};
+    source,ability,preview,towerThreat:target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null,
+    ...(target.kind==="hero"&&source!=="ability"?{observedAction:observedHeroAction(actions,target.id,state,visible)}:{})};
 }
 
 function CoreObjectiveMeter({team,info,health,maxHealth}:{team:Team;info:CoreObjective;health:number;maxHealth:number}) {
@@ -252,6 +270,10 @@ function TargetInspectionPanel({info,paused}:{info:TargetInspection;paused:boole
     <div className="inspection-stats"><span>护甲 {info.armor.toFixed(1)}</span>{info.attack!==null&&<span>攻击 {Math.round(info.attack)}</span>}{!skill&&<span>你的普攻 ≈ {view.damage.toFixed(1)}</span>}</div>
     {skill?<div className="inspection-range">施法距离 {Math.ceil(skill.distance)} / {Math.round(skill.preview.range)}</div>:
       <div className="inspection-range">距离 {Math.ceil(view.edgeDistance)} / 射程 {Math.round(view.range)} · {view.inRange?"已在射程内":"需要接近"}</div>}
+    {info.observedAction&&<div className="inspection-observed-action" data-testid="observed-enemy-action"
+      data-action-source={info.observedAction.sourceId} data-action-target={info.observedAction.targetId} data-action-kind={info.observedAction.kind}>
+      {info.observedAction.label} → {info.observedAction.targetName}
+    </div>}
     {info.towerThreat&&<div className={"inspection-tower-threat"+(info.towerThreat.playerLocked?" locked":"")} data-testid="tower-inspection-threat">
       {towerThreatText(info.towerThreat)} · 塔冷却 {info.towerThreat.cooldown.toFixed(1)} 秒
     </div>}
@@ -417,6 +439,7 @@ export function MobaGame() {
   const modalOpenRef=useRef(false);
   const restoreBattleFocusRef=useRef(false);
   const combatVisualsRef=useRef<CombatVisual[]>([]);
+  const observedActionsRef=useRef(new Map<string,ObservedHeroAction>());
   const damagePopupsRef=useRef<DamagePopup[]>([]);
 
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
@@ -476,6 +499,7 @@ export function MobaGame() {
   }, []);
 
   const pushEvents = useCallback((events: GameEvent[], state: GameState) => {
+    collectObservedHeroActions(observedActionsRef.current,state,events,observedVisibility(canvasRef.current,cameraRef.current));
     // The native death/respawn batch invalidates a targeting gesture even
     // when multiple simulation ticks complete before a UI render.
     if (aimingRef.current !== null && shouldCancelPlayerAim(state, events)) {
@@ -534,7 +558,7 @@ export function MobaGame() {
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
       minimapDragRef.current=false;minimapGestureRef.current=null;
-      combatVisualsRef.current=[];damagePopupsRef.current=[];
+      combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();
       keysRef.current.clear();
       setFeed([
         {
@@ -861,6 +885,13 @@ export function MobaGame() {
           const keys=keysRef.current;
           const followPosition=canScroll&&keys.has(" ")?getPlayer(state)?.position??null:null;
           cameraRef.current=cameraForFrame(cameraRef.current,viewport,cursor,keys,elapsed,canScroll,followPosition,overBattlefield);
+          // Cheap geometric pruning after every camera move: a later return
+          // cannot resurrect a trace that left the viewport. Actual HUD hit
+          // testing is also checked at receipt and inspection time.
+          pruneObservedHeroActions(observedActionsRef.current,state,point=>{
+            const p=worldToScreen(point,cameraRef.current,viewport);
+            return p.x>=0&&p.y>=0&&p.x<viewport.width&&p.y<viewport.height;
+          });
           // Target against the actual current camera after any permitted pan.
           mouseWorldRef.current=cursor&&hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
           renderBattle(context, state, cameraRef.current, viewport, {
@@ -891,7 +922,7 @@ export function MobaGame() {
         if (state) {
           if(state.status!=="playing")setScoreboardOpen(false);
           setGameState(snapshotForUi(state));
-          setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current));
+          setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current,observedActionsRef.current,observedVisibility(canvasRef.current,cameraRef.current)));
           const aim=aimingRef.current,point=mouseWorldRef.current;
           setAbilityAim(!modalOpenRef.current&&isAbilityAim(aim)&&point?previewAbilityAtPoint(state,aim,point):null);
           setAttackAim(!modalOpenRef.current&&aim==="attackMove"?previewAttackAimAtPoint(state,point):null);
@@ -1101,7 +1132,7 @@ export function MobaGame() {
           cursor:mouseScreenRef.current?{...mouseScreenRef.current}:null,
           pointerLocked:pointerLockedRef.current,
           order:currentPlayer?{...currentPlayer.order,...(currentPlayer.order.destination?{destination:{...currentPlayer.order.destination}}:{})}:null,
-          inspection:modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current),
+          inspection:modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current,observedActionsRef.current,observedVisibility(canvasRef.current,cameraRef.current)),
           abilityAim:!modalOpenRef.current&&isAbilityAim(aimingRef.current)&&mouseWorldRef.current
             ?previewAbilityAtPoint(state,aimingRef.current,mouseWorldRef.current):null,
           attackAim:!modalOpenRef.current&&aimingRef.current==="attackMove"
