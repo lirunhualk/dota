@@ -1524,6 +1524,8 @@ button {
 .inspection-locked-attack > span { flex:none; }
 .locked-attack-name { min-width:0;overflow:hidden;text-overflow:ellipsis;color:#ffd4c4; }
 .locked-attack-status { margin-left:auto;color:#e6c59b; }
+.inspection-auto-attack { display:flex;align-items:center;flex-wrap:wrap;gap:2px 4px;margin:0 0 5px;min-width:0;color:#f2c888;font-size:10px;pointer-events:none; }
+.inspection-auto-attack strong { color:#ffdfaa; }
 .inspection-health { height:16px;margin-bottom:6px; }
 .inspection-health>span { background:#c5614c; }
 .inspection-stats { display:flex;gap:4px 9px;flex-wrap:wrap; }
