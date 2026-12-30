@@ -9,11 +9,17 @@ class NativeKeys:
         self.x11.XStringToKeysym.argtypes=[ctypes.c_char_p];self.x11.XStringToKeysym.restype=ctypes.c_ulong
         self.x11.XKeysymToKeycode.argtypes=[ctypes.c_void_p,ctypes.c_ulong];self.x11.XKeysymToKeycode.restype=ctypes.c_uint
         self.xtest.XTestFakeKeyEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
+        self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
+        self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
         self.d=self.x11.XOpenDisplay(None);assert self.d
     def escape(self):
         key=self.x11.XKeysymToKeycode(self.d,self.x11.XStringToKeysym(b"Escape"));assert key
         assert self.xtest.XTestFakeKeyEvent(self.d,key,1,0);assert self.xtest.XTestFakeKeyEvent(self.d,key,0,0);self.x11.XFlush(self.d)
-    def close(self):self.x11.XCloseDisplay(self.d)
+    def move(self,dx,dy):
+        assert self.xtest.XTestFakeRelativeMotionEvent(self.d,dx,dy,0);self.x11.XFlush(self.d)
+    def left(self,down):
+        assert self.xtest.XTestFakeButtonEvent(self.d,1,int(down),0);self.x11.XFlush(self.d)
+    def close(self):self.left(False);self.x11.XCloseDisplay(self.d)
 
 def scenario(b,keys,url,w,h,baseline,smooth):
     ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2 if smooth else 1);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
@@ -77,17 +83,45 @@ def scenario(b,keys,url,w,h,baseline,smooth):
         before=snap();p.touchscreen.tap(px,py);p.wait_for_timeout(140);after=snap();assert abs(before["player"]["mana"]-after["player"]["mana"]-55)<1e-7 and before["tick"]==after["tick"];expect(banner).to_have_count(0)
         a.tap();map_tap(2000,900);assert snap()["order"]["type"]=="attackMove"
         move.tap();map_tap(1900,920);assert snap()["order"]["type"]=="move"
-        native_lock=False;fs_events=0
+        native_lock=False;fs_events=0;relay_clicks=0
         if not baseline:
-            # Explicit full screen and explicit browser pointer-lock remain
-            # separate. Native Esc releases lock, then fullscreen if needed.
+            # Explicit fullscreen and pointer lock are different native permissions.
+            # Real XTest relative motion + left release exercises the existing
+            # game cursor relay (no DOM mousemove/click is synthesized by this test).
+            p.evaluate("""window.r68relay=[];for(const n of ['mousedown','mouseup','click'])window.addEventListener(n,e=>window.r68relay.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,target:e.target?.closest?.('[data-testid]')?.dataset?.testid??'',active:navigator.userActivation.isActive}),true)""")
+            def lock():
+                p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked")
+            def locked_click(loc):
+                assert p.evaluate("document.pointerLockElement!==null")
+                loc.scroll_into_view_if_needed();p.wait_for_timeout(120);box=loc.bounding_box();assert box
+                base=c.bounding_box();tx=box["x"]+box["width"]/2-base["x"];ty=box["y"]+box["height"]/2-base["y"]
+                for _ in range(24):
+                    cur=snap()["cursor"];assert cur
+                    dx=tx-cur["x"];dy=ty-cur["y"]
+                    if abs(dx)<3 and abs(dy)<3:break
+                    keys.move(round(max(-180,min(180,dx))),round(max(-180,min(180,dy))));p.wait_for_timeout(90)
+                cur=snap()["cursor"];assert abs(cur["x"]-tx)<4 and abs(cur["y"]-ty)<4,(cur,tx,ty)
+                assert loc.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])?.closest('button')===e",[base["x"]+cur["x"],base["y"]+cur["y"]])
+                keys.left(True);p.wait_for_timeout(50);keys.left(False);p.wait_for_timeout(160)
+            def close_any_help():
+                if dialog.is_visible():
+                    if p.evaluate("document.pointerLockElement!==null"):locked_click(back)
+                    else:back.tap()
+                    expect(dialog).to_have_count(0)
             open_help();helpfs.tap();actual_fs(True);ui(helpfs,True);close_help();state=snap();css()
-            p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked")
-            assert p.evaluate("document.fullscreenElement===document.documentElement")
+            lock();locked_click(help_btn);expect(dialog).to_be_visible();ui(helpfs,True)
+            locked_click(helpfs);actual_fs(False);ui(helpfs,False);unchanged(state)
+            if not p.evaluate("document.pointerLockElement!==null"):
+                close_any_help();lock();locked_click(help_btn);expect(dialog).to_be_visible()
+            locked_click(helpfs);actual_fs(True);ui(helpfs,True);unchanged(state);close_any_help()
+            relay=p.evaluate("window.r68relay")
+            relay_clicks=sum(e["n"]=="click" and e["target"]=="fullscreen-help" and not e["trusted"] and e["locked"] for e in relay)
+            assert relay_clicks>=2 and sum(e["n"]=="mouseup" and e["trusted"] and e["locked"] for e in relay)>=2,relay
+            if not p.evaluate("document.pointerLockElement!==null"):lock()
             keys.escape();p.wait_for_function("document.pointerLockElement===null&&!window.__TRILANE_TEST__.snapshot()?.pointerLocked",timeout=7000)
             if p.evaluate("document.fullscreenElement!==null"):keys.escape()
             actual_fs(False);unchanged(state);assert p.evaluate("document.pointerLockElement===null");native_lock=True
-            open_help();ui(helpfs,False);helpfs.tap();actual_fs(True);close_help()
+            close_any_help();open_help();ui(helpfs,False);helpfs.tap();actual_fs(True);close_help()
             # Fullscreen never stops active simulation or changes default speed.
             pause.tap();expect(pause).to_contain_text("暂停");state=snap();open_help();p.wait_for_timeout(850);live=snap()
             assert live["tick"]>state["tick"] and live["timeScale"]==.5 and live["status"]=="playing"
@@ -101,7 +135,7 @@ def scenario(b,keys,url,w,h,baseline,smooth):
             ev=p.evaluate("window.r68events");fs_events=sum(x["n"]=="fullscreenchange" for x in ev)
             assert fs_events>=8 and any(x["n"]=="pointerdown" and x["pointer"]=="touch" and x["target"]=="fullscreen-menu" for x in ev),ev
         assert not errors,errors
-        print(json.dumps({"viewport":[w,h],"baseline":baseline,"smooth":smooth,"nativeFullscreenSupported":True,"actualNativeEvents":fs_events,"initialCanvasCss":initial_css,"resizedCanvasCss":resized_css,"actualQCost":55,"movementAndCameraCoordinatesPreserved":True,"nativeEscapeAndLock":native_lock,"actualUserMenuHelp":not baseline,"liveSpeedAndSessionPreserved":not baseline,"pageErrors":errors}),flush=True)
+        print(json.dumps({"viewport":[w,h],"baseline":baseline,"smooth":smooth,"nativeFullscreenSupported":True,"actualNativeEvents":fs_events,"initialCanvasCss":initial_css,"resizedCanvasCss":resized_css,"actualQCost":55,"movementAndCameraCoordinatesPreserved":True,"nativeEscapeAndLock":native_lock,"actualLockedRelayClicks":relay_clicks,"actualUserMenuHelp":not baseline,"liveSpeedAndSessionPreserved":not baseline,"pageErrors":errors}),flush=True)
     finally:ctx.close()
 
 def fallback(b,url):
@@ -119,10 +153,17 @@ def fallback(b,url):
     ctx=b.new_context(viewport={"width":1368,"height":912});p=ctx.new_page()
     try:
         p.goto(url,wait_until="networkidle");btn=p.get_by_test_id("fullscreen-menu");expect(btn).to_be_enabled()
+        # No polling during activation expiry; Playwright evaluation polling
+        # itself can refresh Chromium activation, as our prior diagnostic showed.
         p.evaluate("setTimeout(()=>{window.r68NoActivation=!navigator.userActivation.isActive;document.querySelector('[data-testid=fullscreen-menu]').click()},6500)")
-        expect(p.get_by_test_id("fullscreen-status-menu")).to_contain_text("未能",timeout=12000);assert p.evaluate("window.r68NoActivation&&document.fullscreenElement===null")
+        p.wait_for_timeout(8500);expect(p.get_by_test_id("fullscreen-status-menu")).to_contain_text("未能");assert p.evaluate("window.r68NoActivation&&document.fullscreenElement===null")
+        # A *different* genuine trusted control has native activation. Its
+        # arbitrary programmatic fullscreen click must not borrow that grant.
+        p.evaluate("""document.querySelector('[data-testid=display-quality-menu]').addEventListener('click',e=>{window.r68Borrowed=e.isTrusted&&navigator.userActivation.isActive;document.querySelector('[data-testid=fullscreen-menu]').click()},{once:true})""")
+        p.get_by_test_id("display-quality-menu").click();expect(p.get_by_test_id("fullscreen-status-menu")).to_contain_text("未能")
+        assert p.evaluate("window.r68Borrowed&&document.fullscreenElement===null")
         btn.click();p.wait_for_function("document.fullscreenElement===document.documentElement");expect(btn).to_have_attribute("aria-pressed","true");btn.click();p.wait_for_function("document.fullscreenElement===null")
-        print(json.dumps({"actualPermissionsPolicyDenied":True,"nativeNoActivationRejectionVisible":True,"genuineRetryRestores":True}),flush=True)
+        print(json.dumps({"actualPermissionsPolicyDenied":True,"noActivationUntrustedRejectionVisible":True,"borrowedActivationUntrustedRejectionVisible":True,"genuineRetryRestores":True}),flush=True)
     finally:ctx.close()
 
 if __name__=="__main__":
