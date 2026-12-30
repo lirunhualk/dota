@@ -1682,3 +1682,22 @@ button {
 /* An observed, already-issued enemy action belongs to the existing passive
  * inspection panel; it creates no new battlefield hit target or marker. */
 .inspection-observed-action { margin-top:4px;color:#ffcba0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none; }
+
+/* Quality control changes canvas backing pixels only, not the CSS viewport. */
+.display-quality-setting {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 10px 0;
+}
+.display-quality-setting button {
+  flex: none;
+  white-space: nowrap;
+}
+.display-quality-setting span {
+  flex: 1 1 160px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #a9b7ad;
+}
