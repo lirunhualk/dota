@@ -141,6 +141,14 @@ def scenario(browser,url,w,h,dodge,baseline):
         assert impact,("no actual impact",found)
         assert escaped_before and damage is None if dodge else damage and damage["amount"]>0,(escaped_before,damage,found)
         expect(warning).to_have_count(0);page.wait_for_timeout(180);after_pixels=pixels();assert after_pixels<marker,(marker,after_pixels)
+        if not dodge:
+            # Actual native hostile meteor stun, not an injected status.
+            assert s["player"]["alive"] and any(v["type"]=="stun" and v["remaining"]>0 for v in s["player"]["statuses"])
+            for slot in ("Q","W","E","R"):
+                button=page.get_by_test_id("ability-"+slot)
+                expect(button).to_be_disabled();expect(button).to_have_attribute("data-readiness","stunned")
+                expect(page.get_by_test_id("ability-readiness-"+slot)).to_have_text("眩晕")
+                expect(page.get_by_test_id("ability-mana-cost-"+slot)).to_be_visible()
         assert not errors,errors
         return {"viewport":[w,h],"dodge":dodge,"baseline":False,"source":source,"castTick":ev["tick"],"remaining":found["remaining"],
                 "exitDistance":found["exit"],"supportCommands":commands,"markerPixels":marker,"afterPixels":after_pixels,"escapedBeforeImpact":escaped_before,

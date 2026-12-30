@@ -1502,6 +1502,31 @@ const abilityUnavailableReason = (state: GameState, hero: HeroState, slot: Abili
   return undefined;
 };
 
+export type PlayerAbilityReadinessStatus="ready"|"ended"|"dead"|"stunned"|"cooldown"|"mana"|"unavailable";
+export interface PlayerAbilityReadiness {
+  status:PlayerAbilityReadinessStatus;
+  ready:boolean;
+  reason?:string;
+  manaCost:number;
+  manaShortage:number;
+  cooldown:number;
+  stunRemaining:number;
+}
+
+/** Resource/cooldown availability only. Selecting and validating a particular
+ * target remains the original native cast/preview operation. */
+export function previewPlayerAbilityReadiness(state:GameState,slot:AbilitySlot):PlayerAbilityReadiness|null{
+  const hero=playerHero(state);
+  if(!hero||!ABILITY_SLOTS.includes(slot))return null;
+  const ability=HERO_CLASSES[hero.heroClass].abilities[slot];
+  const reason=abilityUnavailableReason(state,hero,slot);
+  const reasonStatus:Record<string,PlayerAbilityReadinessStatus>={
+    "比赛已经结束":"ended","英雄尚未复活":"dead","英雄正在被控制":"stunned","技能尚未冷却":"cooldown","法力不足":"mana",
+  };
+  return {status:reason?reasonStatus[reason]??"unavailable":"ready",ready:!reason,reason,
+    manaCost:ability.manaCost,manaShortage:Math.max(0,ability.manaCost-hero.mana),cooldown:hero.cooldowns[slot],stunRemaining:heroStunRemaining(hero)};
+}
+
 export interface PlayerAbilityPreview {
   valid: boolean;
   reason?: string;
