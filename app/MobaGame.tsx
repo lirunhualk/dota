@@ -20,6 +20,8 @@ import {
   previewPlayerPurchase,
   previewPlayerItemEffect,
   previewPlayerAbilityReadiness,
+  effectiveMoveSpeed,
+  effectiveAttackInterval,
   currentInstantAbilityTargets,
   type PlayerAbilityReadiness,
   type PlayerItemEffect,
@@ -2162,10 +2164,20 @@ export function MobaGame() {
                 aria-label={`敌方${meteorThreat.sourceName}的星陨危险，${effectSeconds(meteorThreat.remaining)}游戏秒后落地，当前距此落点安全边界至少${meteorExitLabel(meteorThreat.exitDistance)}，共${meteorThreats.length}个危险落点`}>
                 敌星陨{meteorThreats.length>1?`×${meteorThreats.length}`:""} · {effectSeconds(meteorThreat.remaining)}s · 出圈≥{meteorExitLabel(meteorThreat.exitDistance)}
               </span>}
-              {playerEffects.map(effect=><span key={effect.type} className={`player-effect${effect.harmful?" harmful":""}`} data-testid={`player-effect-${effect.type}`}
-                aria-label={`${effect.label}${effect.shield!==null?`剩余 ${effectShield(effect.shield)}`:""}，${effect.count>1?`${effect.count} 个效果，最长剩余`:"剩余"} ${effectSeconds(effect.remaining)} 游戏秒`}>
-                {effect.label}{effect.shield!==null?` ${effectShield(effect.shield)}`:""}{effect.count>1?` ×${effect.count}`:""} · {effectSeconds(effect.remaining)}s
-              </span>)}
+              {playerEffects.map(effect=>{
+                // Rates use the same native formulas as movement and setting
+                // a new ordinary attack cooldown. A stun still blocks both.
+                const move=effect.type==="slow"||effect.type==="move-speed"?effectiveMoveSpeed(player.stats.moveSpeed,player.statuses):null;
+                const attack=effect.type==="attack-speed"?effectiveAttackInterval(player.stats.attackInterval,player.statuses):null;
+                const rate=move!==null?`移速 ${move.toFixed(1)}/s`:attack!==null?`普攻间隔 ${attack.toFixed(2)}s`:null;
+                const rateDescription=move!==null?`，叠加后的有效移速 ${move.toFixed(1)} 每游戏秒，受眩晕时不可移动`:
+                  attack!==null?`，新一次普攻间隔 ${attack.toFixed(2)} 游戏秒，不是当前剩余冷却，受眩晕或目标不合法时不可攻击`:"";
+                return <span key={effect.type} className={`player-effect${effect.harmful?" harmful":""}`} data-testid={`player-effect-${effect.type}`}
+                  data-effective-move-speed={move??undefined} data-effective-attack-interval={attack??undefined}
+                  aria-label={`${effect.label}${effect.shield!==null?`剩余 ${effectShield(effect.shield)}`:""}，${effect.count>1?`${effect.count} 个效果，最长剩余`:"剩余"} ${effectSeconds(effect.remaining)} 游戏秒${rateDescription}`}>
+                  {effect.label}{effect.shield!==null?` ${effectShield(effect.shield)}`:""}{effect.count>1?` ×${effect.count}`:""} · {effectSeconds(effect.remaining)}s{rate?` · ${rate}`:""}
+                </span>;
+              })}
             </div>}
             <div className="ability-row">
               {abilitySlots.map((slot) => {
