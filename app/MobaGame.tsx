@@ -643,6 +643,16 @@ export function MobaGame() {
     canvasRef.current?.focus({preventScroll:true});
   },[perform]);
 
+  // Stop is a momentary command, distinct from persistent H/hold. Both
+  // keyboard and single-touch activation use the original native S order.
+  const beginStop=useCallback(()=>{
+    const state=stateRef.current;
+    if(!state)return;
+    aimingRef.current=null;setAiming(null);setAttackAim(null);setAbilityAim(null);
+    perform(stopHero(state),"已停止当前指令");
+    canvasRef.current?.focus({preventScroll:true});
+  },[perform]);
+
   const beginAbility = useCallback(
     (slot: AbilitySlot) => {
       const state = stateRef.current;
@@ -1026,12 +1036,7 @@ export function MobaGame() {
         beginHold();
         return;
       }
-      if (key === "S" && stateRef.current) {
-        aimingRef.current=null;
-        setAiming(null);
-        perform(stopHero(stateRef.current), "已停止当前指令");
-        return;
-      }
+      if (key === "S") {beginStop();return;}
       if (key === " ") {
         const state=stateRef.current,currentPlayer=getPlayer(state);
         if(state?.status==="playing"&&currentPlayer){
@@ -1064,7 +1069,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, beginAttackMove, beginMoveTarget, beginHold, helpOpen, openScoreboard, perform, screen, shopOpen, scoreboardOpen, notify]);
+  }, [beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
 
   useEffect(() => {
     const dialog = scoreboardOpen
@@ -1784,9 +1789,11 @@ export function MobaGame() {
                   onClick={beginHold} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>H</kbd> 原地防守
                 </button>
-                <span>
+                <button type="button" className="command-attack-move command-stop"
+                  data-testid="stop-command" title="S 停止当前攻击/移动及瞄准，不自动攻击（与H原地防守不同）"
+                  onClick={beginStop} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>S</kbd> 停止
-                </span>
+                </button>
                 <span>
                   <kbd>Space</kbd> 回中/按住跟随
                 </span>
