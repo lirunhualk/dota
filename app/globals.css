@@ -1650,3 +1650,16 @@ button {
 .shop-effect-caption { flex-basis:100%; color:#a5b5ab; font-size:9px; }
 .shop-effect-value { color:#c7efcf; }
 .shop-effect-waste { color:#ffc581; font-weight:650; }
+
+/* The same native M command is available to a single tap or mouse click.
+ * On the narrow HUD, keep actionable commands instead of keyboard-only hints
+ * within the existing panel footprint; do not cover the battlefield. */
+@media (min-width:601px) and (max-width:1200px) {
+  .command-hint > span:first-child { display:none; }
+}
+@media (max-width:600px) {
+  .action-panel { grid-template-rows:62px 43px; }
+  .command-hint { display:flex;height:34px;margin-top:2px;gap:3px; }
+  .command-hint > span { display:none; }
+  .command-hint > button { flex:1;min-width:0;padding:1px 2px;font-size:9px;touch-action:manipulation; }
+}

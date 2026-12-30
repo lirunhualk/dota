@@ -517,7 +517,7 @@ export function MobaGame() {
   },[notify]);
 
   const startMatch = useCallback(
-    (heroClass: HeroClass = selectedClass) => {
+    (heroClass: HeroClass = selectedClass, autoLock = true) => {
       seedSerialRef.current += 1;
       const nextState = createGameState(heroClass, seedSerialRef.current);
       stateRef.current = nextState;
@@ -554,7 +554,8 @@ export function MobaGame() {
       setHelpOpen(false);
       setScoreboardOpen(false);
       setScreen("battle");
-      requestMouseLock();
+      // Touch uses absolute coordinates, never a virtual relative cursor.
+      if(autoLock)requestMouseLock();
     },
     [selectedClass,requestMouseLock],
   );
@@ -598,6 +599,14 @@ export function MobaGame() {
     setAttackAim(null);setAbilityAim(null);setInspection(null);
     canvasRef.current?.focus({preventScroll:true});
   },[notify]);
+
+  const toggleMoveTarget=useCallback(()=>{
+    if(aimingRef.current!=="moveTarget"){beginMoveTarget();return;}
+    aimingRef.current=null;setAiming(null);setInspection(null);
+    if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
+    minimapDragRef.current=false;
+    canvasRef.current?.focus({preventScroll:true});
+  },[beginMoveTarget]);
 
   const beginHold=useCallback(()=>{
     const state=stateRef.current;
@@ -1373,7 +1382,7 @@ export function MobaGame() {
                 type="button"
                 className="primary-button"
                 data-testid="start-game"
-                onClick={() => startMatch()}
+                onClick={(event) => startMatch(selectedClass, !(event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch"))}
               >
                 以{HERO_CLASSES[selectedClass].name}进入战场
               </button>
@@ -1515,7 +1524,7 @@ export function MobaGame() {
         {player.alive && aiming && (
           <div className="targeting-banner" data-testid="targeting-status">
             {aiming==="moveTarget"?"强制移动 M：左键地面/小地图":aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
-            右键或 Esc 取消
+            右键或 Esc 取消{aiming==="moveTarget"?"，或再点 M":null}
             {aiming==="attackMove"&&attackAim&&(
               <span data-testid="attack-aim-readiness" data-status={attackAim.status}
                 className={attackAim.status==="ready"?"aim-valid":attackAim.status==="blocked"?"aim-invalid":undefined}>
@@ -1668,6 +1677,12 @@ export function MobaGame() {
                   title="A 后左键地面：沿途攻击；点击敌人：锁定攻击；圆线显示当前普攻射程"
                   onClick={beginAttackMove} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>A</kbd> 攻击移动
+                </button>
+                <button type="button" className={`command-attack-move command-move-target${aiming==="moveTarget"?" active":""}`}
+                  data-testid="move-target-toggle" aria-pressed={aiming==="moveTarget"}
+                  title="M 强制移动：点击地面/小地图，只移动；再点 M 取消"
+                  onClick={toggleMoveTarget} disabled={!player.alive||state.status!=="playing"}>
+                  <kbd>M</kbd> 强制移动
                 </button>
                 <button type="button" className={`command-attack-move${player.order.type==="hold"?" active":""}`}
                   data-testid="hold-position" aria-pressed={player.order.type==="hold"}
@@ -1951,7 +1966,7 @@ export function MobaGame() {
                   type="button"
                   className="primary-button"
                   data-testid="restart-game"
-                  onClick={() => startMatch(player.heroClass)}
+                  onClick={(event) => startMatch(player.heroClass, !(event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch"))}
                 >
                   再来一局
                 </button>
