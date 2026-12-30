@@ -635,6 +635,9 @@ button {
 
 .ability-button.disabled {
   cursor: not-allowed;
+  background: linear-gradient(145deg,#223b30,#13241d);
+}
+.ability-button.disabled .ability-glyph,.ability-button.disabled .ability-name {
   filter: saturate(0.45) brightness(0.64);
 }
 
@@ -646,7 +649,34 @@ button {
   font-family: ui-monospace, monospace;
   font-size: 10px;
   font-weight: 800;
+  z-index: 2;
 }
+
+.ability-mana-cost {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  color: #b8e3ff;
+  background: rgba(8,24,38,.76);
+  padding: 0 2px;
+  border-radius: 3px;
+  font: 700 10px ui-monospace, monospace;
+  pointer-events: none;
+}
+
+.ability-blocked-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(3,6,4,.65);
+  color: #ffd5ac;
+  font-size: 12px;
+  font-weight: 750;
+  pointer-events: none;
+}
+.ability-button[data-readiness="mana"] .ability-blocked-cover { color: #b8e3ff; }
 
 .ability-glyph {
   display: grid;
@@ -677,6 +707,7 @@ button {
   background: rgba(3, 6, 4, 0.72);
   font-family: ui-monospace, monospace;
   font-size: 18px;
+  pointer-events: none;
 }
 
 .experience-track {
@@ -1286,6 +1317,9 @@ button {
     left: 3px;
     font-size: 8px;
   }
+
+  .ability-mana-cost { top:3px;right:3px;font-size:8px;padding:0 1px; }
+  .ability-blocked-cover { font-size:9px; }
 
   .ability-glyph {
     font-size: 16px;

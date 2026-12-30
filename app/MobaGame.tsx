@@ -17,6 +17,8 @@ import {
   buyItem,
   previewPlayerPurchase,
   previewPlayerItemEffect,
+  previewPlayerAbilityReadiness,
+  type PlayerAbilityReadiness,
   type PlayerItemEffect,
   previewPlayerShop,
   returnPlayerToShop,
@@ -61,7 +63,7 @@ import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
 import {isAbilityAim,panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
-import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
+import {effectSeconds,effectShield,playerEffectSummaries} from "./game/player-effects";
 import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import type {
   AbilitySlot,
@@ -285,6 +287,18 @@ function ShopItemEffect({itemId,effect}:{itemId:ShopItemId;effect:PlayerItemEffe
       <span className="shop-effect-caption">不含临时效果</span>
     </>}
   </div>;
+}
+
+function readinessLabel(view:PlayerAbilityReadiness):string{
+  switch(view.status){
+    case "mana": return `缺${Math.ceil(view.manaShortage)}蓝`;
+    case "stunned": return "眩晕";
+    case "dead": return "阵亡";
+    case "ended": return "已结束";
+    case "cooldown": return view.cooldown.toFixed(1);
+    case "unavailable": return "不可用";
+    default:return "";
+  }
 }
 
 const formatTime = (seconds: number): string => {
@@ -600,18 +614,13 @@ export function MobaGame() {
       const currentPlayer = getPlayer(state);
       if (!state || !currentPlayer) return;
       const ability = HERO_CLASSES[currentPlayer.heroClass].abilities[slot];
-      if (!currentPlayer.alive) {
-        notify(`等待复活：${currentPlayer.respawnRemaining.toFixed(1)} 秒`);
-        return;
-      }
-      const stun=heroStunRemaining(currentPlayer);
-      if(stun>0){notify(`英雄正在被控制 · 眩晕 ${effectSeconds(stun)} 秒`);return;}
-      if (currentPlayer.cooldowns[slot] > 0) {
-        notify(`${ability.name}还有 ${currentPlayer.cooldowns[slot].toFixed(1)} 秒`);
-        return;
-      }
-      if (currentPlayer.mana < ability.manaCost) {
-        notify("法力不足");
+      const readiness=previewPlayerAbilityReadiness(state,slot);
+      if(!readiness)return;
+      if(!readiness.ready){
+        if(readiness.status==="dead")notify(`等待复活：${currentPlayer.respawnRemaining.toFixed(1)} 秒`);
+        else if(readiness.status==="stunned")notify(`英雄正在被控制 · 眩晕 ${effectSeconds(readiness.stunRemaining)} 秒`);
+        else if(readiness.status==="cooldown")notify(`${ability.name}还有 ${readiness.cooldown.toFixed(1)} 秒`);
+        else notify(readiness.reason??"当前不可施放");
         return;
       }
       if (ability.targetMode === "self") {
@@ -1392,7 +1401,6 @@ export function MobaGame() {
   const playerEffects=playerEffectSummaries(state);
   const meteorThreats=playerMeteorThreats(state),meteorThreat=meteorThreats[0];
   const unitAimActive=isAbilityAim(aiming)&&HERO_CLASSES[player.heroClass].abilities[aiming].targetMode==="unit";
-  const playerStunned=heroStunRemaining(player)>0;
   const shopStatus=shopOpen?previewPlayerShop(state):null;
 
   return (
@@ -1607,13 +1615,12 @@ export function MobaGame() {
             <div className="ability-row">
               {abilitySlots.map((slot) => {
                 const ability = heroDefinition.abilities[slot];
-                const cooldown = player.cooldowns[slot];
-                const disabled =
-                  !player.alive ||
-                  playerStunned ||
-                  state.status!=="playing" ||
-                  cooldown > 0 ||
-                  player.mana < ability.manaCost;
+                const readiness=previewPlayerAbilityReadiness(state,slot);
+                if(!readiness)return null;
+                const disabled=!readiness.ready;
+                const detail=readiness.status==="mana"?`法力不足 · 缺 ${readiness.manaShortage.toFixed(2)} 法力`:
+                  readiness.status==="cooldown"?`技能尚未冷却 · ${readiness.cooldown.toFixed(1)} 秒`:
+                  readiness.reason??"资源与冷却就绪（目标仍需合法）";
                 return (
                   <button
                     type="button"
@@ -1623,23 +1630,25 @@ export function MobaGame() {
                       disabled ? " disabled" : ""
                     }`}
                     disabled={disabled}
-                    aria-label={`${slot} ${ability.name}；${ability.description}；消耗 ${ability.manaCost} 法力${playerStunned?"；眩晕中不可施放":""}`}
-                    title={`${ability.description}\n法力 ${ability.manaCost} · 冷却 ${ability.cooldown}s${playerStunned?" · 眩晕中不可施放":""}`}
+                    data-readiness={readiness.status}
+                    data-mana-shortage={readiness.manaShortage}
+                    aria-label={`${slot} ${ability.name}；${ability.description}；消耗 ${readiness.manaCost} 法力；${detail}`}
+                    title={`${ability.description}\n法力 ${readiness.manaCost} · 冷却 ${ability.cooldown}s · ${detail}`}
                     onClick={(event) => {
                       beginAbility(slot);
                       restoreFocusAfterPointerControl(event);
                     }}
                   >
                     <span className="ability-key">{slot}</span>
+                    <span className="ability-mana-cost" data-testid={`ability-mana-cost-${slot}`} aria-hidden="true">{readiness.manaCost}</span>
                     <span className="ability-glyph" aria-hidden="true">
                       {ABILITY_GLYPHS[slot]}
                     </span>
                     <span className="ability-name">{ability.name}</span>
-                    {cooldown > 0 && (
-                      <span className="cooldown-cover">
-                        {cooldown.toFixed(1)}
-                      </span>
-                    )}
+                    {readiness.status==="cooldown"&&<span className="cooldown-cover">{readinessLabel(readiness)}</span>}
+                    {disabled&&readiness.status!=="cooldown"&&<span className="ability-blocked-cover" data-testid={`ability-readiness-${slot}`}>
+                      {readinessLabel(readiness)}
+                    </span>}
                   </button>
                 );
               })}
@@ -1867,7 +1876,7 @@ export function MobaGame() {
                   <b>施放技能</b>
                   <span>
                     按 Q/W/E/R 后，用左键确认地点或单位；右键或 Esc
-                    取消瞄准。自身增益会立即施放。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
+                    取消瞄准。自身增益会立即施放。技能右上蓝色数字为法力消耗，缺N蓝表示当前法力不足；冷却计时仍按游戏秒。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
                   </span>
                 </div>
                 <div className="help-card">
