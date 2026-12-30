@@ -625,13 +625,19 @@ const applyDamage = (
   return amount;
 };
 
+/** Shared exact healing cap for settlement and a read-only shop projection. */
+const healingAmount = (hero:HeroState,amount:number):number => {
+  if (!hero.alive || amount <= 0) return 0;
+  const applied = Math.min(amount, hero.stats.maxHealth - hero.health);
+  return applied <= 0 ? 0 : applied;
+};
+
 const healHero = (
   state: GameState,
   hero: HeroState,
   amount: number,
 ): number => {
-  if (!hero.alive || amount <= 0) return 0;
-  const applied = Math.min(amount, hero.stats.maxHealth - hero.health);
+  const applied = healingAmount(hero,amount);
   if (applied <= 0) return 0;
   hero.health += applied;
   emit(state, { type: "heal", targetId: hero.id, amount: applied });
@@ -2306,6 +2312,41 @@ export function previewPlayerShop(state: GameState): PlayerShopView {
 export function previewPlayerPurchase(state: GameState, itemId: ShopItemId): CommandResult {
   const hero = playerHero(state);
   return hero ? purchaseEligibility(state, hero, itemId) : { ok: false, reason: "找不到玩家英雄" };
+}
+
+export interface PlayerItemEffect {
+  kind:"equipment"|"heal";
+  eligibility:CommandResult;
+  statsBefore:HeroStats;
+  statsAfter:HeroStats;
+  healthBefore:number;
+  healthAfter:number;
+  healthGain:number;
+  manaBefore:number;
+  manaAfter:number;
+  manaGain:number;
+}
+
+/** Project a purchase without spending anything or emitting events. Equipment
+ * uses the exact same stat-refresh routine as settlement on a private shallow
+ * copy; only inventory, stats, health and mana can change on that copy.
+ * A full inventory cannot create a hypothetical seventh equipment slot.
+ * Range/gold restrictions still show a hypothetical effect, labelled as such. */
+export function previewPlayerItemEffect(state:GameState,itemId:ShopItemId):PlayerItemEffect|null{
+  const hero=playerHero(state);
+  if(!hero?.alive||state.status!=="playing"||!Object.hasOwn(SHOP_ITEMS,itemId))return null;
+  const item=SHOP_ITEMS[itemId];
+  if(!item.consumable&&hero.inventory.length>=MAX_INVENTORY_SLOTS)return null;
+  const eligibility=purchaseEligibility(state,hero,itemId),statsBefore=copyStats(hero.stats);
+  const projected:HeroState={...hero,stats:copyStats(hero.stats),inventory:[...hero.inventory]};
+  if(item.consumable==="heal")projected.health+=healingAmount(hero,item.consumableAmount??0);
+  else{
+    projected.inventory.push(item.id);
+    refreshHeroStats(projected,true);
+  }
+  return {kind:item.consumable==="heal"?"heal":"equipment",eligibility,statsBefore,statsAfter:projected.stats,
+    healthBefore:hero.health,healthAfter:projected.health,healthGain:projected.health-hero.health,
+    manaBefore:hero.mana,manaAfter:projected.mana,manaGain:projected.mana-hero.mana};
 }
 
 /** Explicit ordinary movement command; does not teleport, auto-buy or change camera. */

@@ -918,7 +918,7 @@ button {
 
 .shop-card {
   display: grid;
-  grid-template-columns: 44px 1fr auto;
+  grid-template-columns: 44px minmax(0,1fr) auto;
   gap: 11px;
   align-items: center;
 }
@@ -1608,3 +1608,11 @@ button {
   .player-effects {left:110px;justify-content:flex-end;gap:3px;}
   .player-effect {padding:3px 4px;font-size:8px;}
 }
+
+/* Read-only purchase projections stay inside the card, never under its buy
+   button, including the compact single-column shop. */
+.shop-item-details { min-width:0; }
+.shop-effect { display:flex; flex-wrap:wrap; gap:3px 6px; margin-top:5px; min-width:0; color:#b9dfc7; font-size:10px; line-height:1.35; overflow-wrap:anywhere; }
+.shop-effect-caption { flex-basis:100%; color:#a5b5ab; font-size:9px; }
+.shop-effect-value { color:#c7efcf; }
+.shop-effect-waste { color:#ffc581; font-weight:650; }
