@@ -1,4 +1,4 @@
-name: Temporary R73 true short-window control layout and full regression
+name: Temporary R73 short-window native rounding oracle and full regression
 on:
   push:
     branches:
@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '7d3fd64d76422bb0c84cd626c8fe8f84bf474fb2'
+          ref: '34f02ef1f1c636944c296bedb74de56b325a2d38'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '7d3fd64d76422bb0c84cd626c8fe8f84bf474fb2'
-          test "$(git rev-parse HEAD^{tree})" = 'ea84c579b27c5deaa9ecfd9235c673b4f9a3c753'
+          test "$(git rev-parse HEAD)" = '34f02ef1f1c636944c296bedb74de56b325a2d38'
+          test "$(git rev-parse HEAD^{tree})" = 'd70c6c30072bde8b77660df444106434d8edd681'
           test "$(git rev-parse HEAD^)" = '31b2797aeea2a53e95bd8f1d8adef3a7e1d91277'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"

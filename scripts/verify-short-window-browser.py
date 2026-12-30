@@ -63,7 +63,8 @@ def scenario(b,url,w,h,short,baseline,smooth):
         else:
             assert dims["css"]==short and dims["stage"]==short and dims["inner"]==short,(dims,controls)
             assert not clipped,(dims,controls)
-            assert dims["backing"]==round(short*(1.35 if smooth else 1)),dims
+            # Native canvas uses Math.round (ties toward +infinity), not Python bankers rounding.
+            assert dims["backing"]==math.floor(short*(1.35 if smooth else 1)+.5),dims
             def map_tap(x,y):
                 box=mm.bounding_box();p.touchscreen.tap(box["x"]+box["width"]*x/3200,box["y"]+box["height"]*y/2200);p.wait_for_timeout(120)
             m.tap();map_tap(1800,1100);assert snap()["order"]["type"]=="move"
