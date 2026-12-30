@@ -689,6 +689,17 @@ export function MobaGame() {
     cameraRef.current={...currentPlayer.position};
   },[]);
 
+  // Reuse native F semantics for a single pointer/touch camera jump.
+  // Only an existing legal direct attack target is eligible, never a
+  // temporary hover, attack-move target, or new attack command.
+  const focusAttackTarget=useCallback(()=>{
+    const state=stateRef.current,target=state?directPlayerAttackTarget(state):null;
+    if(!target){notify("没有可定位的直接攻击目标");return;}
+    keysRef.current.delete(" ");minimapDragRef.current=false;
+    if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
+    cameraRef.current={...target.position};
+  },[notify]);
+
   // Stop is a momentary command, distinct from persistent H/hold. Both
   // keyboard and single-touch activation use the original native S order.
   const beginStop=useCallback(()=>{
@@ -1068,15 +1079,7 @@ export function MobaGame() {
         return;
       }
       if(key==="T"){openScoreboard();return;}
-      if(key==="F"){
-        const state=stateRef.current,target=state?directPlayerAttackTarget(state):null;
-        if(!target){notify("没有可定位的直接攻击目标");return;}
-        // A one-shot camera jump, not a new order or target selection.
-        pressedKeys.delete(" ");minimapDragRef.current=false;
-        if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
-        cameraRef.current={...target.position};
-        return;
-      }
+      if(key==="F"){focusAttackTarget();return;}
       if (key === "P") {
         setPaused((value) => !value);
         return;
@@ -1120,7 +1123,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, recenterPlayer, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
+  }, [beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, recenterPlayer, focusAttackTarget, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
 
   useEffect(() => {
     const dialog = scoreboardOpen
@@ -1559,6 +1562,7 @@ export function MobaGame() {
   // stop, retarget, death or an invalidated target immediately retires it.
   // Without a hover the existing inspection already names the order target.
   const lockedAttack=aiming===null&&inspection?.source==="hover"?currentLockedAttack(state):null;
+  const hasDirectAttackTarget=directPlayerAttackTarget(state)!==null;
   const shopStatus=shopOpen?previewPlayerShop(state):null;
 
   return (
@@ -1641,6 +1645,15 @@ export function MobaGame() {
             disabled={state.status!=="playing"}
             onClick={(event)=>{recenterPlayer();restoreFocusAfterPointerControl(event);}}
           >回中</button>
+          <button
+            type="button"
+            className="icon-button"
+            data-testid="focus-attack-target"
+            aria-label="镜头定位当前直接攻击目标"
+            title="定位当前直接攻击目标；键盘 F，不改变指令"
+            disabled={!hasDirectAttackTarget}
+            onClick={(event)=>{focusAttackTarget();restoreFocusAfterPointerControl(event);}}
+          >目标</button>
           <button
             type="button"
             className="icon-button"
@@ -2062,7 +2075,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面或小地图纯移动；战场右键敌方单位锁定攻击；M 后左键强制移动（包括敌人旁边的地面），右键/Esc 取消，M 后小地图左键也只移动英雄。小地图左键点击或按住拖拽实时移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
-                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格回到英雄。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
+                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 或点击顶部“目标”跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格或“回中”回到英雄。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">
