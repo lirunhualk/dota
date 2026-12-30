@@ -564,11 +564,7 @@ const drawCombatVisuals = (
   context:CanvasRenderingContext2D, visuals:readonly CombatVisual[], time:number,
   camera:Camera, viewport:Viewport,
 ) => {
-  // Preserve chronological drawing within each layer. Actual player-related
-  // settled tracers paint after the ordinary fight so another ally's arrow
-  // cannot hide their outline; no new visual event or persistent overlay.
-  for(let layer=0;layer<2;layer++)for(const visual of visuals){
-    if(Number(!!visual.playerRelation)!==layer)continue;
+  for(const visual of visuals){
     const age=time-visual.start;
     if(age<0||age>visual.duration)continue;
     const progress=visualProgress(visual,time),fade=1-progress;
@@ -621,17 +617,7 @@ const drawCombatVisuals = (
       if(ray){
         const head=worldToScreen(ray.head,camera,viewport),tail=worldToScreen(ray.tail,camera,viewport);
         line(from,to,visual.kind==="beam"?visual.radius*1.15:2,ray.alpha*.30);
-        const width=visual.kind==="beam"?7:Math.max(2,visual.radius*.85);
-        if(visual.playerRelation&&length>1){
-          // A narrow pale outline, plus the actual launch point, explicitly
-          // distinguishes this trace without changing its team-color core,
-          // settled endpoint or original fade/duration. No synthetic flight.
-          context.strokeStyle=visual.playerRelation==="outgoing"?"#e4fff0":"#ffe2d9";
-          line(tail,head,width+5,ray.alpha*.9);
-          ring(from,Math.min(13,Math.max(10,visual.radius+3)),ray.alpha*.85,2);
-          context.strokeStyle=visual.color;
-        }
-        line(tail,head,width,ray.alpha*.86);
+        line(tail,head,visual.kind==="beam"?7:Math.max(2,visual.radius*.85),ray.alpha*.86);
         const tip=Math.min(18,length*.3),wing=Math.max(3,visual.radius);
         if(length>1){
           const base={x:head.x-dx*tip,y:head.y-dy*tip};
