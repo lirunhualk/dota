@@ -88,7 +88,7 @@ const normalize = (value: Vec2): Vec2 => {
 const clamp = (value: number, minimum: number, maximum: number): number =>
   Math.max(minimum, Math.min(maximum, value));
 
-const clampPosition = (position: Vec2): Vec2 => ({
+export const clampPosition = (position: Vec2): Vec2 => ({
   x: clamp(position.x, 24, MAP_WIDTH - 24),
   y: clamp(position.y, 24, MAP_HEIGHT - 24),
 });

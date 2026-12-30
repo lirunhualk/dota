@@ -1,7 +1,8 @@
 import {damagePopupColor,damagePopupDisplay,damagePopupLabel,type DamagePopup} from "./damage-popups";
-import {previewEnemyTowerThreat,previewPlayerAbility,previewPlayerAttack,type PlayerAbilityPreview,type PlayerAttackPreview} from "./engine";
+import {clampPosition,previewEnemyTowerThreat,previewPlayerAbility,previewPlayerAttack,type PlayerAbilityPreview,type PlayerAttackPreview} from "./engine";
 import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
 import {playerMeteorThreats} from "./player-danger";
+import {isAbilityAim} from "./player-input";
 import {
   CORE_POSITIONS,
   HERO_CLASSES,
@@ -740,7 +741,22 @@ const drawIntent = (
     }else if(target)targetMarker(target,true);
     else if(intent.mouseWorld)destinationMarker(intent.mouseWorld,true,true);
   }
-  if (intent.aiming && intent.aiming!=="attackMove" && intent.mouseWorld) {
+  if(intent.aiming==="moveTarget"){
+    const target=previewMoveAim(state,intent.mouseWorld);
+    if(target){
+      const screen=worldToScreen(target,camera,viewport);
+      context.save();context.strokeStyle="#76e6df";context.fillStyle="#a9f2eb";context.lineWidth=2;
+      context.beginPath();context.arc(screen.x,screen.y,12,0,Math.PI*2);
+      for(let i=0;i<4;i++){
+        const angle=i*Math.PI/2;
+        context.moveTo(screen.x+Math.cos(angle)*9,screen.y+Math.sin(angle)*9);
+        context.lineTo(screen.x+Math.cos(angle)*17,screen.y+Math.sin(angle)*17);
+      }
+      context.stroke();context.font="700 11px sans-serif";context.textAlign="center";
+      context.fillText("移动目标 M",screen.x,screen.y+26);context.restore();
+    }
+  }
+  if (isAbilityAim(intent.aiming) && intent.mouseWorld) {
     const preview = previewAbilityAtPoint(state, intent.aiming, intent.mouseWorld);
     if (!preview) return;
     const color = preview.valid ? "#a8edbf" : "#ff8978";
@@ -1112,7 +1128,8 @@ export interface PlayerInspectionSelection {
 export function playerInspectionSelection(state:GameState,point:Vec2|null,aim:AimMode|null):PlayerInspectionSelection|null{
   const hero=state.heroes.find(h=>h.id===state.playerHeroId);
   if(!hero?.alive||state.status!=="playing")return null;
-  if(aim&&aim!=="attackMove"&&HERO_CLASSES[hero.heroClass].abilities[aim].targetMode==="unit"){
+  if(aim==="moveTarget")return null;
+  if(isAbilityAim(aim)&&HERO_CLASSES[hero.heroClass].abilities[aim].targetMode==="unit"){
     if(!point)return null;
     const preview=previewAbilityAtPoint(state,aim,point);
     const target=preview?.targetId?[...state.heroes,...state.creeps].find(e=>e.id===preview.targetId&&e.alive&&e.team!==hero.team):undefined;
@@ -1126,4 +1143,12 @@ export function playerInspectionSelection(state:GameState,point:Vec2|null,aim:Ai
   const target=activeId?[...state.heroes,...state.creeps,...state.towers,...state.cores]
     .find(e=>e.id===activeId&&e.alive&&e.team!==hero.team):undefined;
   return target?{target,source:"order"}:null;
+}
+
+/** The explicit pure-ground move cursor previews exactly the native
+ * destination clamp, not an enemy selection halo or a new movement rule. */
+export function previewMoveAim(state:GameState,point:Vec2|null):Vec2|null{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(!hero?.alive||state.status!=="playing"||!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return null;
+  return clampPosition(point);
 }
