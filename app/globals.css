@@ -1714,6 +1714,16 @@ button {
   .player-effect {padding:3px 4px;font-size:8px;}
 }
 
+/* Current ownership is visible even when the compact HUD hides inventory
+   slots or the hero is outside the purchase radius. Read-only, not buttons. */
+.shop-owned-inventory {margin:0 0 14px;padding:8px 10px;background:rgba(228,188,98,.045);border:1px solid rgba(228,188,98,.2);border-radius:9px 2px 9px 2px;}
+.shop-owned-inventory h3 {margin:0 0 6px;color:#e2cf9d;font-size:12px;font-weight:650;}
+.shop-owned-slots {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;}
+.shop-owned-slot {display:grid;place-items:center;min-width:0;min-height:29px;padding:4px 2px;border:1px solid var(--line);border-radius:5px;font-size:11px;text-align:center;overflow-wrap:anywhere;color:#8f9c91;}
+.shop-owned-slot.filled {color:#e2cf9d;background:#272317;border-color:rgba(228,188,98,.27);}
+.shop-card .shop-owned-count {color:#e2cf9d;font-size:10px;}
+@media(max-width:600px){.shop-owned-slots {grid-template-columns:repeat(3,minmax(0,1fr));}}
+
 /* Read-only purchase projections stay inside the card, never under its buy
    button, including the compact single-column shop. */
 .shop-item-details { min-width:0; }
