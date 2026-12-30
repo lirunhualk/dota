@@ -306,6 +306,56 @@ const drawTerrain = (
   }
 };
 
+// Only one viewport-sized opaque static layer per real canvas. Moving
+// cameras use the original renderer directly; a stationary camera earns a
+// cache after two identical frames, avoiding allocations while edge-panning.
+const MAX_TERRAIN_CACHE_PIXELS=4*1024*1024;
+interface TerrainCache {
+  x:number;y:number;width:number;height:number;pixelWidth:number;pixelHeight:number;
+  stableFrames:number;valid:boolean;buffer:HTMLCanvasElement|null;
+  scaleX:number;scaleY:number;
+}
+const terrainCaches=new WeakMap<CanvasRenderingContext2D,TerrainCache>();
+function drawTerrainLayer(context:CanvasRenderingContext2D,camera:Camera,viewport:Viewport):void{
+  const {width:pixelWidth,height:pixelHeight}=context.canvas;
+  if(typeof document==="undefined"||pixelWidth<=0||pixelHeight<=0||pixelWidth*pixelHeight>MAX_TERRAIN_CACHE_PIXELS){
+    terrainCaches.delete(context);drawTerrain(context,camera,viewport);return;
+  }
+  let cache=terrainCaches.get(context);
+  if(!cache){
+    cache={x:camera.x,y:camera.y,width:viewport.width,height:viewport.height,pixelWidth,pixelHeight,
+      stableFrames:0,valid:false,buffer:null,scaleX:0,scaleY:0};
+    terrainCaches.set(context,cache);drawTerrain(context,camera,viewport);return;
+  }
+  if(cache.x!==camera.x||cache.y!==camera.y||cache.width!==viewport.width||cache.height!==viewport.height||
+    cache.pixelWidth!==pixelWidth||cache.pixelHeight!==pixelHeight){
+    cache.x=camera.x;cache.y=camera.y;cache.width=viewport.width;cache.height=viewport.height;
+    cache.pixelWidth=pixelWidth;cache.pixelHeight=pixelHeight;cache.stableFrames=0;cache.valid=false;
+    drawTerrain(context,camera,viewport);return;
+  }
+  if(cache.stableFrames<2){cache.stableFrames++;drawTerrain(context,camera,viewport);return;}
+  const transform=context.getTransform();
+  // The production canvas uses an integer-origin DPR scale. Any unexpected
+  // transform falls back rather than changing rasterization or resolution.
+  if(transform.b!==0||transform.c!==0||transform.e!==0||transform.f!==0||transform.a<=0||transform.d<=0){
+    cache.valid=false;drawTerrain(context,camera,viewport);return;
+  }
+  if(!cache.valid||cache.scaleX!==transform.a||cache.scaleY!==transform.d){
+    cache.buffer??=document.createElement("canvas");
+    if(cache.buffer.width!==pixelWidth)cache.buffer.width=pixelWidth;
+    if(cache.buffer.height!==pixelHeight)cache.buffer.height=pixelHeight;
+    const layer=cache.buffer.getContext("2d");
+    if(!layer){drawTerrain(context,camera,viewport);return;}
+    layer.setTransform(transform.a,0,0,transform.d,0,0);
+    layer.clearRect(0,0,viewport.width,viewport.height);
+    drawTerrain(layer,camera,viewport);
+    cache.scaleX=transform.a;cache.scaleY=transform.d;cache.valid=true;
+  }
+  // Copy at exact backing resolution, without filtering/scaling; all dynamic
+  // world objects, effects and command guides still render on top every frame.
+  context.save();context.setTransform(1,0,0,1,0,0);context.drawImage(cache.buffer!,0,0);context.restore();
+}
+
 const drawCore = (
   context: CanvasRenderingContext2D,
   core: CoreState,
@@ -827,7 +877,7 @@ export const renderBattle = (
   intent: RenderIntent,
 ) => {
   context.clearRect(0, 0, viewport.width, viewport.height);
-  drawTerrain(context, camera, viewport);
+  drawTerrainLayer(context, camera, viewport);
   drawTowerDanger(context,state,camera,viewport,intent);
   for (const core of state.cores) drawCore(context, core, camera, viewport);
   for (const tower of state.towers)
