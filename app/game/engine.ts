@@ -1563,6 +1563,30 @@ export function previewPlayerAbility(
   };
 }
 
+/** Current hit geometry for instantaneous player area/ray skills only.
+ * This never settles damage, reveals a future position or predicts a
+ * delayed effect. The HUD additionally filters against actual visible
+ * canvas centers; rendering does not call this per frame. */
+export type InstantAbilityTarget={id:EntityId;kind:"hero"|"creep";position:Vec2};
+export function currentInstantAbilityTargets(
+  state:GameState,slot:AbilitySlot,preview:PlayerAbilityPreview|null,
+):InstantAbilityTarget[]|null{
+  const hero=playerHero(state);
+  if(!hero?.alive||state.status!=="playing"||!preview?.valid||!preview.position)return null;
+  const ability=HERO_CLASSES[hero.heroClass].abilities[slot];
+  let targets: Array<HeroState|CreepState>;
+  if(hero.heroClass==="ranger"&&slot==="Q"){
+    if(!preview.beamEnd)return null;
+    const end=preview.beamEnd;
+    targets=enemyUnits(state,hero.team).filter(enemy=>
+      pointToSegmentDistance(enemy.position,hero.position,end)<=ability.radius+enemy.radius);
+  }else if((hero.heroClass==="guardian"&&(slot==="Q"||slot==="R"))||
+           ((hero.heroClass==="ranger"||hero.heroClass==="arcanist")&&slot==="W")){
+    targets=enemiesInRadius(state,hero.team,preview.position,ability.radius);
+  }else return null;
+  return targets.map(enemy=>({id:enemy.id,kind:enemy.kind,position:cloneVec(enemy.position)}));
+}
+
 const executeAbility = (
   state: GameState,
   hero: HeroState,
