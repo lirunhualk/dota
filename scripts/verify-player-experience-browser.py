@@ -59,7 +59,20 @@ def scenario(b,url,w,h,baseline,smooth):
         for v in [1,2,.5]:
             speed.tap();expect(speed).to_contain_text("×"+str(v));assert snap()["tick"]==pre["tick"];assert check(snap())==preDisplay
         if not baseline:
-            before=snap();cue.tap();after=snap();assert before["player"]==after["player"] and before["order"]==after["order"] and before["tick"]==after["tick"]
+            # Real Chromium fat-finger adjustment formerly targeted the
+            # adjacent H button even when elementFromPoint hit the XP strip.
+            p.evaluate("""window.r65input=[];for(const n of ['pointerdown','pointerup','mousedown','mouseup','click'])window.addEventListener(n,e=>{if(e.isTrusted)window.r65input.push({n,strip:!!e.target.closest('[data-testid=player-experience]'),hold:!!e.target.closest('[data-testid=hold-position]')})},true)""")
+            before=snap();cue.tap();after=snap();p.wait_for_timeout(180);late=snap();inputs=p.evaluate("window.r65input")
+            assert before["player"]==after["player"]==late["player"] and before["order"]==after["order"]==late["order"] and before["tick"]==after["tick"]==late["tick"],(inputs,before["order"],after["order"],late["order"])
+            assert any(x["n"]=="pointerdown" and x["strip"] for x in inputs) and not any(x["hold"] for x in inputs),inputs
+            # Genuine adjacent H tap still executes its native hold command.
+            for _ in range(40):
+                if snap()["player"]["alive"]:break
+                tick(snap()["tick"]+30)
+            assert snap()["player"]["alive"],"actual player never respawned for adjacent-H check"
+            p.get_by_test_id("hold-position").tap();assert snap()["order"]["type"]=="hold"
+            assert any(x["n"]=="pointerdown" and x["hold"] for x in p.evaluate("window.r65input"))
+            print(json.dumps({"PASSIVE_STRIP_TRUSTED_TAP":True,"viewport":[w,h],"smooth":smooth,"input":inputs,"orderUnchanged":True,"realAdjacentHStillWorks":True}),flush=True)
         assert not errors,errors
         print(json.dumps({"viewport":[w,h],"baseline":baseline,"smooth":smooth,"partialExperience":partial,"actualLevelUps":up,"lastLevel":own(snap())["level"],"currentBarPercent":preDisplay[1],"nativeDeath":first_death,"pauseAndSpeedPreserved":True,"readOnly":True,"pageErrors":errors},ensure_ascii=False),flush=True)
     finally:ctx.close()

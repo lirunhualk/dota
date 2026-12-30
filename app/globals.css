@@ -718,6 +718,7 @@ button {
   min-width: 0;
   gap: 6px;
   height: 10px;
+  touch-action: manipulation;
 }
 
 .experience-progress > b {

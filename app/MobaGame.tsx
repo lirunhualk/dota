@@ -2067,7 +2067,12 @@ export function MobaGame() {
               })}
             </div>
             <div>
-              <div className="experience-progress" data-testid="player-experience">
+              {/* Chromium may retarget a touch on a tiny passive strip to
+                  a nearby real command button. Keep this strip its own
+                  harmless touch/click target, without issuing a game order. */}
+              <div className="experience-progress" data-testid="player-experience"
+                onPointerDown={event=>{if(event.pointerType==="touch")event.preventDefault();}}
+                onClick={event=>event.stopPropagation()}>
                 <b data-testid="player-experience-label">{experience.label}</b>
                 <div className="experience-track" role="progressbar" aria-label={experience.label}
                   aria-valuemin={0} aria-valuenow={experience.value} aria-valuemax={experience.maximum}
