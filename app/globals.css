@@ -951,6 +951,34 @@ button {
   font-size: 12px;
 }
 
+.match-exit-controls {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.match-exit-warning {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #85564d;
+  border-radius: 8px;
+  background: rgba(99, 35, 26, 0.18);
+}
+.match-exit-warning p {
+  margin: 0 0 8px;
+  color: #ffcfbf;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.match-exit-warning > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.match-exit-danger {
+  color: #ffbcae;
+  border-color: #b36153;
+}
 .help-grid,
 .shop-grid {
   display: grid;
