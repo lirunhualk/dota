@@ -1,4 +1,4 @@
-name: Temporary R49 one-shot touch recenter full verification
+name: Temporary R49 actual 390 hit diagnostic
 on:
   push:
     branches:
@@ -38,95 +38,24 @@ jobs:
           test -x "$CHROMIUM"
           "$CHROMIUM" --version
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
-        run: |
-          command -v xvfb-run
-          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
-          import os
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-              ctx=browser.new_context(viewport={"width":1368,"height":912})
-              a=ctx.new_page()
-              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
-              b=ctx.new_page()
-              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
-              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              ctx.close();browser.close()
-          PY
-      - name: Native tests, lint, typecheck and production build
-        run: |
-          npm test
-          npm run lint
-          npx --no-install tsc --noEmit
-          npm run build
-      - name: Confirm every native engine and gameplay rule is unchanged
-        run: |
-          git diff --exit-code HEAD^ HEAD -- app/game
-      - name: Original both-viewport browser regression and targeted actual cues
-        id: candidate_browser
-        continue-on-error: true
+      - name: Compare exact parent and candidate actual mobile hit targets
         run: |
           set -euo pipefail
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r49-candidate-server.log" 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3165/ >/dev/null
-          timeout 180s python -u scripts/verify-touch-recenter-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-touch-stop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-touch-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-observed-enemy-actions-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-touch-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-ability-readiness-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-item-effect-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-forced-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 150s python -u scripts/verify-unit-skill-inspection-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 120s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-focus-edge-restore-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 360s python -u scripts/verify-player-meteor-warning-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pointer-unlock-race-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --headed
-          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r49-scoreboard"
-          timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-attack-aim-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-damage-popups-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-          timeout 180s python -u scripts/verify-player-aim-lifecycle-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-      - name: Exact R47 parent actual touch recenter gap
-        if: always() && steps.candidate_browser.outcome != 'skipped'
-        env:
-          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
-        run: |
-          set -euo pipefail
-          cp scripts/verify-touch-recenter-browser.py "$RUNNER_TEMP/verify-touch-recenter-browser.py"
-          git checkout --detach '38c61f5b4c04094880bc0e673c6fde2e39c70ccd'
-          test "$(git rev-parse HEAD^{tree})" = '154c1ade707497ead44e25ad4a58669db92f7858'
+          cat <<'B64' | base64 -d > "$RUNNER_TEMP/r49-hit.py"
+          aW1wb3J0IGFyZ3BhcnNlLGpzb24sbWF0aApmcm9tIHBsYXl3cmlnaHQuc3luY19hcGkgaW1wb3J0IHN5bmNfcGxheXdyaWdodCxleHBlY3QKCmRlZiBwcm9iZShicm93c2VyLHVybCxsYWJlbCk6CiAgICBwYWdlPWJyb3dzZXIubmV3X3BhZ2Uodmlld3BvcnQ9eyd3aWR0aCc6MzkwLCdoZWlnaHQnOjg0NH0saGFzX3RvdWNoPVRydWUpCiAgICB0cnk6CiAgICAgICAgcGFnZS5nb3RvKHVybCx3YWl0X3VudGlsPSduZXR3b3JraWRsZScpO3BhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ2hlcm8tcmFuZ2VyJykudGFwKCk7cGFnZS5nZXRfYnlfdGVzdF9pZCgnc3RhcnQtZ2FtZScpLnRhcCgpO3BhZ2Uud2FpdF9mb3JfZnVuY3Rpb24oJ3dpbmRvdy5fX1RSSUxBTkVfVEVTVF9fLnNuYXBzaG90KCk/LnBsYXllcicpO3BhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ3BhdXNlLXRvZ2dsZScpLnRhcCgpO2V4cGVjdChwYWdlLmdldF9ieV90ZXN0X2lkKCdwYXVzZS10b2dnbGUnKSkudG9fY29udGFpbl90ZXh0KCfnu6fnu60nKQogICAgICAgIG1tPXBhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ21pbmltYXAnKQogICAgICAgIGRlZiB0YXAoeCx5KToKICAgICAgICAgICAgYj1tbS5ib3VuZGluZ19ib3goKTtwYWdlLnRvdWNoc2NyZWVuLnRhcChiWyd4J10rYlsnd2lkdGgnXSp4LzMyMDAsYlsneSddK2JbJ2hlaWdodCddKnkvMjIwMCk7cGFnZS53YWl0X2Zvcl90aW1lb3V0KDE1MCkKICAgICAgICBwYWdlLmdldF9ieV90ZXN0X2lkKCdtb3ZlLXRhcmdldC10b2dn
+          bGUnKS50YXAoKTt0YXAoMTg1MCwxMTAwKTtwYWdlLmV2YWx1YXRlKCd3aW5kb3cuX19UUklMQU5FX1RFU1RfXy5hZHZhbmNlU2Vjb25kcygzKScpO3BhZ2Uud2FpdF9mb3JfdGltZW91dCgxNTApCiAgICAgICAgcGFnZS5nZXRfYnlfdGVzdF9pZCgnYWJpbGl0eS1RJykudGFwKCk7ZXhwZWN0KHBhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ3RhcmdldGluZy1zdGF0dXMnKSkudG9fY29udGFpbl90ZXh0KCfotK/po47nrq0nKTt0YXAoMjU1MCw0MzApCiAgICAgICAgcmVzdWx0PXBhZ2UuZXZhbHVhdGUoJycnKCk9Pntjb25zdCByZWN0PWU9Pntjb25zdCByPWUuZ2V0Qm91bmRpbmdDbGllbnRSZWN0KCk7cmV0dXJuIHt4OnIueCx5OnIueSx3OnIud2lkdGgsaDpyLmhlaWdodH19O2NvbnN0IGNvbnRyb2xzPVsuLi5kb2N1bWVudC5xdWVyeVNlbGVjdG9yQWxsKCcucXVpY2stY29udHJvbHMgYnV0dG9uLC5zY29yZWJvYXJkLXRvZ2dsZScpXS5tYXAoZT0+e2NvbnN0IHI9cmVjdChlKSxoaXQ9ZG9jdW1lbnQuZWxlbWVudEZyb21Qb2ludChyLngrci53LzIsci55K3IuaC8yKTtyZXR1cm4ge25hbWU6ZS5kYXRhc2V0LnRlc3RpZHx8ZS5nZXRBdHRyaWJ1dGUoJ2FyaWEtbGFiZWwnKSxyZWN0OnIsaGl0OmhpdD8uZGF0YXNldD8udGVzdGlkfHxoaXQ/LmNsYXNzTmFtZXx8aGl0Py50YWdOYW1lLGhpdFRleHQ6aGl0Py50ZXh0Q29udGVudCxhY3R1YWxIaXQ6aGl0Py5jbG9zZXN0KCdidXR0b24nKT09PWV9fSk7Y29uc3Qgb3ZlcmxheXM9Wy4u
+          LmRvY3VtZW50LnF1ZXJ5U2VsZWN0b3JBbGwoJy5wYXVzZS1iYW5uZXIsLnRhcmdldGluZy1iYW5uZXIsLnF1aWNrLWNvbnRyb2xzLC50b3BiYXInKV0ubWFwKGU9Pih7Y2xhc3M6ZS5jbGFzc05hbWUscmVjdDpyZWN0KGUpLHBvaW50ZXJFdmVudHM6Z2V0Q29tcHV0ZWRTdHlsZShlKS5wb2ludGVyRXZlbnRzLHRleHQ6ZS50ZXh0Q29udGVudH0pKTtyZXR1cm4ge2NvbnRyb2xzLG92ZXJsYXlzfX0nJycpCiAgICAgICAgcHJpbnQoanNvbi5kdW1wcyh7J2xhYmVsJzpsYWJlbCwqKnJlc3VsdH0sZW5zdXJlX2FzY2lpPUZhbHNlKSxmbHVzaD1UcnVlKQogICAgZmluYWxseTpwYWdlLmNsb3NlKCkKaWYgX19uYW1lX189PSdfX21haW5fXyc6CiAgICBwPWFyZ3BhcnNlLkFyZ3VtZW50UGFyc2VyKCk7cC5hZGRfYXJndW1lbnQoJy0tY2FuZGlkYXRlJyxyZXF1aXJlZD1UcnVlKTtwLmFkZF9hcmd1bWVudCgnLS1wYXJlbnQnLHJlcXVpcmVkPVRydWUpO3AuYWRkX2FyZ3VtZW50KCctLWNocm9taXVtJyxyZXF1aXJlZD1UcnVlKTthPXAucGFyc2VfYXJncygpCiAgICB3aXRoIHN5bmNfcGxheXdyaWdodCgpIGFzIHBsOgogICAgICAgIGI9cGwuY2hyb21pdW0ubGF1bmNoKGV4ZWN1dGFibGVfcGF0aD1hLmNocm9taXVtLGhlYWRsZXNzPVRydWUsYXJncz1bJy0tbm8tc2FuZGJveCcsJy0tZGlzYWJsZS1kZXYtc2htLXVzYWdlJ10pCiAgICAgICAgdHJ5OnByb2JlKGIsYS5wYXJlbnQsJ2V4YWN0IHBhcmVudCcpO3Byb2JlKGIsYS5jYW5k
+          aWRhdGUsJ2V4YWN0IGNhbmRpZGF0ZScpCiAgICAgICAgZmluYWxseTpiLmNsb3NlKCkK
+          B64
+          test "$(git hash-object "$RUNNER_TEMP/r49-hit.py")" = '8d1a2d9e15979f895f69045d1b85c728d1ca6368'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r47-parent-server.log" 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3166/ >/dev/null
-          timeout 180s python -u "$RUNNER_TEMP/verify-touch-recenter-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
-          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
-      - name: Require candidate original and targeted browser success
-        if: always()
-        env:
-          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
-        run: test "$BROWSER_OUTCOME" = success
+          git worktree add --detach "$RUNNER_TEMP/r49-parent" '38c61f5b4c04094880bc0e673c6fde2e39c70ccd'
+          test "$(git -C "$RUNNER_TEMP/r49-parent" rev-parse HEAD^{tree})" = '154c1ade707497ead44e25ad4a58669db92f7858'
+          (cd "$RUNNER_TEMP/r49-parent" && npm ci --no-audit --no-fund && npm run build)
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r49-candidate.log" 2>&1 &
+          candidate=$!
+          (cd "$RUNNER_TEMP/r49-parent" && exec npm run start -- -H 127.0.0.1 -p 3166) > "$RUNNER_TEMP/r49-parent.log" 2>&1 &
+          parent=$!
+          trap 'kill "$candidate" "$parent" 2>/dev/null || true' EXIT
+          for port in 3165 3166; do for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break; sleep 1; done; curl -fsS "http://127.0.0.1:$port/" >/dev/null; done
+          timeout 120s python -u "$RUNNER_TEMP/r49-hit.py" --candidate http://127.0.0.1:3165/ --parent http://127.0.0.1:3166/ --chromium "$CHROMIUM"
