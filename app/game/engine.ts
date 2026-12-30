@@ -342,7 +342,7 @@ const nearestEntity = <T extends TargetableEntity>(
   return nearest;
 };
 
-const effectiveMoveSpeed = (
+export const effectiveMoveSpeed = (
   baseMoveSpeed: number,
   statuses: StatusEffect[],
 ): number => {
@@ -354,7 +354,7 @@ const effectiveMoveSpeed = (
   return baseMoveSpeed * multiplier;
 };
 
-const effectiveAttackInterval = (
+export const effectiveAttackInterval = (
   baseInterval: number,
   statuses: StatusEffect[],
 ): number => {
