@@ -31,9 +31,13 @@ def scenario(b,url,w,h,dpr):
             p.mouse.move(w*.43-4,h*.40);p.mouse.move(w*.43,h*.40);p.wait_for_timeout(180)
         toggle(True);low=read(1.35);assert snapshot_fields(snap())==before
         toggle(False);restored=read(2);assert snapshot_fields(snap())==before
+        expected=p.evaluate("""dpr=>[2,1.35].map(cap=>{const e=document.createElement("canvas"),ctx=e.getContext("2d"),s=Math.min(dpr,cap);ctx.setTransform(s,0,0,s,0,0);const a=ctx.getTransform();return [a.a,a.d]})""",dpr)
+        # Compare to the browser's own exact representation of the requested
+        # transform, not Python decimal equality (canvas uses float precision).
         for a,l,r in zip(sharp,low,restored):
             assert a["css"]==l["css"]==r["css"] and a["backing"]==r["backing"]
-            assert a["scale"]==r["scale"]==[min(dpr,2)]*2 and l["scale"]==[min(dpr,1.35)]*2
+            print("ACTUAL_TRANSFORM",w,h,dpr,expected,a["scale"],l["scale"],r["scale"],flush=True)
+            assert a["scale"]==r["scale"]==expected[0] and l["scale"]==expected[1]
             # Restoring same sharp density on a frozen scene reproduces exactly the same pixels.
             assert a["image"]==r["image"],("sharp render round trip",w,h,dpr,a["colors"],r["colors"])
             assert all(x[3]==255 for x in l["colors"]) and len({tuple(x) for x in l["colors"]})>=2
