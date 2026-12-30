@@ -68,6 +68,7 @@ import {isAbilityAim,panelShortcutCloses,shouldCancelPlayerAim} from "./game/pla
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {nextWavePreview} from "./game/wave-preview";
+import {playerExperienceReadout} from "./player-experience";
 import {effectSeconds,effectShield,playerEffectSummaries} from "./game/player-effects";
 import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import {collectObservedHeroActions,observedHeroAction,pruneObservedHeroActions,type ObservedHeroAction} from "./game/observed-actions";
@@ -127,6 +128,9 @@ interface TestBridge {
       health: number;
       mana: number;
       gold: number;
+      level: number;
+      xp: number;
+      xpToNext: number;
       alive: boolean;
       statuses: StatusEffect[];
       stats: HeroStats;
@@ -1362,6 +1366,9 @@ export function MobaGame() {
                 health: currentPlayer.health,
                 mana: currentPlayer.mana,
                 gold: currentPlayer.gold,
+                level: currentPlayer.level,
+                xp: currentPlayer.xp,
+                xpToNext: currentPlayer.xpToNext,
                 alive: currentPlayer.alive,
                 statuses: currentPlayer.statuses.map(status=>({...status})),
                 stats: {...currentPlayer.stats},
@@ -1745,6 +1752,7 @@ export function MobaGame() {
     return null;
   }
 
+  const experience = playerExperienceReadout(player);
   const verdantCore = state.cores.find((core) => core.team === "verdant");
   const emberCore = state.cores.find((core) => core.team === "ember");
   const abilitySlots = ["Q", "W", "E", "R"] as const;
@@ -2059,10 +2067,13 @@ export function MobaGame() {
               })}
             </div>
             <div>
-              <div className="experience-track" title="当前等级经验">
-                <span
-                  style={{ width: `${percent(player.xp, player.xpToNext)}%` }}
-                />
+              <div className="experience-progress" data-testid="player-experience">
+                <b data-testid="player-experience-label">{experience.label}</b>
+                <div className="experience-track" role="progressbar" aria-label={experience.label}
+                  aria-valuemin={0} aria-valuenow={experience.value} aria-valuemax={experience.maximum}
+                  aria-valuetext={experience.maxed?"满级":experience.label} title={experience.label}>
+                  <span style={{width:`${experience.percent}%`}} />
+                </div>
               </div>
               <div className="command-hint">
                 <span>
