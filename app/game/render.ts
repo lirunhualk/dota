@@ -1,6 +1,6 @@
 import {damagePopupColor,damagePopupDisplay,damagePopupLabel,type DamagePopup} from "./damage-popups";
 import {previewEnemyTowerThreat,previewPlayerAbility,previewPlayerAttack,type PlayerAbilityPreview,type PlayerAttackPreview} from "./engine";
-import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
+import { impactIntersectsPlayerTrace, settledTracerGeometry, tracerSourceRingRadius, tracerStrokeWidth, visualProgress, type CombatVisual } from "./combat-visuals";
 import {playerMeteorThreats} from "./player-danger";
 import {
   CORE_POSITIONS,
@@ -564,7 +564,16 @@ const drawCombatVisuals = (
   context:CanvasRenderingContext2D, visuals:readonly CombatVisual[], time:number,
   camera:Camera, viewport:Viewport,
 ) => {
-  for(const visual of visuals){
+  // Preserve chronological drawing within each layer. Actual player-related
+  // settled tracers paint after the ordinary fight; defer only original
+  // impact flashes whose actual ring would intersect that emphasis, so an
+  // ally's real damage endpoint is not hidden. Every visual draws once.
+  const playerTraces=visuals.filter(v=>v.playerRelation);
+  const deferredImpacts=new Set(playerTraces.length?visuals.filter(v=>
+    v.kind==="impact"&&playerTraces.some(trace=>impactIntersectsPlayerTrace(v,trace,time))):[]);
+  for(let layer=0;layer<3;layer++)for(const visual of visuals){
+    const visualLayer=deferredImpacts.has(visual)?2:Number(!!visual.playerRelation);
+    if(visualLayer!==layer)continue;
     const age=time-visual.start;
     if(age<0||age>visual.duration)continue;
     const progress=visualProgress(visual,time),fade=1-progress;
@@ -617,7 +626,17 @@ const drawCombatVisuals = (
       if(ray){
         const head=worldToScreen(ray.head,camera,viewport),tail=worldToScreen(ray.tail,camera,viewport);
         line(from,to,visual.kind==="beam"?visual.radius*1.15:2,ray.alpha*.30);
-        line(tail,head,visual.kind==="beam"?7:Math.max(2,visual.radius*.85),ray.alpha*.86);
+        const width=tracerStrokeWidth(visual);
+        if(visual.playerRelation&&length>1){
+          // A narrow pale outline, plus the actual launch point, explicitly
+          // distinguishes this trace without changing its team-color core,
+          // settled endpoint or original fade/duration. No synthetic flight.
+          context.strokeStyle=visual.playerRelation==="outgoing"?"#e4fff0":"#ffe2d9";
+          line(tail,head,width+5,ray.alpha*.9);
+          ring(from,tracerSourceRingRadius(visual),ray.alpha*.85,2);
+          context.strokeStyle=visual.color;
+        }
+        line(tail,head,width,ray.alpha*.86);
         const tip=Math.min(18,length*.3),wing=Math.max(3,visual.radius);
         if(length>1){
           const base={x:head.x-dx*tip,y:head.y-dy*tip};
