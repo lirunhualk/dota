@@ -1,4 +1,4 @@
-name: Temporary R38 actual old aim startup diagnostic
+name: Temporary R38 explicit forced ground movement verification
 on:
   push:
     branches:
@@ -8,18 +8,18 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '20eafa4e448a200244f8a54ef510234e3c9501bf'
+          ref: '29ffbed8651ff347a0c629aff58a5fe055f96e75'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '20eafa4e448a200244f8a54ef510234e3c9501bf'
-          test "$(git rev-parse HEAD^{tree})" = 'e3e1489426b93c807c16718ea7b504c3797fc927'
+          test "$(git rev-parse HEAD)" = '29ffbed8651ff347a0c629aff58a5fe055f96e75'
+          test "$(git rev-parse HEAD^{tree})" = '70639a4622723cc1fcb15f9a114b500cca23b63d'
           test "$(git rev-parse HEAD^)" = 'd7b60baa59ca4a1ec0050d6b9e9b83bf83800656'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -38,22 +38,101 @@ jobs:
           test -x "$CHROMIUM"
           "$CHROMIUM" --version
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Exact candidate and parent real native pointer release diagnostics
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Native tests, lint, typecheck and production build
+        run: |
+          npm test
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Confirm engine rules unchanged; only shared clamp export and UI aim type
+        run: |
+          git diff --exit-code HEAD^ HEAD -- app/game/config.ts
+          python - <<'PY'
+          import subprocess
+          def old(path):return subprocess.check_output(["git","show","HEAD^:"+path])
+          engine=old("app/game/engine.ts")
+          assert engine.count(b"const clampPosition = (position: Vec2): Vec2 => ({")==1
+          assert open("app/game/engine.ts","rb").read()==engine.replace(b"const clampPosition = (position: Vec2): Vec2 => ({",b"export const clampPosition = (position: Vec2): Vec2 => ({")
+          types=old("app/game/types.ts")
+          assert types.count(b'export type AimMode = AbilitySlot | "attackMove";')==1
+          assert open("app/game/types.ts","rb").read()==types.replace(b'export type AimMode = AbilitySlot | "attackMove";',b'export type AimMode = AbilitySlot | "attackMove" | "moveTarget";')
+          print("exact native engine function bodies and rules unchanged; shared pure clamp export and UI type only")
+          PY
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: true
         run: |
           set -euo pipefail
-          echo 'aW1wb3J0IGFyZ3BhcnNlLGpzb24KZnJvbSBwbGF5d3JpZ2h0LnN5bmNfYXBpIGltcG9ydCBzeW5jX3BsYXl3cmlnaHQsZXhwZWN0CnA9YXJncGFyc2UuQXJndW1lbnRQYXJzZXIoKTtwLmFkZF9hcmd1bWVudCgiLS11cmwiLHJlcXVpcmVkPVRydWUpO3AuYWRkX2FyZ3VtZW50KCItLWNocm9taXVtIixyZXF1aXJlZD1UcnVlKTthPXAucGFyc2VfYXJncygpCndpdGggc3luY19wbGF5d3JpZ2h0KCkgYXMgcGw6CiAgICBmb3IgdyxoLG1vZGUgaW4gWygxMzY4LDkxMiwicSIpLCgxMDI0LDc2OCwiYSIpXSozOgogICAgICAgIGI9cGwuY2hyb21pdW0ubGF1bmNoKGV4ZWN1dGFibGVfcGF0aD1hLmNocm9taXVtLGhlYWRsZXNzPVRydWUsYXJncz1bIi0tbm8tc2FuZGJveCIsIi0tZGlzYWJsZS1kZXYtc2htLXVzYWdlIl0pCiAgICAgICAgcGFnZT1iLm5ld19wYWdlKHZpZXdwb3J0PXsid2lkdGgiOncsImhlaWdodCI6aH0pO2Vycm9ycz1bXTtwYWdlLm9uKCJwYWdlZXJyb3IiLGxhbWJkYSBlOmVycm9ycy5hcHBlbmQoc3RyKGUpKSkKICAgICAgICB0cnk6CiAgICAgICAgICAgIHBhZ2UuZ290byhhLnVybCx3YWl0X3VudGlsPSJuZXR3b3JraWRsZSIpO3BhZ2UuZ2V0X2J5X3Rlc3RfaWQoImhlcm8tcmFuZ2VyIikuY2xpY2soKTtwYWdlLmdldF9ieV90ZXN0X2lkKCJzdGFydC1nYW1lIikuY2xpY2soKQogICAgICAgICAgICBwYWdlLndhaXRfZm9yX2Z1bmN0aW9uKCJ3aW5kb3cuX19UUklMQU5FX1RFU1RfXy5zbmFwc2hvdCgpPy5wb2ludGVyTG9ja2VkIikKICAgICAgICAgICAgcGFnZS5rZXlib2FyZC5wcmVzcygicCIpO2V4cGVjdChwYWdlLmdldF9ieV90ZXN0X2lkKCJwYXVzZS10b2dnbGUiKSkudG9fY29udGFpbl90ZXh0KCLnu6fnu60iKQogICAgICAgICAgICBwYWdlLmV2YWx1YXRlKCIiIigpID0+IHsKICAgICAgICAgICAgICB3aW5kb3cuX19zdGFydFRyYWNlPVtdOwogICAgICAgICAgICAgIGNvbnN0IGxvZz0obixlKT0+e2NvbnN0IHM9d2luZG93Ll9fVFJJTEFORV9URVNUX18uc25hcHNob3QoKTt3aW5kb3cuX19zdGFydFRyYWNlLnB1c2goe24sdGltZTpwZXJmb3JtYW5jZS5ub3coKSxuYXRpdmU6ISFkb2N1bWVudC5wb2ludGVyTG9ja0VsZW1lbnQsY2FjaGVkOnMucG9pbnRlckxvY2tlZCxjdXJzb3I6cy5jdXJzb3IsYWJpbGl0eTohIXMuYWJpbGl0eUFpbSxhdHRhY2s6ISFzLmF0dGFja0FpbSwKICAgICAgICAgICAgICAgIGV2dDplP3t4OmUuY2xpZW50WCx5OmUuY2xpZW50WSxkeDplLm1vdmVtZW50WCxkeTplLm1vdmVtZW50WSx0cnVzdGVkOmUuaXNUcnVzdGVkfTpudWxsfSl9OwogICAgICAgICAgICAgIGZvcihjb25zdCBuIG9mIFsicG9pbnRlcmxvY2tjaGFuZ2UiLCJtb3VzZW1vdmUiLCJtb3VzZW91dCJdKWRvY3VtZW50LmFkZEV2ZW50TGlzdGVuZXIobixlPT5sb2cobixlKSxmYWxzZSk7CiAgICAgICAgICAgICAgd2luZG93Ll9fbG9nU3RhcnQ9bG9nOwogICAgICAgICAgICB9IiIiKQogICAgICAgICAgICBwYWdlLmtleWJvYXJkLnByZXNzKCJFc2NhcGUiKQogICAgICAgICAgICBwYWdlLndhaXRfZm9yX2Z1bmN0aW9uKCJkb2N1bWVudC5wb2ludGVyTG9ja0VsZW1lbnQ9PT1udWxsIikKICAgICAgICAgICAgcGFnZS5ldmFsdWF0ZSgid2luZG93Ll9fbG9nU3RhcnQoJ25hdGl2ZS13YWl0JyxudWxsKSIpCiAgICAgICAgICAgIHBhZ2UubW91c2UubW92ZSh3LzIsaC8yKTtwYWdlLmV2YWx1YXRlKCJ3aW5kb3cuX19sb2dTdGFydCgnYWZ0ZXItb3JpZ2luYWwtbW92ZScsbnVsbCkiKQogICAgICAgICAgICBwYWdlLmdldF9ieV90ZXN0X2lkKCJiYXR0bGUtY2FudmFzIikuZm9jdXMoKTtwYWdlLmtleWJvYXJkLnByZXNzKG1vZGUpCiAgICAgICAgICAgIGV4cGVjdChwYWdlLmdldF9ieV90ZXN0X2lkKCJ0YXJnZXRpbmctc3RhdHVzIikpLnRvX2JlX3Zpc2libGUoKQogICAgICAgICAgICBwYWdlLndhaXRfZm9yX3RpbWVvdXQoMzAwKTtwYWdlLmV2YWx1YXRlKCJ3aW5kb3cuX19sb2dTdGFydCgnb3JpZ2luYWwtcG9zdC1haW0nLG51bGwpIikKICAgICAgICAgICAgb3JpZ2luYWw9cGFnZS5ldmFsdWF0ZSgid2luZG93Ll9fVFJJTEFORV9URVNUX18uc25hcHNob3QoKSIpCiAgICAgICAgICAgICMgQSByZWFsIGRpc3RpbmN0IG5vbi1lZGdlIG1vdmUgYWZ0ZXIgYm90aCBsb2NrIHN0YXRlcyBhZ3JlZS4KICAgICAgICAgICAgIyBObyBjb21tYW5kIGluamVjdGlvbiwgbm8gc3ludGhldGljIGV2ZW50LCBubyB0aW1pbmcgdGhyZXNob2xkIGNoYW5nZS4KICAgICAgICAgICAgcGFnZS53YWl0X2Zvcl9mdW5jdGlvbigiZG9jdW1lbnQucG9pbnRlckxvY2tFbGVtZW50PT09bnVsbCAmJiAhd2luZG93Ll9fVFJJTEFORV9URVNUX18uc25hcHNob3QoKS5wb2ludGVyTG9ja2VkIikKICAgICAgICAgICAgcGFnZS5tb3VzZS5tb3ZlKHcqLjQyLGgqLjQ0KTtwYWdlLm1vdXNlLm1vdmUody8yLGgvMikKICAgICAgICAgICAgcGFnZS53YWl0X2Zvcl90aW1lb3V0KDMwMCk7cGFnZS5ldmFsdWF0ZSgid2luZG93Ll9fbG9nU3RhcnQoJ2FjdHVhbC1tb3ZlLWFmdGVyLWNhY2hlJyxudWxsKSIpCiAgICAgICAgICAgIHJlY292ZXJlZD1wYWdlLmV2YWx1YXRlKCJ3aW5kb3cuX19UUklMQU5FX1RFU1RfXy5zbmFwc2hvdCgpIikKICAgICAgICAgICAgcHJpbnQoanNvbi5kdW1wcyh7InZpZXdwb3J0IjpbdyxoXSwibW9kZSI6bW9kZSwib3JpZ2luYWxQcmV2aWV3Ijpib29sKG9yaWdpbmFsWyJhYmlsaXR5QWltIl0gb3Igb3JpZ2luYWxbImF0dGFja0FpbSJdKSwib3JpZ2luYWxDdXJzb3IiOm9yaWdpbmFsWyJjdXJzb3IiXSwicmVjb3ZlcmVkUHJldmlldyI6Ym9vbChyZWNvdmVyZWRbImFiaWxpdHlBaW0iXSBvciByZWNvdmVyZWRbImF0dGFja0FpbSJdKSwidHJhY2UiOnBhZ2UuZXZhbHVhdGUoIndpbmRvdy5fX3N0YXJ0VHJhY2UiKSwicGFnZUVycm9ycyI6ZXJyb3JzfSksZmx1c2g9VHJ1ZSkKICAgICAgICBmaW5hbGx5OmIuY2xvc2UoKQo=' | base64 -d > "$RUNNER_TEMP/r38-diagnostic.py"
-          test "$(git hash-object "$RUNNER_TEMP/r38-diagnostic.py")" = 'c2926b460a51216b6eb670728a3dc74344429448'
-          for source in '20eafa4e448a200244f8a54ef510234e3c9501bf' 'd7b60baa59ca4a1ec0050d6b9e9b83bf83800656'; do
-            git checkout --detach "$source"
-            echo "Exact source $(git rev-parse HEAD) $(git rev-parse HEAD^{tree})"
-            npm run build
-            port=3168
-            npm run start -- -H 127.0.0.1 -p "$port" > "$RUNNER_TEMP/focus-$source.log" 2>&1 &
-            server=$!
-            trap 'kill "$server" 2>/dev/null || true' EXIT
-            for i in $(seq 1 60); do curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break; sleep 1; done
-            curl -fsS "http://127.0.0.1:$port/" >/dev/null
-            timeout 120s python -u "$RUNNER_TEMP/r38-diagnostic.py" --url "http://127.0.0.1:$port/" --chromium "$CHROMIUM"
-            kill "$server" 2>/dev/null || true
-            fuser -k "$port/tcp" || true
-          done
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r38-candidate-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3165/ >/dev/null
+          timeout 240s python -u scripts/verify-forced-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 150s python -u scripts/verify-unit-skill-inspection-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 120s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-focus-edge-restore-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 360s python -u scripts/verify-player-meteor-warning-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pointer-unlock-race-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --headed
+          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r38-scoreboard"
+          timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-attack-aim-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-damage-popups-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-aim-lifecycle-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Exact R36 parent actual ordinary enemy selection and M no-op
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify-forced-move-browser.py "$RUNNER_TEMP/verify-forced-move-browser.py"
+          cp scripts/verify-player-aim-lifecycle-browser.py "$RUNNER_TEMP/verify-player-aim-lifecycle-browser.py"
+          git checkout --detach 'd7b60baa59ca4a1ec0050d6b9e9b83bf83800656'
+          test "$(git rev-parse HEAD^{tree})" = '5875c1174dd112a8302c2420ea91c4b922106e7d'
+          npm run build
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r36-parent-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3166/ >/dev/null
+          timeout 240s python -u "$RUNNER_TEMP/verify-forced-move-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          timeout 180s python -u "$RUNNER_TEMP/verify-player-aim-lifecycle-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"
+          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
+      - name: Require candidate original and targeted browser success
+        if: always()
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: test "$BROWSER_OUTCOME" = success
