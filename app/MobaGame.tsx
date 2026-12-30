@@ -16,6 +16,8 @@ import {
 import {
   buyItem,
   previewPlayerPurchase,
+  previewPlayerItemEffect,
+  type PlayerItemEffect,
   previewPlayerShop,
   returnPlayerToShop,
   castAbility,
@@ -70,6 +72,7 @@ import type {
   GameState,
   HeroClass,
   HeroState,
+  HeroStats,
   ShopItemId,
   StatusEffect,
   Team,
@@ -118,6 +121,8 @@ interface TestBridge {
       gold: number;
       alive: boolean;
       statuses: StatusEffect[];
+      stats: HeroStats;
+      inventory: ShopItemId[];
     } | null;
   } | null;
   advanceSeconds: (seconds: number, includeEvents?:boolean) => void|GameEvent[];
@@ -252,6 +257,34 @@ function TargetInspectionPanel({info,paused}:{info:TargetInspection;paused:boole
       (view.canAttackNow?"当前一击可补刀":"一击可补刀，"+(view.inRange?`等普攻 ${view.cooldown.toFixed(1)} 秒`:"需进入射程")):
       !view.inRange?"射程外 · 需接近":view.cooldown>0?`普攻冷却 ${view.cooldown.toFixed(1)} 秒`:"普攻可用 · 以实际命中为准")}</div>}
   </aside>;
+}
+
+const SHOP_EFFECT_LABELS: Partial<Record<keyof HeroStats,string>>={
+  maxHealth:"生命上限",maxMana:"法力上限",attackDamage:"攻击",armor:"护甲",
+  moveSpeed:"移速",attackInterval:"攻击间隔",spellPower:"技能强度",lifeSteal:"吸血",
+};
+const shopNumber=(value:number)=>value>0&&value<.005?"<0.01":Number(value.toFixed(2)).toString();
+const shopStatNumber=(key:keyof HeroStats,value:number):string=>
+  key==="lifeSteal"?`${shopNumber(value*100)}%`:key==="attackInterval"?`${value.toFixed(2)}秒`:shopNumber(value);
+function ShopItemEffect({itemId,effect}:{itemId:ShopItemId;effect:PlayerItemEffect|null}){
+  if(!effect)return null;
+  const item=SHOP_ITEMS[itemId],eligible=effect.eligibility.ok;
+  const keys=(Object.keys(SHOP_EFFECT_LABELS) as (keyof HeroStats)[]).filter(k=>effect.statsBefore[k]!==effect.statsAfter[k]);
+  const healing=effect.kind==="heal";
+  return <div className="shop-effect" data-testid={`item-effect-${itemId}`} data-eligible={eligible} data-effective-heal={healing?effect.healthGain:undefined}>
+    <span className="shop-effect-caption">{eligible?(healing?"购买后":"购买后 · 基础属性"):"若购买 · 当前不可购买"}</span>
+    {healing?<span className={effect.healthGain===0?"shop-effect-waste":"shop-effect-value"}>
+      {effect.healthGain===0?`满血 · 实际回复 0（仍耗${item.cost}金）`:`实际回复 ${shopNumber(effect.healthGain)} / ${item.consumableAmount??0} 生命`}
+    </span>:<>
+      {keys.map(k=><span className="shop-effect-value" data-stat={k} data-before={effect.statsBefore[k]} data-after={effect.statsAfter[k]} key={k}>
+        {SHOP_EFFECT_LABELS[k]} {shopStatNumber(k,effect.statsBefore[k])} → {shopStatNumber(k,effect.statsAfter[k])}
+      </span>)}
+      {effect.healthGain>0&&<span className="shop-effect-value">当前生命 +{shopNumber(effect.healthGain)}</span>}
+      {effect.manaGain>0&&<span className="shop-effect-value">当前法力 +{shopNumber(effect.manaGain)}</span>}
+      {item.bonuses.attackSpeed!==undefined&&effect.statsBefore.attackInterval===effect.statsAfter.attackInterval&&<span className="shop-effect-caption">装备攻击间隔已达下限</span>}
+      <span className="shop-effect-caption">不含临时效果</span>
+    </>}
+  </div>;
 }
 
 const formatTime = (seconds: number): string => {
@@ -1067,6 +1100,8 @@ export function MobaGame() {
                 gold: currentPlayer.gold,
                 alive: currentPlayer.alive,
                 statuses: currentPlayer.statuses.map(status=>({...status})),
+                stats: {...currentPlayer.stats},
+                inventory: [...currentPlayer.inventory],
               }
             : null,
         };
@@ -1761,13 +1796,15 @@ export function MobaGame() {
                   >
                 ).map(([itemId, item]) => {
                   const eligibility=previewPlayerPurchase(state,itemId);
+                  const effect=previewPlayerItemEffect(state,itemId);
                   return <article className="shop-card" key={itemId}>
                     <div className="item-glyph" aria-hidden="true">
                       {ITEM_GLYPHS[itemId]}
                     </div>
-                    <div>
+                    <div className="shop-item-details">
                       <h3>{item.name}</h3>
                       <p>{item.description}</p>
+                      <ShopItemEffect itemId={itemId} effect={effect}/>
                     </div>
                     <button
                       type="button"
