@@ -1,4 +1,4 @@
-name: Temporary R47 actual touch stop baseline
+name: Temporary R47 native stop touch full verification
 on:
   push:
     branches:
@@ -10,17 +10,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
-      - name: Checkout exact R46 baseline (no workflow changes)
+      - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'c0c2b338cea4ff83076692faa4e7d1ff9ee4d8be'
+          ref: '38c61f5b4c04094880bc0e673c6fde2e39c70ccd'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'c0c2b338cea4ff83076692faa4e7d1ff9ee4d8be'
-          test "$(git rev-parse HEAD^{tree})" = 'f473621831c89341788109ce8c4218744700fd90'
-          test "$(git rev-parse HEAD^)" = '7fc0436a2a39c6bdbc773a30425cd7c26cf11765'
+          test "$(git rev-parse HEAD)" = '38c61f5b4c04094880bc0e673c6fde2e39c70ccd'
+          test "$(git rev-parse HEAD^{tree})" = '154c1ade707497ead44e25ad4a58669db92f7858'
+          test "$(git rev-parse HEAD^)" = 'c0c2b338cea4ff83076692faa4e7d1ff9ee4d8be'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -38,28 +38,94 @@ jobs:
           test -x "$CHROMIUM"
           "$CHROMIUM" --version
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Actual trusted touch hold versus physical S baseline
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Native tests, lint, typecheck and production build
+        run: |
+          npm test
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Confirm every native engine and gameplay rule is unchanged
+        run: |
+          git diff --exit-code HEAD^ HEAD -- app/game
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: true
         run: |
           set -euo pipefail
-          cat <<'B64' | base64 -d > "$RUNNER_TEMP/r47-stop.py"
-          IiIiQWN0dWFsIG5hdHVyYWwgY29tYmF0OiBzdG9wcGluZyBpcyBuZWl0aGVyIGhvbGQgbm9yIGEgbmV3IG1vdmUuIFRvdWNoLW9ubHkgUyBhZnRlciBmaXh0dXJlIHNldHVwLiIiIgppbXBvcnQgYXJncGFyc2UsanNvbixtYXRoCmZyb20gcGxheXdyaWdodC5zeW5jX2FwaSBpbXBvcnQgc3luY19wbGF5d3JpZ2h0LGV4cGVjdAoKZGVmIHNjZW5hcmlvKGJyb3dzZXIsdXJsLHcsaCxiYXNlbGluZSk6CiAgICBwYWdlPWJyb3dzZXIubmV3X3BhZ2Uodmlld3BvcnQ9eyd3aWR0aCc6MTM2OCwnaGVpZ2h0Jzo5MTJ9LGhhc190b3VjaD1UcnVlKTtlcnJvcnM9W107cGFnZS5vbigncGFnZWVycm9yJyxsYW1iZGEgZTplcnJvcnMuYXBwZW5kKHN0cihlKSkpCiAgICB0cnk6CiAgICAgICAgcGFnZS5nb3RvKHVybCx3YWl0X3VudGlsPSduZXR3b3JraWRsZScpO3BhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ2hlcm8tcmFuZ2VyJykudGFwKCk7cGFnZS5nZXRfYnlfdGVzdF9pZCgnc3RhcnQtZ2FtZScpLnRhcCgpO3BhZ2Uud2FpdF9mb3JfZnVuY3Rpb24oJ3dpbmRvdy5fX1RSSUxBTkVfVEVTVF9fLnNuYXBzaG90KCk/LnBsYXllcicpO2Fzc2VydCBwYWdlLmV2YWx1YXRlKCdkb2N1bWVudC5wb2ludGVyTG9ja0VsZW1lbnQ9PT1udWxsJykKICAgICAgICBwYWdlLmdldF9ieV90ZXN0X2lkKCdwYXVzZS10b2dnbGUnKS50YXAoKTtleHBlY3QocGFnZS5nZXRfYnlfdGVzdF9pZCgncGF1c2UtdG9nZ2xlJykpLnRvX2NvbnRhaW5fdGV4dCgn57un57ut
-          JykKICAgICAgICBjYW09cGFnZS5nZXRfYnlfdGVzdF9pZCgnYmF0dGxlLWNhbnZhcycpO21tPXBhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ21pbmltYXAnKTtob2xkPXBhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ2hvbGQtcG9zaXRpb24nKTtzdG9wPXBhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ3N0b3AtY29tbWFuZCcpO2F0dGFjaz1wYWdlLmdldF9ieV90ZXN0X2lkKCdhdHRhY2stbW92ZS10b2dnbGUnKTttb3ZlPXBhZ2UuZ2V0X2J5X3Rlc3RfaWQoJ21vdmUtdGFyZ2V0LXRvZ2dsZScpO2Jhbm5lcj1wYWdlLmdldF9ieV90ZXN0X2lkKCd0YXJnZXRpbmctc3RhdHVzJyk7cT1wYWdlLmdldF9ieV90ZXN0X2lkKCdhYmlsaXR5LVEnKQogICAgICAgIGRlZiBzbmFwKCk6cmV0dXJuIHBhZ2UuZXZhbHVhdGUoJ3dpbmRvdy5fX1RSSUxBTkVfVEVTVF9fLnNuYXBzaG90KHRydWUpJykKICAgICAgICBodW1hbj0naGVyby12ZXJkYW50LTEtMScKICAgICAgICBkZWYgYWR2YW5jZSh0aWNrKToKICAgICAgICAgICAgbj10aWNrLXNuYXAoKVsndGljayddO2Fzc2VydCBuPj0wCiAgICAgICAgICAgIGV2ZW50cz1wYWdlLmV2YWx1YXRlKCduPT5uP3dpbmRvdy5fX1RSSUxBTkVfVEVTVF9fLmFkdmFuY2VTZWNvbmRzKG4vMzAsdHJ1ZSk6W10nLG4pO2Fzc2VydCBzbmFwKClbJ3RpY2snXT09dGljaztwYWdlLndhaXRfZm9yX3RpbWVvdXQoMTMwKTtyZXR1cm4gZXZlbnRzCiAgICAgICAgZGVmIG1hcHh5KHgseSk6CiAgICAgICAgICAgIGJveD1tbS5ib3VuZGlu
-          Z19ib3goKTthc3NlcnQgYm94O3JldHVybiAoYm94Wyd4J10rbWF0aC5mbG9vcih4LzMyMDAqYm94Wyd3aWR0aCddKy41KSxib3hbJ3knXSttYXRoLmZsb29yKHkvMjIwMCpib3hbJ2hlaWdodCddKy41KSkKICAgICAgICBkZWYgbWFwdGFwKHgseSk6cGFnZS50b3VjaHNjcmVlbi50YXAoKm1hcHh5KHgseSkpO3BhZ2Uud2FpdF9mb3JfdGltZW91dCgxNDApCiAgICAgICAgZGVmIHNjcmVlbih4LHkpOgogICAgICAgICAgICBzPXNuYXAoKTtyPWNhbS5ib3VuZGluZ19ib3goKTtwPShyWyd4J10rclsnd2lkdGgnXS8yK3gtc1snY2FtZXJhJ11bJ3gnXSxyWyd5J10rclsnaGVpZ2h0J10vMit5LXNbJ2NhbWVyYSddWyd5J10pO2Fzc2VydCBjYW0uZXZhbHVhdGUoJyhlLHApPT5kb2N1bWVudC5lbGVtZW50RnJvbVBvaW50KHBbMF0scFsxXSk9PT1lJyxwKSwocCxzWydjYW1lcmEnXSk7cmV0dXJuIHAKICAgICAgICBkZWYgZGlzdChhLGIpOnJldHVybiBtYXRoLmh5cG90KGFbJ3gnXS1iWyd4J10sYVsneSddLWJbJ3knXSkKICAgICAgICBkZWYgc2FtZV9jYW1lcmEoYSk6YXNzZXJ0IGRpc3Qoc25hcCgpWydjYW1lcmEnXSxhKTwyLChzbmFwKClbJ2NhbWVyYSddLGEpCiAgICAgICAgZGVmIGF0dGFja3MoZXZlbnRzKTpyZXR1cm4gW3ggZm9yIHggaW4gZXZlbnRzIGlmIHhbJ3R5cGUnXT09J2F0dGFjaycgYW5kIHguZ2V0KCdzb3VyY2VJZCcpPT1odW1hbl0KICAgICAgICAjIEZyb3plbiBSMzggbmF0dXJhbCBlbmNvdW50ZXI6IHVz
-          ZSByZWFsIGh5YnJpZCBtb3VzZSBzZXR1cCB0aGVuIHRvdWNoCiAgICAgICAgIyBIIGFuZCBzdWJzZXF1ZW50IGNvbW1hbmRzLiBObyBlbmdpbmUgc3RhdGUgaW5qZWN0aW9uLgogICAgICAgIGFkdmFuY2UoMzApO3BhZ2UubW91c2UuY2xpY2soKm1hcHh5KDE0NjAsMTE2MCksYnV0dG9uPSdyaWdodCcpO3BhZ2Uud2FpdF9mb3JfdGltZW91dCgxMDApO2Q9c25hcCgpWydvcmRlciddWydkZXN0aW5hdGlvbiddO2Fzc2VydCBhYnMoZFsneCddLTE0NTguODIzNTI5NDExNzY0Nik8MWUtNiBhbmQgYWJzKGRbJ3knXS0xMTYxLjk3MTgzMDk4NTkxNTQpPDFlLTYsZAogICAgICAgIGFkdmFuY2UoMjU1KTtob2xkLnRhcCgpO3BhZ2Uud2FpdF9mb3JfZnVuY3Rpb24oIndpbmRvdy5fX1RSSUxBTkVfVEVTVF9fLnNuYXBzaG90KCkub3JkZXIudHlwZT09PSdob2xkJyIpO3BvczA9c25hcCgpWydwbGF5ZXInXVsncG9zaXRpb24nXTtzaG90cz1hdHRhY2tzKGFkdmFuY2UoMjk0KSk7YXNzZXJ0IHNob3RzLCAnSCBtdXN0IGFjdHVhbGx5IGF0dGFjayBpbiB0aGUgbmF0dXJhbCBlbmNvdW50ZXInO2Fzc2VydCBzbmFwKClbJ3BsYXllciddWydwb3NpdGlvbiddPT1wb3MwCiAgICAgICAgcGFnZS5zZXRfdmlld3BvcnRfc2l6ZSh7J3dpZHRoJzp3LCdoZWlnaHQnOmh9KTtwYWdlLndhaXRfZm9yX3RpbWVvdXQoMTUwKTttYXB0YXAoMTcyNiw5ODkpCiAgICAgICAgcz1zbmFwKCk7dGFyZ2V0PW5leHQoeCBmb3IgeCBpbiBzWydhaVRhY3RpY3Mn
-          XSBpZiB4WydpZCddPT0naGVyby1lbWJlci0zLTgnKTthc3NlcnQgdGFyZ2V0WydhbGl2ZSddO3JhbmdlXz1zWydwbGF5ZXInXVsnc3RhdHMnXVsnYXR0YWNrUmFuZ2UnXSsyNSt0YXJnZXRbJ3JhZGl1cyddO2Fzc2VydCBkaXN0KHNbJ3BsYXllciddWydwb3NpdGlvbiddLHRhcmdldFsncG9zaXRpb24nXSk8PXJhbmdlXywoc1sncGxheWVyJ11bJ3Bvc2l0aW9uJ10sdGFyZ2V0LHJhbmdlXykKICAgICAgICAjIEEgdG91Y2ggdGFyZ2V0IHNlbGVjdGlvbiBpc3N1ZXMgYWN0dWFsIGF0dGFjaywgdGhlbiBRIGFybXMgd2l0aG91dAogICAgICAgICMgY2FzdGluZy4gVGhlIGluZGVwZW5kZW50IFMgYWN0aW9uIG11c3Qgc3RvcCBib3RoIHB1cnN1aXQgYW5kIGFpbS4KICAgICAgICBwb2ludD1zY3JlZW4oMTcyNiw5ODkpO2F0dGFjay50YXAoKTtleHBlY3QoYmFubmVyKS50b19jb250YWluX3RleHQoJ+aUu+WHu+enu+WKqCBBJyk7cGFnZS50b3VjaHNjcmVlbi50YXAoKnBvaW50KTtwYWdlLndhaXRfZm9yX3RpbWVvdXQoMTQwKTthc3NlcnQgc25hcCgpWydvcmRlciddWyd0eXBlJ109PSdhdHRhY2snIGFuZCBzbmFwKClbJ29yZGVyJ11bJ3RhcmdldElkJ109PXRhcmdldFsnaWQnXTtleHBlY3QoYmFubmVyKS50b19oYXZlX2NvdW50KDApCiAgICAgICAgcS50YXAoKTtleHBlY3QoYmFubmVyKS50b19jb250YWluX3RleHQoJ+i0r+mjjueurScpO2JlZm9yZT1zbmFwKCk7cGFnZS5ldmFsdWF0ZSgid2luZG93LnN0b3BJbnB1dHM9
-          W107Zm9yKGNvbnN0IG5hbWUgb2YgWydwb2ludGVyZG93bicsJ3RvdWNoc3RhcnQnLCdjbGljaycsJ2tleWRvd24nXSlkb2N1bWVudC5hZGRFdmVudExpc3RlbmVyKG5hbWUsZT0+e2lmKGUuaXNUcnVzdGVkKXdpbmRvdy5zdG9wSW5wdXRzLnB1c2goW25hbWUsZS5wb2ludGVyVHlwZXx8JycsZS50YXJnZXQ/LmRhdGFzZXQ/LnRlc3RpZHx8JycsZS5rZXl8fCcnXSk7fSx0cnVlKSIpCiAgICAgICAgaWYgYmFzZWxpbmU6CiAgICAgICAgICAgIGV4cGVjdChzdG9wKS50b19oYXZlX2NvdW50KDApCiAgICAgICAgICAgICMgQSB0YXAgb24gdGhlIG9sZCBkZXNrdG9wIFMgaGludCBvciBtb2JpbGUgY29tbWFuZCBhcmVhIGNhbm5vdAogICAgICAgICAgICAjIHN0b3AgdGhlIGhlcm87IG9ubHkgdGhlIGV4aXN0aW5nIHBoeXNpY2FsIGtleWJvYXJkIFMgY2FuLgogICAgICAgICAgICBoaW50PXBhZ2UubG9jYXRvcignLmNvbW1hbmQtaGludCA+IHNwYW4nKS5maWx0ZXIoaGFzX3RleHQ9J+WBnOatoicpCiAgICAgICAgICAgIGlmIGhpbnQuaXNfdmlzaWJsZSgpOmhpbnQudGFwKCk7cGFnZS53YWl0X2Zvcl90aW1lb3V0KDE0MCk7YXNzZXJ0IHNuYXAoKVsnb3JkZXInXT09YmVmb3JlWydvcmRlciddO2V4cGVjdChiYW5uZXIpLnRvX2NvbnRhaW5fdGV4dCgn6LSv6aOO566tJykKICAgICAgICAgICAgY2FudmFzPWNhbTtjYW52YXMuZm9jdXMoKTtwYWdlLmtleWJvYXJkLnByZXNzKCdzJykKICAgICAgICBlbHNlOgogICAgICAgICAg
-          ICBleHBlY3Qoc3RvcCkudG9fYmVfdmlzaWJsZSgpO2V4cGVjdChzdG9wKS50b19iZV9lbmFibGVkKCk7YnV0dG9ucz1bYXR0YWNrLG1vdmUsaG9sZCxzdG9wLCpbcGFnZS5nZXRfYnlfdGVzdF9pZCgnYWJpbGl0eS0nK2spIGZvciBrIGluICdRV0VSJ11dO2JveGVzPVtlLmJvdW5kaW5nX2JveCgpIGZvciBlIGluIGJ1dHRvbnNdCiAgICAgICAgICAgIGZvciBidXR0b24sYiBpbiB6aXAoYnV0dG9ucyxib3hlcyk6CiAgICAgICAgICAgICAgICBhc3NlcnQgYiBhbmQgYlsneCddPj0wIGFuZCBiWyd5J10+PTAgYW5kIGJbJ3gnXStiWyd3aWR0aCddPD13KzEgYW5kIGJbJ3knXStiWydoZWlnaHQnXTw9aCsxLGIKICAgICAgICAgICAgICAgIGFzc2VydCBidXR0b24uZXZhbHVhdGUoJ2U9Pntjb25zdCByPWUuZ2V0Qm91bmRpbmdDbGllbnRSZWN0KCk7cmV0dXJuIGRvY3VtZW50LmVsZW1lbnRGcm9tUG9pbnQoci54K3Iud2lkdGgvMixyLnkrci5oZWlnaHQvMik/LmNsb3Nlc3QoImJ1dHRvbiIpPT09ZX0nKQogICAgICAgICAgICBmb3IgaSxhIGluIGVudW1lcmF0ZShib3hlcyk6CiAgICAgICAgICAgICAgICBmb3IgYiBpbiBib3hlc1s6aV06YXNzZXJ0IG5vdChtaW4oYVsneCddK2FbJ3dpZHRoJ10sYlsneCddK2JbJ3dpZHRoJ10pLW1heChhWyd4J10sYlsneCddKT4xIGFuZCBtaW4oYVsneSddK2FbJ2hlaWdodCddLGJbJ3knXStiWydoZWlnaHQnXSktbWF4KGFbJ3knXSxiWyd5J10pPjEpLChhLGIpCiAgICAgICAgICAgIGlm
-          IHc8PTYwMDphc3NlcnQgYm94ZXNbM11bJ2hlaWdodCddPj0zMCBhbmQgYm94ZXNbM11bJ3dpZHRoJ10+PTQwLGJveGVzWzNdCiAgICAgICAgICAgIHN0b3AudGFwKCkKICAgICAgICBleHBlY3QoYmFubmVyKS50b19oYXZlX2NvdW50KDApO2FmdGVyPXNuYXAoKTthc3NlcnQgYWZ0ZXJbJ29yZGVyJ109PXsndHlwZSc6J2lkbGUnfSBhbmQgYWZ0ZXJbJ3RpY2snXT09YmVmb3JlWyd0aWNrJ10gYW5kIGFmdGVyWydwbGF5ZXInXVsnbWFuYSddPT1iZWZvcmVbJ3BsYXllciddWydtYW5hJ10gYW5kIGFmdGVyWydwbGF5ZXInXVsncG9zaXRpb24nXT09YmVmb3JlWydwbGF5ZXInXVsncG9zaXRpb24nXTtzYW1lX2NhbWVyYShiZWZvcmVbJ2NhbWVyYSddKTthc3NlcnQgYWZ0ZXJbJ2FiaWxpdHlBaW0nXSBpcyBOb25lIGFuZCBhZnRlclsnYXR0YWNrQWltJ10gaXMgTm9uZQogICAgICAgICMgT2JzZXJ2ZSB0d28gZnVsbCBnYW1lIHNlY29uZHMgYXQgYWN0dWFsIG5hdGl2ZSBzaW11bGF0aW9uIHJhdGU6IHRoZQogICAgICAgICMgcGxheWVyIHJlbWFpbnMgaWRsZSwgd2l0aCBlbmVtaWVzIHdpdGhpbiBpdHMgb3JkaW5hcnkgcmVhY2guCiAgICAgICAgc3RvcHBlZD1hdHRhY2tzKGFkdmFuY2UoMzU0KSk7bGF0ZXI9c25hcCgpO2Fzc2VydCBub3Qgc3RvcHBlZCBhbmQgbGF0ZXJbJ3BsYXllciddWydhbGl2ZSddIGFuZCBsYXRlclsncGxheWVyJ11bJ3Bvc2l0aW9uJ109PWJlZm9yZVsncGxheWVyJ11bJ3Bvc2l0aW9uJ107YXNzZXJ0
-          IGxhdGVyWydvcmRlciddPT17J3R5cGUnOidpZGxlJ30KICAgICAgICBlbmVtaWVzPVt4IGZvciB4IGluIGxhdGVyWydhaVRhY3RpY3MnXStsYXRlclsnY3JlZXBUYWN0aWNzJ10gaWYgeFsndGVhbSddPT0nZW1iZXInIGFuZCB4WydhbGl2ZSddIGFuZCBkaXN0KGxhdGVyWydwbGF5ZXInXVsncG9zaXRpb24nXSx4Wydwb3NpdGlvbiddKTw9bGF0ZXJbJ3BsYXllciddWydzdGF0cyddWydhdHRhY2tSYW5nZSddKzI1K3hbJ3JhZGl1cyddXTthc3NlcnQgZW5lbWllcywnc3RvcCBmaXh0dXJlIG5vIGxlZ2FsIHJlYWNoYWJsZSBlbmVtaWVzJwogICAgICAgIGV2PXBhZ2UuZXZhbHVhdGUoJ3dpbmRvdy5zdG9wSW5wdXRzJyk7YXNzZXJ0IG5vdCBlcnJvcnMsZXJyb3JzCiAgICAgICAgaWYgYmFzZWxpbmU6CiAgICAgICAgICAgIGFzc2VydCBhbnkoeFswXT09J2tleWRvd24nIGFuZCB4WzNdLmxvd2VyKCk9PSdzJyBmb3IgeCBpbiBldikKICAgICAgICAgICAgcmV0dXJuIHsndmlld3BvcnQnOlt3LGhdLCdiYXNlbGluZSc6VHJ1ZSwnbmF0aXZlSG9sZEF0dGFja3MnOmxlbihzaG90cyksJ3RvdWNoU3RvcEFic2VudCc6VHJ1ZSwna2V5Ym9hcmRTdG9wcGVkJzpUcnVlLCdyZWFjaGFibGVFbmVtaWVzQWZ0ZXJTdG9wJzpsZW4oZW5lbWllcyksJ25vQXR0YWNrT3JUcmF2ZWwnOlRydWUsJ3BhZ2VFcnJvcnMnOmVycm9yc30KICAgICAgICBhc3NlcnQgYW55KHhbOjNdPT1bJ3BvaW50ZXJkb3duJywndG91Y2gnLCdzdG9wLWNvbW1hbmQn
-          XSBmb3IgeCBpbiBldiksZXYKICAgICAgICAjIFJlYWwgdG91Y2ggTSBtb3ZlbWVudCBzdGFydHMsIHRoZW4gYSB0b3VjaCBTIGFycmVzdHMgaXQgYXQgaXRzCiAgICAgICAgIyBwcmVzZW50IGxvY2F0aW9uLCByYXRoZXIgdGhhbiByZXBsYWNpbmcgaXQgd2l0aCBhbiBhcHByb3hpbWF0ZSBtb3ZlLgogICAgICAgIG1vdmUudGFwKCk7bWFwdGFwKDI0NSwxOTcwKTttb3Zpbmc9c25hcCgpO2Fzc2VydCBtb3ZpbmdbJ29yZGVyJ11bJ3R5cGUnXT09J21vdmUnO2FkdmFuY2UoMzYwKTt0cmF2ZWw9c25hcCgpO2Fzc2VydCBkaXN0KHRyYXZlbFsncGxheWVyJ11bJ3Bvc2l0aW9uJ10sbW92aW5nWydwbGF5ZXInXVsncG9zaXRpb24nXSk+MjAKICAgICAgICAjIEFybSBBIHdoaWxlIG1vdmluZzsgdG91Y2ggc3RvcCBjYW5jZWxzIHRoYXQgcGVuZGluZyBhaW0gYXMgd2VsbC4KICAgICAgICBhdHRhY2sudGFwKCk7ZXhwZWN0KGJhbm5lcikudG9fY29udGFpbl90ZXh0KCfmlLvlh7vnp7vliqggQScpO29sZD1zbmFwKCk7c3RvcC50YXAoKTtleHBlY3QoYmFubmVyKS50b19oYXZlX2NvdW50KDApO2Fzc2VydCBzbmFwKClbJ29yZGVyJ109PXsndHlwZSc6J2lkbGUnfTthZHZhbmNlKDM3MCk7YXNzZXJ0IHNuYXAoKVsncGxheWVyJ11bJ3Bvc2l0aW9uJ109PW9sZFsncGxheWVyJ11bJ3Bvc2l0aW9uJ10KICAgICAgICAjIEh5YnJpZCBtb3VzZSBjbGljayBhbmQgb3JpZ2luYWwga2V5Ym9hcmQgUyBib3RoIHJldXNlIHRoaXMgY29tbWFu
-          ZC4KICAgICAgICBtb3ZlLnRhcCgpO21hcHRhcCg3MDAsMTYwMCk7YXNzZXJ0IHNuYXAoKVsnb3JkZXInXVsndHlwZSddPT0nbW92ZSc7c3RvcC5jbGljaygpO2Fzc2VydCBzbmFwKClbJ29yZGVyJ109PXsndHlwZSc6J2lkbGUnfQogICAgICAgIG1vdmUudGFwKCk7bWFwdGFwKDYwMCwxNTAwKTthc3NlcnQgc25hcCgpWydvcmRlciddWyd0eXBlJ109PSdtb3ZlJztjYW0uZm9jdXMoKTtwYWdlLmtleWJvYXJkLnByZXNzKCdzJyk7YXNzZXJ0IHNuYXAoKVsnb3JkZXInXT09eyd0eXBlJzonaWRsZSd9CiAgICAgICAgYXNzZXJ0IG5vdCBlcnJvcnMsZXJyb3JzCiAgICAgICAgcmV0dXJuIHsndmlld3BvcnQnOlt3LGhdLCdiYXNlbGluZSc6RmFsc2UsJ25hdGl2ZUhvbGRBdHRhY2tzJzpsZW4oc2hvdHMpLCd0b3VjaFN0b3BwZWRBdHRhY2tBbmRRJzpUcnVlLCdyZWFjaGFibGVFbmVtaWVzQWZ0ZXJTdG9wJzpsZW4oZW5lbWllcyksJ25vQXR0YWNrT3JUcmF2ZWwnOlRydWUsJ3RvdWNoU3RvcHBlZE1vdmVBbmRBJzpUcnVlLCdtb3VzZUFuZEtleWJvYXJkU3RvcCc6VHJ1ZSwnc3RvcEJ1dHRvbkRpbWVuc2lvbnMnOltib3hlc1szXVsnd2lkdGgnXSxib3hlc1szXVsnaGVpZ2h0J11dLCdwYWdlRXJyb3JzJzplcnJvcnN9CiAgICBmaW5hbGx5OnBhZ2UuY2xvc2UoKQoKZGVmIG1haW4oKToKICAgIHA9YXJncGFyc2UuQXJndW1lbnRQYXJzZXIoKTtwLmFkZF9hcmd1bWVudCgnLS11cmwnLHJlcXVpcmVkPVRydWUpO3AuYWRkX2FyZ3Vt
-          ZW50KCctLWNocm9taXVtJyxyZXF1aXJlZD1UcnVlKTtwLmFkZF9hcmd1bWVudCgnLS1iYXNlbGluZScsYWN0aW9uPSdzdG9yZV90cnVlJyk7YT1wLnBhcnNlX2FyZ3MoKQogICAgd2l0aCBzeW5jX3BsYXl3cmlnaHQoKSBhcyBwbDoKICAgICAgICBiPXBsLmNocm9taXVtLmxhdW5jaChleGVjdXRhYmxlX3BhdGg9YS5jaHJvbWl1bSxoZWFkbGVzcz1UcnVlLGFyZ3M9WyctLW5vLXNhbmRib3gnLCctLWRpc2FibGUtZGV2LXNobS11c2FnZSddKQogICAgICAgIHRyeToKICAgICAgICAgICAgZm9yIHcsaCBpbiBbKDEzNjgsOTEyKSwoMTAyNCw3NjgpLCgzOTAsODQ0KV06cHJpbnQoanNvbi5kdW1wcyhzY2VuYXJpbyhiLGEudXJsLHcsaCxhLmJhc2VsaW5lKSxlbnN1cmVfYXNjaWk9RmFsc2UpLGZsdXNoPVRydWUpCiAgICAgICAgZmluYWxseTpiLmNsb3NlKCkKaWYgX19uYW1lX189PSdfX21haW5fXyc6bWFpbigpCg==
-          B64
-          test "$(git hash-object "$RUNNER_TEMP/r47-stop.py")" = '354d4c7533bc6de45e20aca3de5f17b9c62e5518'
-          npm run build
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r47-server.log" 2>&1 &
+          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r47-candidate-server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS http://127.0.0.1:3165/ >/dev/null
-          timeout 180s python -u "$RUNNER_TEMP/r47-stop.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 180s python -u scripts/verify-touch-stop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-observed-enemy-actions-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-ability-readiness-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-item-effect-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-forced-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 150s python -u scripts/verify-unit-skill-inspection-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 120s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-focus-edge-restore-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 360s python -u scripts/verify-player-meteor-warning-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pointer-unlock-race-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --headed
+          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r47-scoreboard"
+          timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-attack-aim-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-damage-popups-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-aim-lifecycle-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Exact R46 parent actual touch stop gap
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify-touch-stop-browser.py "$RUNNER_TEMP/verify-touch-stop-browser.py"
+          git checkout --detach 'c0c2b338cea4ff83076692faa4e7d1ff9ee4d8be'
+          test "$(git rev-parse HEAD^{tree})" = 'f473621831c89341788109ce8c4218744700fd90'
+          npm run build
+          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r46-parent-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:3166/ >/dev/null
+          timeout 180s python -u "$RUNNER_TEMP/verify-touch-stop-browser.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          if [ "$BROWSER_OUTCOME" = failure ]; then timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3166/ --chromium "$CHROMIUM"; fi
+      - name: Require candidate original and targeted browser success
+        if: always()
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: test "$BROWSER_OUTCOME" = success
