@@ -40,6 +40,7 @@ import {
   attackAimText,
   previewAttackAimAtPoint,
   previewAbilityAtPoint,
+  previewMoveAim,
   playerInspectionSelection,
   type PlayerInspectionSelection,
   type AttackAimGuide,
@@ -55,7 +56,7 @@ import { cameraForFrame, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeSc
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
 import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
-import {panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
+import {isAbilityAim,panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
@@ -106,6 +107,7 @@ interface TestBridge {
     inspection: TargetInspection | null;
     abilityAim: PlayerAbilityPreview | null;
     attackAim: AttackAimGuide | null;
+    moveAim: Vec2 | null;
     visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
     scoreboard: ScoreboardTeam[];
     damagePopups: {targetId:string;position:Vec2;direction:"outgoing"|"incoming";amount:number;label:string;packets:number;start:number;targetRadius:number;lane:number}[];
@@ -374,7 +376,7 @@ export function MobaGame() {
   const minimapDragRef=useRef(false);
   // A left gesture is classified on mouse-down, so changing aim while
   // dragging a camera cannot turn its eventual click into a hero order.
-  const minimapGestureRef=useRef<"camera"|"attackMove"|"cancelled"|null>(null);
+  const minimapGestureRef=useRef<"camera"|"attackMove"|"moveTarget"|"cancelled"|null>(null);
   const shopDialogRef = useRef<HTMLElement | null>(null);
   const helpDialogRef = useRef<HTMLElement | null>(null);
   const scoreboardDialogRef=useRef<HTMLElement|null>(null);
@@ -540,6 +542,16 @@ export function MobaGame() {
     canvasRef.current?.focus({preventScroll:true});
   },[notify]);
 
+  const beginMoveTarget=useCallback(()=>{
+    const state=stateRef.current,hero=getPlayer(state);
+    if(!state||state.status!=="playing"||!hero?.alive){notify("当前无法下达移动指令");return;}
+    minimapDragRef.current=false;
+    if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
+    aimingRef.current="moveTarget";setAiming("moveTarget");
+    setAttackAim(null);setAbilityAim(null);setInspection(null);
+    canvasRef.current?.focus({preventScroll:true});
+  },[notify]);
+
   const beginHold=useCallback(()=>{
     const state=stateRef.current;
     if(!state)return;
@@ -636,7 +648,7 @@ export function MobaGame() {
         if(rect)update({x:rect.width/2,y:rect.height/2},rect);
         canvasRef.current?.focus({preventScroll:true});
       }else{
-        if(wasLocked)setAiming(null);
+        if(wasLocked){aimingRef.current=null;setAiming(null);}
         clear();
       }
     };
@@ -830,7 +842,7 @@ export function MobaGame() {
           setGameState(snapshotForUi(state));
           setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current));
           const aim=aimingRef.current,point=mouseWorldRef.current;
-          setAbilityAim(!modalOpenRef.current&&aim&&aim!=="attackMove"&&point?previewAbilityAtPoint(state,aim,point):null);
+          setAbilityAim(!modalOpenRef.current&&isAbilityAim(aim)&&point?previewAbilityAtPoint(state,aim,point):null);
           setAttackAim(!modalOpenRef.current&&aim==="attackMove"?previewAttackAimAtPoint(state,point):null);
         }
       }
@@ -855,7 +867,7 @@ export function MobaGame() {
       if(key==="Escape"){pressedKeys.delete(" ");minimapDragRef.current=false;if(minimapGestureRef.current)minimapGestureRef.current="cancelled";}
       if(key==="Escape"&&pointerLockedRef.current){
         document.exitPointerLock();
-        setAiming(null);
+        aimingRef.current=null;setAiming(null);
         if(scoreboardOpen)setScoreboardOpen(false);
         else if(helpOpen)setHelpOpen(false);
         else if(shopOpen)setShopOpen(false);
@@ -881,9 +893,9 @@ export function MobaGame() {
         );
       if (isInteractive && key !== "Escape") return;
       if ((shopOpen || helpOpen || scoreboardOpen) && key !== "Escape") return;
-      if(key==="F"&&(event.ctrlKey||event.altKey||event.metaKey||event.isComposing))return;
+      if((key==="F"||key==="M")&&(event.ctrlKey||event.altKey||event.metaKey||event.isComposing))return;
       if (
-        ["Q", "W", "E", "R", "A", "B", "P", "S", "H", "T", "F", " ", "Escape"].includes(key) ||
+        ["Q", "W", "E", "R", "A", "M", "B", "P", "S", "H", "T", "F", " ", "Escape"].includes(key) ||
         key.startsWith("Arrow")
       ) {
         event.preventDefault();
@@ -896,7 +908,7 @@ export function MobaGame() {
         if (scoreboardOpen) setScoreboardOpen(false);
         else if (helpOpen) setHelpOpen(false);
         else if (shopOpen) setShopOpen(false);
-        else setAiming(null);
+        else {aimingRef.current=null;setAiming(null);}
         return;
       }
       if(key==="T"){openScoreboard();return;}
@@ -919,6 +931,7 @@ export function MobaGame() {
         setAiming(null);
         return;
       }
+      if(key==="M"){beginMoveTarget();return;}
       if(key==="A"){
         beginAttackMove();
         return;
@@ -965,7 +978,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [beginAbility, beginAttackMove, beginHold, helpOpen, openScoreboard, perform, screen, shopOpen, scoreboardOpen, notify]);
+  }, [beginAbility, beginAttackMove, beginMoveTarget, beginHold, helpOpen, openScoreboard, perform, screen, shopOpen, scoreboardOpen, notify]);
 
   useEffect(() => {
     const dialog = scoreboardOpen
@@ -1038,10 +1051,11 @@ export function MobaGame() {
           pointerLocked:pointerLockedRef.current,
           order:currentPlayer?{...currentPlayer.order,...(currentPlayer.order.destination?{destination:{...currentPlayer.order.destination}}:{})}:null,
           inspection:modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current),
-          abilityAim:!modalOpenRef.current&&aimingRef.current&&aimingRef.current!=="attackMove"&&mouseWorldRef.current
+          abilityAim:!modalOpenRef.current&&isAbilityAim(aimingRef.current)&&mouseWorldRef.current
             ?previewAbilityAtPoint(state,aimingRef.current,mouseWorldRef.current):null,
           attackAim:!modalOpenRef.current&&aimingRef.current==="attackMove"
             ?previewAttackAimAtPoint(state,mouseWorldRef.current):null,
+          moveAim:!modalOpenRef.current&&aimingRef.current==="moveTarget"?previewMoveAim(state,mouseWorldRef.current):null,
           visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
           scoreboard:buildScoreboard(state),
           damagePopups:damagePopupsRef.current.map(p=>({targetId:p.targetId,position:{...p.position},direction:p.direction,amount:p.amount,label:damagePopupLabel(p),packets:p.packets,start:p.start,targetRadius:p.targetRadius,lane:p.lane})),
@@ -1139,6 +1153,12 @@ export function MobaGame() {
     if (event.button !== 0 || !aimingRef.current) return;
 
     const slot = aimingRef.current;
+    if(slot==="moveTarget"){
+      if(perform(issueMove(state,position.world),"强制移动：地面目的地")){
+        aimingRef.current=null;setAiming(null);
+      }
+      return;
+    }
     if(slot==="attackMove"){
       const target=pickEnemy(state,position.world,32);
       const result=target?issueAttack(state,target.id):issueAttackMove(state,position.world);
@@ -1176,7 +1196,7 @@ export function MobaGame() {
     if(modalOpenRef.current||stateRef.current?.status!=="playing")return;
     canvasRef.current?.focus({preventScroll:true});
     if(event.button===0){
-      minimapGestureRef.current=aimingRef.current==="attackMove"?"attackMove":"camera";
+      minimapGestureRef.current=aimingRef.current==="attackMove"?"attackMove":aimingRef.current==="moveTarget"?"moveTarget":"camera";
       if(minimapGestureRef.current==="camera"){
         const destination=minimapDestination(event);
         if(destination){
@@ -1202,9 +1222,17 @@ export function MobaGame() {
     if(event.button!==0||modalOpenRef.current)return;
     const gesture=minimapGestureRef.current;
     minimapGestureRef.current=null;minimapDragRef.current=false;
-    if(gesture==="camera"||gesture==="cancelled"||(gesture==="attackMove"&&aimingRef.current!=="attackMove"))return;
+    if(gesture==="camera"||gesture==="cancelled"||(gesture==="attackMove"&&aimingRef.current!=="attackMove")||
+      (gesture==="moveTarget"&&aimingRef.current!=="moveTarget"))return;
     const destination=minimapDestination(event);
     if(!destination)return;
+    if(aimingRef.current==="moveTarget"&&stateRef.current){
+      if(perform(issueMove(stateRef.current,destination),"强制移动：小地图目的地")){
+        aimingRef.current=null;setAiming(null);
+      }
+      canvasRef.current?.focus({preventScroll:true});
+      return;
+    }
     if(aimingRef.current==="attackMove"&&stateRef.current){
       if(perform(issueAttackMove(stateRef.current,destination),"攻击移动：小地图目的地")){
         aimingRef.current=null;setAiming(null);
@@ -1328,7 +1356,7 @@ export function MobaGame() {
   const lastHit=recentPlayerHit(state);
   const playerEffects=playerEffectSummaries(state);
   const meteorThreats=playerMeteorThreats(state),meteorThreat=meteorThreats[0];
-  const unitAimActive=aiming!==null&&aiming!=="attackMove"&&HERO_CLASSES[player.heroClass].abilities[aiming].targetMode==="unit";
+  const unitAimActive=isAbilityAim(aiming)&&HERO_CLASSES[player.heroClass].abilities[aiming].targetMode==="unit";
   const playerStunned=heroStunRemaining(player)>0;
   const shopStatus=shopOpen?previewPlayerShop(state):null;
 
@@ -1422,7 +1450,7 @@ export function MobaGame() {
           </button>
         </div>
 
-        {inspection&&(unitAimActive===(inspection.source==="ability"))&&!shopOpen&&!helpOpen&&!scoreboardOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused}/>}
+        {inspection&&aiming!=="moveTarget"&&(unitAimActive===(inspection.source==="ability"))&&!shopOpen&&!helpOpen&&!scoreboardOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused}/>}
         {towerThreat&&!shopOpen&&!helpOpen&&!scoreboardOpen&&<div className={"tower-threat-alert"+(towerThreat.playerLocked?" locked":"")} data-testid="tower-threat-alert" role="status">
           {towerThreatText(towerThreat)}{towerThreat.playerLocked?" · 注意撤退":""}
         </div>}
@@ -1443,7 +1471,7 @@ export function MobaGame() {
         )}
         {player.alive && aiming && (
           <div className="targeting-banner" data-testid="targeting-status">
-            {aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
+            {aiming==="moveTarget"?"强制移动 M：左键地面/小地图":aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
             右键或 Esc 取消
             {aiming==="attackMove"&&attackAim&&(
               <span data-testid="attack-aim-readiness" data-status={attackAim.status}
@@ -1451,7 +1479,7 @@ export function MobaGame() {
                 {" · "}{attackAimText(attackAim)}
               </span>
             )}
-            {aiming!=="attackMove"&&abilityAim&&(
+            {isAbilityAim(aiming)&&abilityAim&&(
               <span data-testid="ability-aim-validity" className={abilityAim.valid?"aim-valid":"aim-invalid"}>
                 {abilityAim.valid?" · ✓ 可施放":` · × ${abilityAim.reason}`}
               </span>
@@ -1663,7 +1691,7 @@ export function MobaGame() {
         </output>
 
         {toast && <div className="toast">{toast}</div>}
-        {pointerLocked&&<span ref={virtualCursorRef} aria-hidden="true" className={`virtual-cursor${aiming?" targeting":""}`} data-testid="virtual-cursor"/>}
+        {pointerLocked&&<span ref={virtualCursorRef} aria-hidden="true" className={`virtual-cursor${aiming?" targeting":""}${aiming==="moveTarget"?" move-targeting":""}`} data-testid="virtual-cursor"/>}
 
         {scoreboardOpen&&state.status==="playing"&&(
           <div className="overlay" role="presentation">
@@ -1794,7 +1822,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>移动与攻击</b>
                   <span>
-                    右键地面或小地图纯移动；战场右键敌方单位锁定攻击；小地图左键点击或按住拖拽实时移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
+                    右键地面或小地图纯移动；战场右键敌方单位锁定攻击；M 后左键强制移动（包括敌人旁边的地面），右键/Esc 取消，M 后小地图左键也只移动英雄。小地图左键点击或按住拖拽实时移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
                     停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格回到英雄。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>

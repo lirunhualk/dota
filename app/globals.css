@@ -1435,6 +1435,7 @@ button {
   clip-path: polygon(45% 0,55% 0,55% 45%,100% 45%,100% 55%,55% 55%,55% 100%,45% 100%,45% 55%,0 55%,0 45%,45% 45%);
   margin: -11px 0 0 -11px;
 }
+.virtual-cursor.move-targeting { background: #76e6df; }
 .battle-canvas:focus { outline: none; }
 
 @media (min-width: 601px) and (max-width: 1200px) {

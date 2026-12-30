@@ -80,7 +80,7 @@ export interface HeroClassDefinition {
 }
 
 export type UnitOrderType = "idle" | "move" | "attack" | "attackMove" | "hold";
-export type AimMode = AbilitySlot | "attackMove";
+export type AimMode = AbilitySlot | "attackMove" | "moveTarget";
 
 export interface UnitOrder {
   type: UnitOrderType;
