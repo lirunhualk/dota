@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
   HERO_CLASSES,
@@ -444,6 +445,7 @@ export function MobaGame() {
 
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
   const minimapDragRef=useRef(false);
+  const minimapTouchPointerRef=useRef<number|null>(null);
   // A left gesture is classified on mouse-down, so changing aim while
   // dragging a camera cannot turn its eventual click into a hero order.
   const minimapGestureRef=useRef<"camera"|"attackMove"|"moveTarget"|"cancelled"|null>(null);
@@ -557,7 +559,7 @@ export function MobaGame() {
       aimingRef.current=null;
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
-      minimapDragRef.current=false;minimapGestureRef.current=null;
+      minimapDragRef.current=false;minimapGestureRef.current=null;minimapTouchPointerRef.current=null;
       combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();
       keysRef.current.clear();
       setFeed([
@@ -683,6 +685,8 @@ export function MobaGame() {
     const clear=()=>{
       mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;
       minimapDragRef.current=false;
+      const touch=minimapTouchPointerRef.current;minimapTouchPointerRef.current=null;
+      if(touch!==null&&minimapRef.current?.hasPointerCapture(touch))minimapRef.current.releasePointerCapture(touch);
       if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
       keysRef.current.clear();
     };
@@ -1265,16 +1269,69 @@ export function MobaGame() {
     }
   };
 
-  const minimapDestination = (event: ReactMouseEvent<HTMLCanvasElement>):Vec2|null => {
+  const minimapDestination = (event:Pick<ReactMouseEvent<HTMLCanvasElement>,"clientX"|"clientY">,insideOnly=false):Vec2|null => {
     const rect=minimapRef.current?.getBoundingClientRect();
     if(!rect||rect.width<=0||rect.height<=0)return null;
-    return minimapToWorld(
-      {x:event.clientX-rect.left,y:event.clientY-rect.top},
-      {width:rect.width,height:rect.height},
-    );
+    const point={x:event.clientX-rect.left,y:event.clientY-rect.top};
+    if(insideOnly&&(point.x<0||point.y<0||point.x>rect.width||point.y>rect.height))return null;
+    return minimapToWorld(point,{width:rect.width,height:rect.height});
+  };
+
+  // A real touch uses absolute coordinates, independent of mouse lock's
+  // relative virtual cursor. Prevent the browser from treating a held map
+  // gesture as a scroll/pinch, and never let its compatibility click replay
+  // a camera or hero command after the native pointer release.
+  const isTouchGeneratedMouse=(event:MouseEvent):boolean=>
+    (event instanceof PointerEvent&&event.pointerType==="touch")||
+    !!(event as MouseEvent&{sourceCapabilities?:{firesTouchEvents?:boolean}}).sourceCapabilities?.firesTouchEvents;
+
+  const handleMinimapTouchDown=(event:ReactPointerEvent<HTMLCanvasElement>)=>{
+    if(event.pointerType!=="touch"||document.pointerLockElement)return;
+    event.preventDefault();
+    if(modalOpenRef.current||stateRef.current?.status!=="playing")return;
+    if(!event.isPrimary||minimapTouchPointerRef.current!==null){
+      if(minimapTouchPointerRef.current!==null){minimapDragRef.current=false;minimapGestureRef.current="cancelled";}
+      return;
+    }
+    const destination=minimapDestination(event,true);if(!destination)return;
+    minimapTouchPointerRef.current=event.pointerId;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    // Do not let the previous physical cursor create an unrelated edge pan.
+    mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;pointerEdgeArmedRef.current=false;
+    canvasRef.current?.focus({preventScroll:true});
+    const gesture=aimingRef.current==="attackMove"?"attackMove":aimingRef.current==="moveTarget"?"moveTarget":"camera";
+    minimapGestureRef.current=gesture;minimapDragRef.current=gesture==="camera";
+    if(gesture==="camera"){keysRef.current.delete(" ");cameraRef.current=destination;}
+  };
+
+  const handleMinimapTouchMove=(event:ReactPointerEvent<HTMLCanvasElement>)=>{
+    if(event.pointerType!=="touch"||minimapTouchPointerRef.current!==event.pointerId)return;
+    event.preventDefault();
+    if(minimapGestureRef.current!=="camera"||!minimapDragRef.current||modalOpenRef.current||stateRef.current?.status!=="playing")return;
+    const destination=minimapDestination(event,true);
+    if(destination){keysRef.current.delete(" ");cameraRef.current=destination;}
+  };
+
+  const finishMinimapTouch=(event:ReactPointerEvent<HTMLCanvasElement>,commit:boolean)=>{
+    if(event.pointerType!=="touch"||minimapTouchPointerRef.current!==event.pointerId)return;
+    event.preventDefault();
+    const gesture=minimapGestureRef.current;
+    minimapTouchPointerRef.current=null;minimapDragRef.current=false;minimapGestureRef.current=null;
+    if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
+    const state=stateRef.current;
+    if(!commit||modalOpenRef.current||state?.status!=="playing"||gesture!==aimingRef.current)return;
+    const destination=minimapDestination(event,true);if(!destination)return;
+    if(gesture==="moveTarget"||gesture==="attackMove"){
+      const result=gesture==="moveTarget"?issueMove(state,destination):issueAttackMove(state,destination);
+      if(perform(result,gesture==="moveTarget"?"强制移动：小地图目的地":"攻击移动：小地图目的地")){
+        aimingRef.current=null;setAiming(null);
+      }
+      canvasRef.current?.focus({preventScroll:true});
+    }
   };
 
   const handleMinimapMouseDown = (event: ReactMouseEvent<HTMLCanvasElement>) => {
+    if(isTouchGeneratedMouse(event.nativeEvent)){event.preventDefault();return;}
     if(event.button!==0&&event.button!==2)return;
     event.preventDefault();
     if(modalOpenRef.current||stateRef.current?.status!=="playing")return;
@@ -1303,6 +1360,7 @@ export function MobaGame() {
   };
 
   const handleMinimapClick = (event: ReactMouseEvent<HTMLCanvasElement>) => {
+    if(isTouchGeneratedMouse(event.nativeEvent)){event.preventDefault();return;}
     if(event.button!==0||modalOpenRef.current)return;
     const gesture=minimapGestureRef.current;
     minimapGestureRef.current=null;minimapDragRef.current=false;
@@ -1575,8 +1633,13 @@ export function MobaGame() {
             ref={minimapRef}
             className="minimap"
             data-testid="minimap"
-            aria-label="小地图；左键点击或拖拽移动镜头，右键移动英雄，A 后左键攻击移动"
+            aria-label="小地图；触摸或左键点击、拖拽移动镜头，右键移动英雄，A/M 后点击移动英雄"
             title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位 · 粉红虚线圈为当前威胁你的敌方星陨"
+            onPointerDown={handleMinimapTouchDown}
+            onPointerMove={handleMinimapTouchMove}
+            onPointerUp={event=>finishMinimapTouch(event,true)}
+            onPointerCancel={event=>finishMinimapTouch(event,false)}
+            onLostPointerCapture={event=>finishMinimapTouch(event,false)}
             onMouseDown={handleMinimapMouseDown}
             onContextMenu={(event) => event.preventDefault()}
             onClick={handleMinimapClick}
