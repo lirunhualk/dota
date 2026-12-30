@@ -411,6 +411,7 @@ const describeEvent = (
 
 const canvasViewport = (
   canvas: HTMLCanvasElement,
+  maxDpr: number,
 ): {
   context: CanvasRenderingContext2D;
   viewport: Viewport;
@@ -418,7 +419,7 @@ const canvasViewport = (
   const context = canvas.getContext("2d");
   if (!context) return null;
   const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
   const width = Math.max(1, Math.round(rect.width * dpr));
   const height = Math.max(1, Math.round(rect.height * dpr));
   if (canvas.width !== width || canvas.height !== height) {
@@ -432,6 +433,16 @@ const canvasViewport = (
   };
 };
 
+const DISPLAY_DPR = { sharp: 2, smooth: 1.35 } as const;
+type DisplayQuality = keyof typeof DISPLAY_DPR;
+
+function DisplayQualityControl({quality,onToggle,location}:{quality:DisplayQuality;onToggle:()=>void;location:"menu"|"help"}) {
+  return <div className="display-quality-setting">
+    <button type="button" className="secondary-button" data-testid={`display-quality-${location}`} aria-pressed={quality==="smooth"} onClick={onToggle}>画质：{quality==="smooth"?"流畅":"清晰"}</button>
+    <span>流畅模式降低高分屏渲染精度，边缘可能较柔；不改变游戏速度、命令或镜头。</span>
+  </div>;
+}
+
 const commandMessage = (result: CommandResult, fallback: string): string =>
   result.ok ? fallback : result.reason ?? "指令未能执行";
 
@@ -442,6 +453,12 @@ export function MobaGame() {
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [paused, setPaused] = useState(false);
   const [timeScale, setTimeScale] = useState<number>(DEFAULT_TIME_SCALE);
+  const [displayQuality,setDisplayQuality]=useState<DisplayQuality>("sharp");
+  const displayQualityRef=useRef<DisplayQuality>("sharp");
+  const toggleDisplayQuality=()=>{
+    const next=displayQualityRef.current==="sharp"?"smooth":"sharp";
+    displayQualityRef.current=next;setDisplayQuality(next);
+  };
   const [pointerLocked,setPointerLocked]=useState(false);
   const [aiming, setAiming] = useState<AimMode | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
@@ -986,7 +1003,7 @@ export function MobaGame() {
       }
 
       if (canvas && state) {
-        const prepared = canvasViewport(canvas);
+        const prepared = canvasViewport(canvas,DISPLAY_DPR[displayQualityRef.current]);
         if (prepared) {
           const { context, viewport } = prepared;
           viewportRef.current = viewport;
@@ -1032,7 +1049,7 @@ export function MobaGame() {
 
       if (now - lastMinimapUpdate > 80 && minimapRef.current && state) {
         lastMinimapUpdate = now;
-        const prepared = canvasViewport(minimapRef.current);
+        const prepared = canvasViewport(minimapRef.current,DISPLAY_DPR[displayQualityRef.current]);
         if (prepared) {
           renderMinimap(
             prepared.context,
@@ -1592,6 +1609,7 @@ export function MobaGame() {
                 以{HERO_CLASSES[selectedClass].name}进入战场
               </button>
             </div>
+            <DisplayQualityControl quality={displayQuality} onToggle={toggleDisplayQuality} location="menu"/>
             <p className="start-note">
               纯客户端运行 · 不使用原作模型、贴图、音乐或其他受保护素材
             </p>
@@ -2127,6 +2145,7 @@ export function MobaGame() {
                   返回游戏 Esc
                 </button>
               </div>
+              <DisplayQualityControl quality={displayQuality} onToggle={toggleDisplayQuality} location="help"/>
               <div className="help-grid">
                 <div className="help-card">
                   <b>移动与攻击</b>

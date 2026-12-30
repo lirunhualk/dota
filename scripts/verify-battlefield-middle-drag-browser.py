@@ -17,15 +17,19 @@ class NativeMouse:
     def close(self):
         self.button(False);self.x11.XCloseDisplay(self.d)
 
-def scenario(browser,mouse,url,w,h,baseline):
-    ctx=browser.new_context(viewport={"width":w,"height":h});page=ctx.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+def scenario(browser,mouse,url,w,h,baseline,smooth=False):
+    ctx=browser.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1);page=ctx.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
     def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
     def dist(a,b):return math.hypot(a["x"]-b["x"],a["y"]-b["y"])
     def clamp(x,y):return {"x":max(w/2,min(3200-w/2,x)),"y":max(h/2,min(2200-h/2,y))}
     try:
-        page.goto(url,wait_until="networkidle");page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click();page.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
+        page.goto(url,wait_until="networkidle");
+        if smooth:page.get_by_test_id("display-quality-menu").click();expect(page.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
+        page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click();page.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
         page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续");page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-        canvas=page.get_by_test_id("battle-canvas");mm=page.get_by_test_id("minimap");banner=page.get_by_test_id("targeting-status")
+        canvas=page.get_by_test_id("battle-canvas");
+        if smooth:assert canvas.evaluate("e=>e.width===Math.round(e.getBoundingClientRect().width*1.35) && window.devicePixelRatio===2")
+        mm=page.get_by_test_id("minimap");banner=page.get_by_test_id("targeting-status")
         def center_pointer():
             x,y=round(w*.45),round(h*.43);page.mouse.move(w*.40,h*.41);page.mouse.move(x,y);page.wait_for_timeout(120)
             assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",[x,y]);return x,y
@@ -107,13 +111,13 @@ def scenario(browser,mouse,url,w,h,baseline):
         mouse.button(False);ctx.close()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
     mouse=NativeMouse()
     try:
         with sync_playwright() as pl:
             b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
             try:
-                for w,h in [(1368,912),(1024,768),(390,844)]:print(json.dumps(scenario(b,mouse,a.url,w,h,a.baseline),ensure_ascii=False),flush=True)
+                for w,h in [(1368,912),(1024,768),(390,844)]:print(json.dumps(scenario(b,mouse,a.url,w,h,a.baseline,a.smooth),ensure_ascii=False),flush=True)
             finally:b.close()
     finally:mouse.close()
 if __name__=="__main__":main()

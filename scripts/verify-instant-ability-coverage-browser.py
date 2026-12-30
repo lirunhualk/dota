@@ -2,12 +2,16 @@
 import argparse,json,math
 from playwright.sync_api import sync_playwright,expect
 
-def scenario(browser,url,w,h,baseline,offscreen_aim=False):
-    page=browser.new_page(viewport={"width":1368,"height":912},has_touch=True);errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+def scenario(browser,url,w,h,baseline,offscreen_aim=False,smooth=False):
+    page=browser.new_page(viewport={"width":1368,"height":912},has_touch=True,device_scale_factor=2 if smooth else 1);errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
     try:
-        page.goto(url,wait_until="networkidle");page.get_by_test_id("hero-ranger").tap();page.get_by_test_id("start-game").tap();page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");assert page.evaluate("document.pointerLockElement===null")
+        page.goto(url,wait_until="networkidle");
+        if smooth:page.get_by_test_id("display-quality-menu").tap();expect(page.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
+        page.get_by_test_id("hero-ranger").tap();page.get_by_test_id("start-game").tap();page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");assert page.evaluate("document.pointerLockElement===null")
         page.get_by_test_id("pause-toggle").tap();expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
-        canvas=page.get_by_test_id("battle-canvas");mm=page.get_by_test_id("minimap");banner=page.get_by_test_id("targeting-status");cue=page.get_by_test_id("instant-ability-coverage")
+        canvas=page.get_by_test_id("battle-canvas");
+        if smooth:assert canvas.evaluate("e=>e.width===Math.round(e.getBoundingClientRect().width*1.35) && window.devicePixelRatio===2")
+        mm=page.get_by_test_id("minimap");banner=page.get_by_test_id("targeting-status");cue=page.get_by_test_id("instant-ability-coverage")
         def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot(true)")
         def tick(n):
             old=snap()["tick"];assert old<=n
@@ -106,12 +110,12 @@ def delayed(browser,url):
     finally:page.close()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
     with sync_playwright() as pl:
         b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
         try:
-            for w,h in [(1368,912),(1024,768),(390,844)]:print(json.dumps(scenario(b,a.url,w,h,a.baseline),ensure_ascii=False),flush=True)
-            print(json.dumps(scenario(b,a.url,390,844,a.baseline,True),ensure_ascii=False),flush=True)
+            for w,h in [(1368,912),(1024,768),(390,844)]:print(json.dumps(scenario(b,a.url,w,h,a.baseline,smooth=a.smooth),ensure_ascii=False),flush=True)
+            print(json.dumps(scenario(b,a.url,390,844,a.baseline,True,a.smooth),ensure_ascii=False),flush=True)
             print(json.dumps(delayed(b,a.url)),flush=True)
         finally:b.close()
 if __name__=="__main__":main()
