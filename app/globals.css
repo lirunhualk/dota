@@ -1733,3 +1733,17 @@ button {
   .ability-guide-panel { grid-template-columns: 1fr; }
   .ability-guide-row { font-size: 11px; }
 }
+
+/* Fixed game-time cue inside the existing scoreboard button. */
+.match-clock .wave-countdown {
+  margin-top: 2px;
+  line-height: 1.15;
+  color: #a8c9a9;
+  font-size: 9px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.match-clock .wave-countdown.siege { color: #f3cf83; font-weight: 750; }
+@media(max-width:600px) {
+  .match-clock .wave-countdown { font-size: 8px; margin-top: 1px; }
+}

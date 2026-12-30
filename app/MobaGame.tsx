@@ -67,6 +67,7 @@ import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
 import {isAbilityAim,panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
+import {nextWavePreview} from "./game/wave-preview";
 import {effectSeconds,effectShield,playerEffectSummaries} from "./game/player-effects";
 import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import {collectObservedHeroActions,observedHeroAction,pruneObservedHeroActions,type ObservedHeroAction} from "./game/observed-actions";
@@ -1690,6 +1691,7 @@ export function MobaGame() {
   const lockedAttack=aiming===null&&inspection?.source==="hover"?currentLockedAttack(state):null;
   const hasDirectAttackTarget=directPlayerAttackTarget(state)!==null;
   const shopStatus=shopOpen?previewPlayerShop(state):null;
+  const upcomingWave=nextWavePreview(state);
 
   return (
     <main
@@ -1717,9 +1719,14 @@ export function MobaGame() {
               health={verdantCore?.health??0} maxHealth={verdantCore?.maxHealth??1} />
           </div>
           <button type="button" className="match-clock scoreboard-toggle" data-testid="scoreboard-toggle"
-            aria-label="查看双方战绩 T" title="查看双方战绩 T" onClick={openScoreboard}>
+            aria-label="查看双方战绩 T" aria-describedby={upcomingWave?"next-wave-countdown":undefined} title="查看双方战绩 T" onClick={openScoreboard}>
             {formatTime(state.time)}
             <small>第 {state.waveNumber} 波 · 战绩 T</small>
+            {upcomingWave&&<small className={`wave-countdown${upcomingWave.siege?" siege":""}`} id="next-wave-countdown" data-testid="next-wave-countdown"
+              data-next-wave={upcomingWave.number} data-seconds={upcomingWave.seconds} data-siege={upcomingWave.siege}
+              title={`第${upcomingWave.number}波士兵 · ${upcomingWave.seconds}游戏秒后出生${upcomingWave.siege?"（含攻城兵）":""}`}>
+              下一波 {upcomingWave.seconds}游戏秒{upcomingWave.siege?" · 攻城":""}
+            </small>}
           </button>
           <div className="team-score ember">
             <CoreObjectiveMeter team="ember" info={coreObjective(state,"ember")}

@@ -19,6 +19,7 @@ import {
   TOWER_PLACEMENTS,
   TOWER_STATS,
   WAVE_INTERVAL_SECONDS,
+  waveHasSiege,
   XP_SHARE_RADIUS,
 } from "./config";
 import type {
@@ -735,7 +736,7 @@ const makeCreep = (
 const spawnWave = (state: GameState): void => {
   state.waveNumber += 1;
   const types: CreepType[] = ["melee", "melee", "melee", "ranged"];
-  if (state.waveNumber % 3 === 0) types.push("siege");
+  if (waveHasSiege(state.waveNumber)) types.push("siege");
 
   for (const team of TEAMS) {
     for (const lane of LANES) {
