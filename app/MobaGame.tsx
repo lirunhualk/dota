@@ -187,6 +187,33 @@ const ABILITY_GLYPHS: Record<AbilitySlot, string> = {
   R: "✺",
 };
 
+/** Read-only, explicit skill guide for touch and keyboard users; the live
+ * ability buttons remain the separate actual gameplay commands. */
+function HeroAbilityGuide({heroClass,location,state}:{heroClass:HeroClass;location:"menu"|"help";state?:GameState}){
+  const [expanded,setExpanded]=useState(false);
+  const hero=HERO_CLASSES[heroClass],panelId=`ability-guide-${location}`;
+  return <section className="hero-ability-guide" aria-label={`${hero.name}技能说明`}>
+    <button type="button" className="secondary-button ability-guide-toggle" data-testid={`ability-guide-toggle-${location}`}
+      aria-expanded={expanded} aria-controls={panelId} onClick={()=>setExpanded(value=>!value)}>
+      {expanded?"收起":"查看"}{hero.name}技能说明 Q/W/E/R
+    </button>
+    {expanded&&<div className="ability-guide-panel" id={panelId} data-testid={panelId}>
+      {(["Q","W","E","R"] as const).map(slot=>{
+        const ability=hero.abilities[slot],live=state?previewPlayerAbilityReadiness(state,slot):null;
+        const targeting=ability.targetMode==="self"?"自身":ability.targetMode==="unit"?"敌方单位":"地面";
+        return <article key={slot} className="ability-guide-row" data-testid={`ability-guide-row-${slot}`}
+          data-mana-cost={ability.manaCost} data-cooldown-seconds={ability.cooldown} data-target-mode={ability.targetMode}
+          data-base-range={ability.range} data-readiness={live?.status} data-mana-shortage={live?.manaShortage}>
+          <strong><kbd>{slot}</kbd> {ability.name}</strong>
+          <p>{ability.description}</p>
+          <small>{ability.manaCost} 法力 · {ability.cooldown} 游戏秒冷却 · {targeting}{ability.targetMode!=="self"?` · 基础距离 ${ability.range}`:""}</small>
+          {live&&<small className="ability-guide-live">当前：{live.ready?"资源与冷却就绪（目标仍需合法）":live.status==="cooldown"?`冷却剩余 ${live.cooldown.toFixed(1)} 游戏秒`:live.status==="mana"?`法力不足 · 缺 ${live.manaShortage.toFixed(2)}`:live.reason??"不可用"}</small>}
+        </article>;
+      })}
+    </div>}
+  </section>;
+}
+
 const ITEM_GLYPHS: Record<ShopItemId, string> = {
   ironwood_blade: "刃",
   watchers_plate: "甲",
@@ -1632,6 +1659,7 @@ export function MobaGame() {
                 以{HERO_CLASSES[selectedClass].name}进入战场
               </button>
             </div>
+            <HeroAbilityGuide heroClass={selectedClass} location="menu"/>
             <DisplayQualityControl quality={displayQuality} onToggle={toggleDisplayQuality} location="menu"/>
             <p className="start-note">
               纯客户端运行 · 不使用原作模型、贴图、音乐或其他受保护素材
@@ -2168,6 +2196,7 @@ export function MobaGame() {
                   返回游戏 Esc
                 </button>
               </div>
+              <HeroAbilityGuide heroClass={player.heroClass} location="help" state={state}/>
               <DisplayQualityControl quality={displayQuality} onToggle={toggleDisplayQuality} location="help"/>
               <div className="help-grid">
                 <div className="help-card">

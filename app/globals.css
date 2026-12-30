@@ -1703,3 +1703,33 @@ button {
   line-height: 1.5;
   color: #a9b7ad;
 }
+
+/* Explicit touch-friendly skill reference, separate from cast buttons. */
+.hero-ability-guide { margin: 10px 0; min-width: 0; }
+.ability-guide-toggle { width: 100%; text-align: left; min-height: 40px; }
+.ability-guide-panel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+.ability-guide-row {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: rgba(255, 255, 255, .025);
+  font-size: 12px;
+}
+.ability-guide-row strong { color: #f3d398; font-size: 13px; }
+.ability-guide-row p { margin: 4px 0; line-height: 1.5; }
+.ability-guide-row small { display: block; color: #aebfb2; line-height: 1.5; }
+.ability-guide-row .ability-guide-live { color: #a7d7ff; margin-top: 3px; }
+.menu-shell:has(.ability-guide-panel) { overflow-y: auto; overflow-x: hidden; }
+.menu-shell:has(.ability-guide-panel) .launch-screen { height: auto; min-height: 100%; align-content: start; }
+@media (max-width: 600px) {
+  .ability-guide-panel { grid-template-columns: 1fr; }
+  .ability-guide-row { font-size: 11px; }
+}
