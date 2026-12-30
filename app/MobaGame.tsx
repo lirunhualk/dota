@@ -615,6 +615,7 @@ export function MobaGame() {
   const exitRequestRef=useRef<HTMLButtonElement|null>(null);
   const exitCancelRef=useRef<HTMLButtonElement|null>(null);
   const scoreboardDialogRef=useRef<HTMLElement|null>(null);
+  const resultDialogRef=useRef<HTMLElement|null>(null);
   const cameraRef = useRef<Camera>({ x: 520, y: 1660 });
   const viewportRef = useRef<Viewport>({ width: 1280, height: 720 });
   const mouseWorldRef = useRef<Vec2 | null>(null);
@@ -645,6 +646,8 @@ export function MobaGame() {
 
   const player = getPlayer(gameState);
   const heroDefinition = player ? HERO_CLASSES[player.heroClass] : null;
+  const gameStatus=gameState?.status;
+  const terminal=gameStatus!==undefined&&gameStatus!=="playing";
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -659,7 +662,7 @@ export function MobaGame() {
     if(aiming!==null)cancelBattleTouch();
   }, [aiming,cancelBattleTouch]);
   useEffect(() => {
-    modalOpenRef.current=shopOpen||helpOpen||scoreboardOpen;
+    modalOpenRef.current=terminal||shopOpen||helpOpen||scoreboardOpen;
     if(modalOpenRef.current){
       cancelBattleTouch();
       middleDragRef.current=null;
@@ -668,7 +671,7 @@ export function MobaGame() {
       keysRef.current.clear();
       mouseWorldRef.current=null;
     }
-  },[shopOpen,helpOpen,scoreboardOpen,cancelBattleTouch]);
+  },[shopOpen,helpOpen,scoreboardOpen,terminal,cancelBattleTouch]);
 
   const cancelExit=useCallback(()=>{
     setExitConfirm(false);
@@ -700,6 +703,11 @@ export function MobaGame() {
       setAiming(null);
       setAbilityAim(null);
       setAttackAim(null);
+    }
+    if(state.status!=="playing"){
+      // A genuinely finished game replaces the prior live panel. Do not
+      // leave its focus trap or actions beneath the terminal dialog.
+      setShopOpen(false);setHelpOpen(false);setScoreboardOpen(false);setExitConfirm(false);
     }
     const messages = events
       .map((event) => describeEvent(event, state))
@@ -1184,7 +1192,6 @@ export function MobaGame() {
     };
   },[notify,cancelBattleTouch]);
 
-  const gameStatus=gameState?.status;
   useEffect(()=>{
     if(screen==="menu"||(gameStatus&&gameStatus!=="playing")){
       cancelBattleTouch();
@@ -1313,6 +1320,9 @@ export function MobaGame() {
     if (screen !== "battle") return;
     const pressedKeys = keysRef.current;
     const onKeyDown = (event: KeyboardEvent) => {
+      // Finished matches belong to the result dialog and browser-native
+      // keyboard navigation, not battlefield shortcuts.
+      if(stateRef.current?.status!=="playing")return;
       if (event.repeat && !event.key.startsWith("Arrow")) {
         // Repeated Space is not a new toggle or command, but prevent native
         // page scrolling while the gameplay key is still held.
@@ -1421,6 +1431,7 @@ export function MobaGame() {
   }, [cancelBattleTouch, cancelExit, exitConfirm, beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, recenterPlayer, focusAttackTarget, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
 
   useEffect(() => {
+    if(terminal)return;
     const dialog = scoreboardOpen
       ? scoreboardDialogRef.current
       : helpOpen
@@ -1461,7 +1472,34 @@ export function MobaGame() {
         canvasRef.current?.focus({preventScroll:true});
       }else previouslyFocused?.focus();
     };
-  }, [helpOpen, shopOpen, scoreboardOpen]);
+  }, [helpOpen, shopOpen, scoreboardOpen,terminal]);
+
+  useEffect(()=>{
+    if(!terminal)return;
+    const dialog=resultDialogRef.current,overlay=dialog?.parentElement,stage=overlay?.parentElement;
+    if(!dialog||!overlay||!stage)return;
+    // Native inert removes the actual background from pointer, keyboard and
+    // accessibility navigation, without moving/reparenting the battlefield.
+    const background=Array.from(stage.children).filter((element):element is HTMLElement=>element instanceof HTMLElement&&element!==overlay)
+      .map(element=>({element,previous:element.inert}));
+    for(const {element} of background)element.inert=true;
+    dialog.querySelector<HTMLElement>("#result-title")?.focus({preventScroll:true});
+    const trap=(event:KeyboardEvent)=>{
+      if(event.key!=="Tab")return;
+      const buttons=Array.from(dialog.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+      if(!buttons.length)return;
+      const first=buttons[0],last=buttons[buttons.length-1],active=document.activeElement;
+      if(!buttons.some(button=>button===active)||(event.shiftKey&&active===first)||(!event.shiftKey&&active===last)){
+        event.preventDefault();(event.shiftKey?last:first).focus();
+      }
+    };
+    document.addEventListener("keydown",trap,true);
+    return ()=>{
+      document.removeEventListener("keydown",trap,true);
+      for(const {element,previous} of background)element.inert=previous;
+      if(stateRef.current?.status==="playing")canvasRef.current?.focus({preventScroll:true});
+    };
+  },[terminal]);
 
   useEffect(() => {
     window.__TRILANE_TEST__ = {
@@ -2520,6 +2558,7 @@ export function MobaGame() {
         {state.status !== "playing" && (
           <div className="overlay">
             <section
+              ref={resultDialogRef}
               className="modal result-modal"
               role="dialog"
               aria-modal="true"
@@ -2529,7 +2568,7 @@ export function MobaGame() {
               <div className="result-kicker">
                 {TEAM_LABELS[state.winner ?? "verdant"]}获胜
               </div>
-              <h2 id="result-title">{playerTeamWon ? "守住了远古" : "核心失守"}</h2>
+              <h2 id="result-title" tabIndex={-1}>{playerTeamWon ? "守住了远古" : "核心失守"}</h2>
               <p className="result-summary">
                 {playerTeamWon
                   ? "你的军团突破三线防御，摧毁了敌方核心。"
