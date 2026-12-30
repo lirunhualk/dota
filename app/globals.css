@@ -1758,6 +1758,10 @@ button {
   color: #a9b7ad;
 }
 
+/* Native fullscreen is an optional session display control, not a new HUD
+   hit target. Keep the quality/fullscreen row compact and readable. */
+.fullscreen-status { display:block; font-size:inherit; color:#a9b7ad; }
+.fullscreen-status.fullscreen-error { color:#ffbead; }
 /* Explicit touch-friendly skill reference, separate from cast buttons. */
 .hero-ability-guide { margin: 10px 0; min-width: 0; }
 .ability-guide-toggle { width: 100%; text-align: left; min-height: 40px; }
