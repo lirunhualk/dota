@@ -626,13 +626,25 @@ export function MobaGame() {
     canvasRef.current?.focus({preventScroll:true});
   },[notify]);
 
-  const toggleMoveTarget=useCallback(()=>{
-    if(aimingRef.current!=="moveTarget"){beginMoveTarget();return;}
-    aimingRef.current=null;setAiming(null);setInspection(null);
+  // Cancelling a pending selection is not a native Stop order. A pointer
+  // control can retract its own aim without interrupting travel or attack.
+  const cancelPendingAim=useCallback(()=>{
+    aimingRef.current=null;setAiming(null);setAttackAim(null);setAbilityAim(null);setInspection(null);
     if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
     minimapDragRef.current=false;
+  },[]);
+
+  const toggleMoveTarget=useCallback(()=>{
+    if(aimingRef.current!=="moveTarget"){beginMoveTarget();return;}
+    cancelPendingAim();
     canvasRef.current?.focus({preventScroll:true});
-  },[beginMoveTarget]);
+  },[beginMoveTarget,cancelPendingAim]);
+
+  const toggleAttackMove=useCallback(()=>{
+    if(aimingRef.current!=="attackMove"){beginAttackMove();return;}
+    cancelPendingAim();
+    canvasRef.current?.focus({preventScroll:true});
+  },[beginAttackMove,cancelPendingAim]);
 
   const beginHold=useCallback(()=>{
     const state=stateRef.current;
@@ -1630,7 +1642,7 @@ export function MobaGame() {
         {player.alive && aiming && (
           <div className="targeting-banner" data-testid="targeting-status">
             {aiming==="moveTarget"?"强制移动 M：左键地面/小地图":aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
-            右键或 Esc 取消{aiming==="moveTarget"?"，或再点 M":null}
+            右键或 Esc 取消，或再点 {aiming==="moveTarget"?"M":aiming==="attackMove"?"A":aiming}
             {aiming==="attackMove"&&attackAim&&(
               <span data-testid="attack-aim-readiness" data-status={attackAim.status}
                 className={attackAim.status==="ready"?"aim-valid":attackAim.status==="blocked"?"aim-invalid":undefined}>
@@ -1737,7 +1749,12 @@ export function MobaGame() {
                 const ability = heroDefinition.abilities[slot];
                 const readiness=previewPlayerAbilityReadiness(state,slot);
                 if(!readiness)return null;
-                const disabled=!readiness.ready;
+                const unavailable=!readiness.ready;
+                const activeTargetAim=player.alive&&state.status==="playing"&&ability.targetMode!=="self"&&aiming===slot;
+                // A native resource/stun block cannot prevent retracting an
+                // already pending selection. Only that active button remains
+                // operable; it cannot cast while the native rule rejects it.
+                const disabled=unavailable&&!activeTargetAim;
                 const detail=readiness.status==="mana"?`法力不足 · 缺 ${readiness.manaShortage.toFixed(2)} 法力`:
                   readiness.status==="cooldown"?`技能尚未冷却 · ${readiness.cooldown.toFixed(1)} 秒`:
                   readiness.reason??"资源与冷却就绪（目标仍需合法）";
@@ -1747,15 +1764,17 @@ export function MobaGame() {
                     key={slot}
                     data-testid={`ability-${slot}`}
                     className={`ability-button${aiming === slot ? " aiming" : ""}${
-                      disabled ? " disabled" : ""
+                      unavailable ? " disabled" : ""
                     }`}
                     disabled={disabled}
+                    aria-pressed={ability.targetMode!=="self"?activeTargetAim:undefined}
                     data-readiness={readiness.status}
                     data-mana-shortage={readiness.manaShortage}
-                    aria-label={`${slot} ${ability.name}；${ability.description}；消耗 ${readiness.manaCost} 法力；${detail}`}
-                    title={`${ability.description}\n法力 ${readiness.manaCost} · 冷却 ${ability.cooldown}s · ${detail}`}
+                    aria-label={`${slot} ${ability.name}；${ability.description}；消耗 ${readiness.manaCost} 法力；${detail}${activeTargetAim?"；再次点击取消瞄准":""}`}
+                    title={`${ability.description}\n法力 ${readiness.manaCost} · 冷却 ${ability.cooldown}s · ${detail}${activeTargetAim?" · 再次点击取消瞄准":""}`}
                     onClick={(event) => {
-                      beginAbility(slot);
+                      if(ability.targetMode!=="self"&&aimingRef.current===slot)cancelPendingAim();
+                      else beginAbility(slot);
                       restoreFocusAfterPointerControl(event);
                     }}
                   >
@@ -1766,7 +1785,7 @@ export function MobaGame() {
                     </span>
                     <span className="ability-name">{ability.name}</span>
                     {readiness.status==="cooldown"&&<span className="cooldown-cover">{readinessLabel(readiness)}</span>}
-                    {disabled&&readiness.status!=="cooldown"&&<span className="ability-blocked-cover" data-testid={`ability-readiness-${slot}`}>
+                    {unavailable&&readiness.status!=="cooldown"&&<span className="ability-blocked-cover" data-testid={`ability-readiness-${slot}`}>
                       {readinessLabel(readiness)}
                     </span>}
                   </button>
@@ -1785,8 +1804,8 @@ export function MobaGame() {
                 </span>
                 <button type="button" className={`command-attack-move${aiming==="attackMove"?" active":""}`}
                   data-testid="attack-move-toggle" aria-pressed={aiming==="attackMove"}
-                  title="A 后左键地面：沿途攻击；点击敌人：锁定攻击；圆线显示当前普攻射程"
-                  onClick={beginAttackMove} disabled={!player.alive||state.status!=="playing"}>
+                  title="A 后左键地面：沿途攻击；点击敌人：锁定攻击；再点 A 取消瞄准；圆线显示当前普攻射程"
+                  onClick={toggleAttackMove} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>A</kbd> 攻击移动
                 </button>
                 <button type="button" className={`command-attack-move command-move-target${aiming==="moveTarget"?" active":""}`}
@@ -2003,8 +2022,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>施放技能</b>
                   <span>
-                    按 Q/W/E/R 后，用左键确认地点或单位；右键或 Esc
-                    取消瞄准。自身增益会立即施放。技能右上蓝色数字为法力消耗，缺N蓝表示当前法力不足；冷却计时仍按游戏秒。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
+                    按 Q/W/E/R 后，用左键确认地点或单位；右键、Esc 或再次点击当前瞄准的技能按钮取消。A 攻击移动也可再次点 A 取消，不停止当前指令。自身增益会立即施放。技能右上蓝色数字为法力消耗，缺N蓝表示当前法力不足；冷却计时仍按游戏秒。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
                   </span>
                 </div>
                 <div className="help-card">

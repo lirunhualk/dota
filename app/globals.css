@@ -637,6 +637,8 @@ button {
   cursor: not-allowed;
   background: linear-gradient(145deg,#223b30,#13241d);
 }
+/* A blocked but armed target skill is still a legal cancellation control. */
+.ability-button.aiming.disabled:not(:disabled) { cursor: pointer; }
 .ability-button.disabled .ability-glyph,.ability-button.disabled .ability-name {
   filter: saturate(0.45) brightness(0.64);
 }
