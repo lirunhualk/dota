@@ -42,6 +42,7 @@ import {
 } from "./game/engine";
 import {
   abilityPointerTarget,
+  clampCamera,
   directPlayerAttackTarget,
   attackAimText,
   previewAttackAimAtPoint,
@@ -467,6 +468,9 @@ export function MobaGame() {
 
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
   const minimapDragRef=useRef(false);
+  // A true middle-button grab is a camera-only gesture in one coordinate
+  // mode. Native lock changes or a lost button terminate that gesture.
+  const middleDragRef=useRef<{locked:boolean;last:Vec2}|null>(null);
   const minimapTouchPointerRef=useRef<number|null>(null);
   // A left gesture is classified on mouse-down, so changing aim while
   // dragging a camera cannot turn its eventual click into a hero order.
@@ -504,6 +508,7 @@ export function MobaGame() {
   useEffect(() => {
     modalOpenRef.current=shopOpen||helpOpen||scoreboardOpen;
     if(modalOpenRef.current){
+      middleDragRef.current=null;
       minimapDragRef.current=false;
       if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
       keysRef.current.clear();
@@ -581,6 +586,7 @@ export function MobaGame() {
       aimingRef.current=null;
       mouseScreenRef.current=null;
       mouseInsideRef.current=false;
+      middleDragRef.current=null;
       minimapDragRef.current=false;minimapGestureRef.current=null;minimapTouchPointerRef.current=null;
       combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();
       keysRef.current.clear();
@@ -683,6 +689,7 @@ export function MobaGame() {
   const recenterPlayer=useCallback((follow=false)=>{
     const state=stateRef.current,currentPlayer=getPlayer(state);
     if(state?.status!=="playing"||!currentPlayer)return;
+    middleDragRef.current=null;
     minimapDragRef.current=false;
     if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
     if(follow)keysRef.current.add(" ");
@@ -695,6 +702,7 @@ export function MobaGame() {
   const focusAttackTarget=useCallback(()=>{
     const state=stateRef.current,target=state?directPlayerAttackTarget(state):null;
     if(!target){notify("没有可定位的直接攻击目标");return;}
+    middleDragRef.current=null;
     keysRef.current.delete(" ");minimapDragRef.current=false;
     if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
     cameraRef.current={...target.position};
@@ -750,6 +758,7 @@ export function MobaGame() {
   // elements within the shell and preserve the actual virtual coordinates.
   useEffect(()=>{
     const clear=()=>{
+      middleDragRef.current=null;
       mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;
       minimapDragRef.current=false;
       const touch=minimapTouchPointerRef.current;minimapTouchPointerRef.current=null;
@@ -786,6 +795,7 @@ export function MobaGame() {
       return cursor;
     };
     const onLockChange=()=>{
+      middleDragRef.current=null;
       const locked=lockedNow();
       const wasLocked=pointerLockedRef.current;
       pointerLockPendingRef.current=false;pointerLockedRef.current=locked;setPointerLocked(locked);pressedTarget=null;
@@ -810,7 +820,26 @@ export function MobaGame() {
       if(event.isTrusted&&document.hasFocus()&&(event.movementX!==0||event.movementY!==0))pointerEdgeArmedRef.current=true;
       const rect=viewport();
       if(!rect)return;
-      if(lockedNow()){
+      const drag=middleDragRef.current;
+      const nativeLocked=lockedNow();
+      if(drag){
+        if(!event.isTrusted)return;
+        const x=event.clientX-rect.left,y=event.clientY-rect.top;
+        if(drag.locked!==nativeLocked||!(event.buttons&4)||modalOpenRef.current||stateRef.current?.status!=="playing"||
+           (!nativeLocked&&(x<0||x>=rect.width||y<0||y>=rect.height))){
+          middleDragRef.current=null;
+        }else{
+          const dx=nativeLocked?event.movementX:event.clientX-drag.last.x;
+          const dy=nativeLocked?event.movementY:event.clientY-drag.last.y;
+          drag.last={x:event.clientX,y:event.clientY};
+          if(Number.isFinite(dx)&&Number.isFinite(dy)&&(dx!==0||dy!==0)){
+            // Grab the visible world rather than add another scroll speed.
+            // Each CSS pixel of deliberate motion is one current world unit.
+            cameraRef.current=clampCamera({x:cameraRef.current.x-dx,y:cameraRef.current.y-dy},{width:rect.width,height:rect.height});
+          }
+        }
+      }
+      if(nativeLocked){
         if(event.movementX===0&&event.movementY===0)return;
         const point=mouseScreenRef.current??{x:rect.width/2,y:rect.height/2};
         update(moveCursor(point,{x:event.movementX,y:event.movementY},{width:rect.width,height:rect.height}),rect);
@@ -840,6 +869,26 @@ export function MobaGame() {
       // before locked-mode relay synthesizes its final HUD click.
       if(event.isTrusted&&event.type==="mouseup"&&event.button===0)minimapDragRef.current=false;
       if(event.isTrusted&&event.type==="mousedown"&&document.hasFocus())pointerEdgeArmedRef.current=true;
+      if(event.isTrusted&&event.button===1){
+        if(event.type==="mouseup"&&middleDragRef.current){
+          middleDragRef.current=null;event.preventDefault();event.stopImmediatePropagation();return;
+        }
+        if(event.type==="mousedown"&&!modalOpenRef.current&&stateRef.current?.status==="playing"&&!pointerLockPendingRef.current){
+          const nativeLocked=lockedNow();
+          const target=nativeLocked?hitTarget()?.target:document.elementFromPoint(event.clientX,event.clientY);
+          if(nativeLocked===pointerLockedRef.current&&target===canvasRef.current){
+            // The browser's middle-button autoscroll is not a game order.
+            event.preventDefault();event.stopImmediatePropagation();
+            middleDragRef.current={locked:nativeLocked,last:{x:event.clientX,y:event.clientY}};
+            keysRef.current.delete(" ");minimapDragRef.current=false;
+            if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
+            canvasRef.current?.focus({preventScroll:true});
+            return;
+          }
+        }
+      }
+      // Another deliberate mouse command may take over an unfinished grab.
+      if(event.isTrusted&&event.type==="mousedown"&&event.button!==1)middleDragRef.current=null;
       if(!event.isTrusted||!lockedNow())return;
       event.preventDefault();event.stopImmediatePropagation();
       if(pointerLockPendingRef.current||!pointerLockedRef.current)return;
@@ -866,6 +915,11 @@ export function MobaGame() {
         event.preventDefault();event.stopImmediatePropagation();
       }
     };
+    const stopMiddleAux=(event:MouseEvent)=>{
+      if(event.isTrusted&&event.button===1&&(lockedNow()||event.target===canvasRef.current)){
+        event.preventDefault();event.stopImmediatePropagation();
+      }
+    };
     const onLeave=(event:MouseEvent)=>{if(!lockedNow()&&!event.relatedTarget)clear();};
     const release=()=>{
       pointerEdgeArmedRef.current=false;
@@ -881,6 +935,7 @@ export function MobaGame() {
     document.addEventListener("mouseup",onButton,true);
     document.addEventListener("click",stopLockedClick,true);
     document.addEventListener("contextmenu",stopLockedClick,true);
+    document.addEventListener("auxclick",stopMiddleAux,true);
     document.addEventListener("mouseout",onLeave);
     document.addEventListener("visibilitychange",onVisibility);
     window.addEventListener("blur",release);
@@ -892,6 +947,7 @@ export function MobaGame() {
       document.removeEventListener("mouseup",onButton,true);
       document.removeEventListener("click",stopLockedClick,true);
       document.removeEventListener("contextmenu",stopLockedClick,true);
+      document.removeEventListener("auxclick",stopMiddleAux,true);
       document.removeEventListener("mouseout",onLeave);
       document.removeEventListener("visibilitychange",onVisibility);
       window.removeEventListener("blur",release);
@@ -941,8 +997,8 @@ export function MobaGame() {
             mouseScreenRef.current=cursor;
             if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
           }
-          if(state.status!=="playing")minimapDragRef.current=false;
-          const canScroll=state.status==="playing"&&!modalOpenRef.current&&!minimapDragRef.current;
+          if(state.status!=="playing"){minimapDragRef.current=false;middleDragRef.current=null;}
+          const canScroll=state.status==="playing"&&!modalOpenRef.current&&!minimapDragRef.current&&!middleDragRef.current;
           const rect=canvas.getBoundingClientRect();
           const hit=cursor&&canScroll?document.elementFromPoint(rect.left+cursor.x,rect.top+cursor.y):null;
           // The actual hit-tested battlefield (not a HUD panel or minimap)
@@ -1031,7 +1087,7 @@ export function MobaGame() {
         return;
       }
       const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
-      if(key==="Escape"){pressedKeys.delete(" ");minimapDragRef.current=false;if(minimapGestureRef.current)minimapGestureRef.current="cancelled";}
+      if(key==="Escape"){pressedKeys.delete(" ");middleDragRef.current=null;minimapDragRef.current=false;if(minimapGestureRef.current)minimapGestureRef.current="cancelled";}
       if(key==="Escape"&&pointerLockedRef.current){
         document.exitPointerLock();
         aimingRef.current=null;setAiming(null);
@@ -1353,6 +1409,7 @@ export function MobaGame() {
       return;
     }
     const destination=minimapDestination(event,true);if(!destination)return;
+    middleDragRef.current=null;
     minimapTouchPointerRef.current=event.pointerId;
     event.currentTarget.setPointerCapture(event.pointerId);
     // Do not let the previous physical cursor create an unrelated edge pan.
@@ -2075,7 +2132,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面或小地图纯移动；战场右键敌方单位锁定攻击；M 后左键强制移动（包括敌人旁边的地面），右键/Esc 取消，M 后小地图左键也只移动英雄。小地图左键点击或按住拖拽实时移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
-                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 或点击顶部“目标”跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格或“回中”回到英雄。鼠标触边/方向键自由滚屏。锁定鼠标时光标不会离开游戏，Esc 释放。
+                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格回到英雄，按住空格持续跟随，松开恢复自由镜头；小地图左键可取消跟随并移动镜头。F 或点击顶部“目标”跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格或“回中”回到英雄。鼠标触边/方向键自由滚屏，也可在战场按住鼠标中键拖动地图，松开即结束拖动，不改变英雄指令。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">
