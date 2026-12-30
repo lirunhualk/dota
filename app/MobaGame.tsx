@@ -522,6 +522,7 @@ export function MobaGame() {
   const [aiming, setAiming] = useState<AimMode | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [exitConfirm,setExitConfirm]=useState(false);
   const [scoreboardOpen,setScoreboardOpen]=useState(false);
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
@@ -560,6 +561,8 @@ export function MobaGame() {
   const minimapGestureRef=useRef<"camera"|"attackMove"|"moveTarget"|"cancelled"|null>(null);
   const shopDialogRef = useRef<HTMLElement | null>(null);
   const helpDialogRef = useRef<HTMLElement | null>(null);
+  const exitRequestRef=useRef<HTMLButtonElement|null>(null);
+  const exitCancelRef=useRef<HTMLButtonElement|null>(null);
   const scoreboardDialogRef=useRef<HTMLElement|null>(null);
   const cameraRef = useRef<Camera>({ x: 520, y: 1660 });
   const viewportRef = useRef<Viewport>({ width: 1280, height: 720 });
@@ -615,6 +618,16 @@ export function MobaGame() {
       mouseWorldRef.current=null;
     }
   },[shopOpen,helpOpen,scoreboardOpen,cancelBattleTouch]);
+
+  const cancelExit=useCallback(()=>{
+    setExitConfirm(false);
+    exitRequestRef.current?.focus({preventScroll:true});
+  },[]);
+  useEffect(()=>{
+    // Destructive confirmation opens with the safe cancel action focused.
+    // Repeated Enter on the first request or the default cannot end the game.
+    if(helpOpen&&exitConfirm)exitCancelRef.current?.focus({preventScroll:true});
+  },[helpOpen,exitConfirm]);
 
   const notify = useCallback((message: string) => {
     setToast(message);
@@ -707,6 +720,7 @@ export function MobaGame() {
       setAiming(null);
       setShopOpen(false);
       setHelpOpen(false);
+      setExitConfirm(false);
       setScoreboardOpen(false);
       setScreen("battle");
       // Touch uses absolute coordinates, never a virtual relative cursor.
@@ -714,6 +728,30 @@ export function MobaGame() {
     },
     [selectedClass,requestMouseLock,cancelBattleTouch],
   );
+
+  // Used by the established result-return button and the explicit live
+  // two-step confirmation. No battle state is discarded on opening/cancel.
+  const returnToSelection=useCallback(()=>{
+    cancelBattleTouch();
+    const mapTouch=minimapTouchPointerRef.current;
+    minimapTouchPointerRef.current=null;
+    if(mapTouch!==null&&minimapRef.current?.hasPointerCapture(mapTouch))minimapRef.current.releasePointerCapture(mapTouch);
+    minimapDragRef.current=false;minimapGestureRef.current=null;middleDragRef.current=null;
+    if(document.pointerLockElement===shellRef.current)document.exitPointerLock();
+    pointerLockedRef.current=false;pointerLockPendingRef.current=false;pointerEdgeArmedRef.current=false;
+    setPointerLocked(false);
+    mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;keysRef.current.clear();
+    aimingRef.current=null;setAiming(null);setAbilityAim(null);setAttackAim(null);setInspection(null);
+    combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();
+    modalOpenRef.current=false;restoreBattleFocusRef.current=false;
+    pausedRef.current=false;setPaused(false);timeScaleRef.current=DEFAULT_TIME_SCALE;setTimeScale(DEFAULT_TIME_SCALE);
+    if(toastTimerRef.current!==null){window.clearTimeout(toastTimerRef.current);toastTimerRef.current=null;}
+    setToast(null);setFeed([]);
+    setShopOpen(false);setHelpOpen(false);setScoreboardOpen(false);setExitConfirm(false);
+    stateRef.current=null;setGameState(null);setScreen("menu");
+    // Display-quality preference and the monotonically increasing seed
+    // serial belong to the session, not the discarded match.
+  },[cancelBattleTouch]);
 
   const openScoreboard=useCallback(()=>{
     if(stateRef.current?.status!=="playing"||modalOpenRef.current)return;
@@ -1227,6 +1265,12 @@ export function MobaGame() {
       }
       const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
       if(key==="Escape"){cancelBattleTouch();pressedKeys.delete(" ");middleDragRef.current=null;minimapDragRef.current=false;if(minimapGestureRef.current)minimapGestureRef.current="cancelled";}
+      if(key==="Escape"&&helpOpen&&exitConfirm){
+        event.preventDefault();
+        if(pointerLockedRef.current&&document.pointerLockElement)document.exitPointerLock();
+        cancelExit();
+        return;
+      }
       if(key==="Escape"&&pointerLockedRef.current){
         document.exitPointerLock();
         aimingRef.current=null;setAiming(null);
@@ -1318,7 +1362,7 @@ export function MobaGame() {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       pressedKeys.clear();
     };
-  }, [cancelBattleTouch, beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, recenterPlayer, focusAttackTarget, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
+  }, [cancelBattleTouch, cancelExit, exitConfirm, beginAbility, beginAttackMove, beginMoveTarget, beginHold, beginStop, recenterPlayer, focusAttackTarget, helpOpen, openScoreboard, screen, shopOpen, scoreboardOpen, notify]);
 
   useEffect(() => {
     const dialog = scoreboardOpen
@@ -1924,12 +1968,14 @@ export function MobaGame() {
             aria-label="打开操作说明"
             onClick={() => {
               setShopOpen(false);
+              setExitConfirm(false);
               setHelpOpen(true);
             }}
             onKeyDown={(event) => {
               if (event.key !== " ") return;
               event.preventDefault();
               setShopOpen(false);
+              setExitConfirm(false);
               setHelpOpen(true);
             }}
           >
@@ -2337,11 +2383,25 @@ export function MobaGame() {
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => setHelpOpen(false)}
+                  onClick={() => {setExitConfirm(false);setHelpOpen(false);}}
                 >
                   返回游戏 Esc
                 </button>
               </div>
+              {state.status==="playing"&&<div className="match-exit-controls">
+                <button type="button" className="secondary-button" ref={exitRequestRef} data-testid="match-exit-request"
+                  aria-expanded={exitConfirm} aria-controls={exitConfirm?"match-exit-warning":undefined}
+                  onClick={()=>setExitConfirm(true)}>结束本局并返回选将</button>
+                {exitConfirm&&<div className="match-exit-warning" id="match-exit-warning" data-testid="match-exit-warning"
+                  role="group" aria-label="确认结束当前对局">
+                  <p>确定结束本局？本局战绩与进度不会保留，返回后可重新选择英雄。</p>
+                  <div>
+                    <button type="button" className="secondary-button" ref={exitCancelRef} data-testid="match-exit-cancel" onClick={cancelExit}>取消，继续本局</button>
+                    <button type="button" className="secondary-button match-exit-danger" data-testid="match-exit-confirm"
+                      onClick={()=>{if(exitConfirm&&stateRef.current?.status==="playing")returnToSelection();}}>确认结束本局</button>
+                  </div>
+                </div>}
+              </div>}
               <HeroAbilityGuide heroClass={player.heroClass} location="help" state={state}/>
               <DisplayQualityControl quality={displayQuality} onToggle={toggleDisplayQuality} location="help"/>
               <div className="help-grid">
@@ -2418,11 +2478,7 @@ export function MobaGame() {
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => {
-                    stateRef.current = null;
-                    setGameState(null);
-                    setScreen("menu");
-                  }}
+                  onClick={returnToSelection}
                 >
                   返回选人
                 </button>
