@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {castAbility,createGameState,drainEvents,holdPosition,issueMove,stepGame} from "../app/game/engine";
-import {collectCombatVisuals,impactIntersectsPlayerTrace,settledTracerGeometry,visualFromEvent} from "../app/game/combat-visuals";
+import {collectCombatVisuals,impactFlashRadius,impactIntersectsPlayerTrace,settledTracerGeometry,visualFromEvent} from "../app/game/combat-visuals";
 import type {GameEvent} from "../app/game/types";
 
 test("natural fixed fight identifies only the actual human attack source or direct target without changing any trace geometry",()=>{
@@ -35,6 +35,7 @@ test("natural fixed fight identifies only the actual human attack source or dire
   const allyHit=events.find(e=>e.type==="damage"&&e.tick===ally.tick&&e.sourceId===ally.sourceId&&e.targetId===ally.targetId)!;
   const actualImpact=visualFromEvent(allyHit,player.id)!;
   assert.equal(actualImpact.kind,"impact");
+  assert.ok(Math.abs(impactFlashRadius(actualImpact,state.time)-14.3)<1e-8);
   assert.equal(impactIntersectsPlayerTrace(actualImpact,ownTrace,state.time),true);
   assert.equal(impactIntersectsPlayerTrace(actualImpact,visualFromEvent(ally,player.id)!,state.time),false);
   const distant={...actualImpact,from:{x:200,y:300},to:{x:200,y:300}};

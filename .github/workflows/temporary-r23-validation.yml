@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '51031a464c0d35214f8473823c6fb0d17c0e6c80'
+          ref: '395855db0cd268988a2ef0ce716ff7d7d8b73a61'
           persist-credentials: false
           fetch-depth: 2
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '51031a464c0d35214f8473823c6fb0d17c0e6c80'
-          test "$(git rev-parse HEAD^{tree})" = 'c5484373164853f86a36e0e6d4f43adbdbf6f7be'
+          test "$(git rev-parse HEAD)" = '395855db0cd268988a2ef0ce716ff7d7d8b73a61'
+          test "$(git rev-parse HEAD^{tree})" = '11f273e6701c37a191ffae6b13389a53b72f5d7c'
           test "$(git rev-parse HEAD^)" = 'd7b60baa59ca4a1ec0050d6b9e9b83bf83800656'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"

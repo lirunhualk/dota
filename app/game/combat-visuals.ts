@@ -96,6 +96,7 @@ export function settledTracerGeometry(visual:CombatVisual,time:number):{head:Vec
 
 export const tracerStrokeWidth=(visual:CombatVisual):number=>visual.kind==="beam"?7:Math.max(2,visual.radius*.85);
 export const tracerSourceRingRadius=(visual:CombatVisual):number=>Math.min(13,Math.max(10,visual.radius+3));
+export const impactFlashRadius=(visual:CombatVisual,time:number):number=>visual.radius*(.65+visualProgress(visual,time)*.5);
 
 /** An actual impact flashing where an emphasized settled trace intersects
  * its ring must paint afterward, once, with its existing fade and radius.
@@ -105,7 +106,7 @@ export function impactIntersectsPlayerTrace(impact:CombatVisual,trace:CombatVisu
   if(impact.kind!=="impact"||!trace.playerRelation||time<impact.start||time>=impact.start+impact.duration||
      time<trace.start||time>=trace.start+trace.duration||distance(trace.from,trace.to)<=1)return false;
   const ray=settledTracerGeometry(trace,time);if(!ray)return false;
-  const r=impact.radius*(.65+visualProgress(impact,time)*.5);
+  const r=impactFlashRadius(impact,time);
   const intersectsSegment=(a:Vec2,b:Vec2,width:number)=>{
     const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
     const t=den?clamp(((impact.to.x-a.x)*dx+(impact.to.y-a.y)*dy)/den,0,1):0;

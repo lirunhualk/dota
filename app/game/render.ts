@@ -1,6 +1,6 @@
 import {damagePopupColor,damagePopupDisplay,damagePopupLabel,type DamagePopup} from "./damage-popups";
 import {previewEnemyTowerThreat,previewPlayerAbility,previewPlayerAttack,type PlayerAbilityPreview,type PlayerAttackPreview} from "./engine";
-import { impactIntersectsPlayerTrace, settledTracerGeometry, tracerSourceRingRadius, tracerStrokeWidth, visualProgress, type CombatVisual } from "./combat-visuals";
+import { impactFlashRadius, impactIntersectsPlayerTrace, settledTracerGeometry, tracerSourceRingRadius, tracerStrokeWidth, visualProgress, type CombatVisual } from "./combat-visuals";
 import {playerMeteorThreats} from "./player-danger";
 import {
   CORE_POSITIONS,
@@ -596,7 +596,7 @@ const drawCombatVisuals = (
     context.strokeStyle=visual.color;context.fillStyle=visual.color;context.lineCap="round";
     if(visual.kind==="impact"){
       // This flash is tied to actual damage settlement, not visual flight.
-      ring(to,visual.radius*(0.65+progress*0.5),fade*0.75,2);
+      ring(to,impactFlashRadius(visual,time),fade*0.75,2);
     }else if(visual.kind==="aura"){
       ring(from,visual.radius*(0.65+progress*0.6),fade,3);
       ring(from,visual.radius*(0.35+progress*0.45),fade*.55);
@@ -631,10 +631,25 @@ const drawCombatVisuals = (
           // A narrow pale outline, plus the actual launch point, explicitly
           // distinguishes this trace without changing its team-color core,
           // settled endpoint or original fade/duration. No synthetic flight.
+          context.save();
+          // Only the newly added pale accent is clipped at the actual
+          // existing impact annulus, including its antialiased pixels.
+          // The original team-color ray and arrowhead still reach the true
+          // target; the real damage ring is not recolored by a pale backing.
+          for(const impact of deferredImpacts){
+            if(!impactIntersectsPlayerTrace(impact,visual,time))continue;
+            const p=worldToScreen(impact.to,camera,viewport),r=impactFlashRadius(impact,time);
+            context.beginPath();
+            context.rect(0,0,viewport.width,viewport.height);
+            context.moveTo(p.x+r+3,p.y);context.arc(p.x,p.y,r+3,0,Math.PI*2);
+            const inner=Math.max(0,r-3);
+            if(inner>0){context.moveTo(p.x+inner,p.y);context.arc(p.x,p.y,inner,0,Math.PI*2);}
+            context.clip("evenodd");
+          }
           context.strokeStyle=visual.playerRelation==="outgoing"?"#e4fff0":"#ffe2d9";
           line(tail,head,width+5,ray.alpha*.9);
           ring(from,tracerSourceRingRadius(visual),ray.alpha*.85,2);
-          context.strokeStyle=visual.color;
+          context.restore();
         }
         line(tail,head,width,ray.alpha*.86);
         const tip=Math.min(18,length*.3),wing=Math.max(3,visual.radius);
