@@ -14,6 +14,8 @@ export const FIXED_STEP_SECONDS = 1 / 30;
 export const MAP_WIDTH = 3200;
 export const MAP_HEIGHT = 2200;
 export const WAVE_INTERVAL_SECONDS = 20;
+// The native spawn rule and the read-only upcoming-wave cue share this predicate.
+export const waveHasSiege = (waveNumber:number):boolean => waveNumber % 3 === 0;
 export const SHOP_RADIUS = 360;
 export const XP_SHARE_RADIUS = 650;
 export const PASSIVE_GOLD_PER_SECOND = 3;
