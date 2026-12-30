@@ -856,6 +856,8 @@ button {
 /* The passive cue must stay above battlefield paint and not intercept clicks. */
 .targeting-banner { top: 106px; z-index: 4; pointer-events: none; }
 .aim-valid { color: #a8edbf; }
+/* Count current visible centers, not predicted future or off-screen hits. */
+.instant-ability-coverage { display:block;color:#b7ddc5;white-space:nowrap;pointer-events:none;margin-top:3px; }
 .aim-invalid { color: #ff8978; }
 
 .pause-banner {

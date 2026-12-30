@@ -19,6 +19,7 @@ import {
   previewPlayerPurchase,
   previewPlayerItemEffect,
   previewPlayerAbilityReadiness,
+  currentInstantAbilityTargets,
   type PlayerAbilityReadiness,
   type PlayerItemEffect,
   previewPlayerShop,
@@ -448,7 +449,7 @@ export function MobaGame() {
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [inspection,setInspection]=useState<TargetInspection|null>(null);
-  const [abilityAim,setAbilityAim]=useState<PlayerAbilityPreview|null>(null);
+  const [abilityAim,setAbilityAim]=useState<(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null>(null);
   const [attackAim,setAttackAim]=useState<AttackAimGuide|null>(null);
 
   const stateRef = useRef<GameState | null>(null);
@@ -981,9 +982,23 @@ export function MobaGame() {
         if (state) {
           if(state.status!=="playing")setScoreboardOpen(false);
           setGameState(snapshotForUi(state));
-          setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current,observedActionsRef.current,observedVisibility(canvasRef.current,cameraRef.current)));
+          const visible=observedVisibility(canvasRef.current,cameraRef.current);
+          setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current,observedActionsRef.current,visible));
           const aim=aimingRef.current,point=mouseWorldRef.current;
-          setAbilityAim(!modalOpenRef.current&&isAbilityAim(aim)&&point?previewAbilityAtPoint(state,aim,point):null);
+          let aimPreview:(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null=null;
+          if(!modalOpenRef.current&&isAbilityAim(aim)&&point){
+            const preview=previewAbilityAtPoint(state,aim,point);
+            const targets=currentInstantAbilityTargets(state,aim,preview);
+            if(preview&&targets){
+              const visibleCoverage={heroes:0,creeps:0};
+              for(const target of targets)if(visible(target.position)){
+                if(target.kind==="hero")visibleCoverage.heroes++;
+                else visibleCoverage.creeps++;
+              }
+              aimPreview={...preview,visibleCoverage};
+            }else aimPreview=preview;
+          }
+          setAbilityAim(aimPreview);
           setAttackAim(!modalOpenRef.current&&aim==="attackMove"?previewAttackAimAtPoint(state,point):null);
         }
       }
@@ -1677,6 +1692,12 @@ export function MobaGame() {
             {isAbilityAim(aiming)&&abilityAim&&(
               <span data-testid="ability-aim-validity" className={abilityAim.valid?"aim-valid":"aim-invalid"}>
                 {abilityAim.valid?" · ✓ 可施放":` · × ${abilityAim.reason}`}
+              </span>
+            )}
+            {isAbilityAim(aiming)&&abilityAim?.valid&&abilityAim.visibleCoverage&&(
+              <span className="instant-ability-coverage" data-testid="instant-ability-coverage"
+                data-hero-count={abilityAim.visibleCoverage.heroes} data-creep-count={abilityAim.visibleCoverage.creeps}>
+                当前画面覆盖：{abilityAim.visibleCoverage.heroes}英雄 / {abilityAim.visibleCoverage.creeps}小兵
               </span>
             )}
           </div>
