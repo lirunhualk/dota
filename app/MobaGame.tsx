@@ -210,6 +210,7 @@ const LANE_LABELS = {
 } as const;
 
 type LockedAttackContext={id:string;name:string;status:"approach"|"ready"|"cooldown"|"blocked"};
+type AutomaticAttackContext={id:string;name:string;mode:"hold"|"attackMove";status:"ready"|"cooldown"};
 
 function shortTargetName(target:TargetableEntity):string{
   return target.kind==="hero"?target.name:
@@ -228,12 +229,26 @@ function currentLockedAttack(state:GameState):LockedAttackContext|null{
     !view.inRange?"approach":view.cooldown>0?"cooldown":"ready"};
 }
 
+/** A/H may have a real temporary native attack target while inspecting
+ * a different visible enemy. Never call this a direct lock or pursuit. */
+function currentAutomaticAttack(state:GameState,hoverId:string,visible:(point:Vec2)=>boolean):AutomaticAttackContext|null{
+  const hero=getPlayer(state);
+  if(!hero?.alive||state.status!=="playing"||(hero.order.type!=="hold"&&hero.order.type!=="attackMove")||
+     !hero.order.targetId||hero.order.targetId===hoverId)return null;
+  const target=[...state.heroes,...state.creeps,...state.towers,...state.cores].find(e=>e.id===hero.order.targetId);
+  if(!target||!target.alive||target.team===hero.team)return null;
+  const view=previewPlayerAttack(state,target.id);
+  if(!view||view.blocked||!view.inRange||!visible(target.position))return null;
+  return {id:target.id,name:shortTargetName(target),mode:hero.order.type,status:view.cooldown>0?"cooldown":"ready"};
+}
+
 interface TargetInspection {
   id:string;kind:TargetableEntity["kind"];name:string;team:Team;
   health:number;maxHealth:number;armor:number;attack:number|null;
   source:PlayerInspectionSelection["source"];preview:PlayerAttackPreview;towerThreat:PlayerTowerThreat|null;
   ability?:PlayerInspectionSelection["ability"];
   observedAction?:ObservedHeroAction|null;
+  automaticAttack?:AutomaticAttackContext|null;
 }
 
 // Receipt coordinates and the live endpoints must hit the actual battlefield,
@@ -259,7 +274,8 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null,act
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
     source,ability,preview,towerThreat:target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null,
-    ...(target.kind==="hero"&&source!=="ability"?{observedAction:observedHeroAction(actions,target.id,state,visible)}:{})};
+    ...(target.kind==="hero"&&source!=="ability"?{observedAction:observedHeroAction(actions,target.id,state,visible)}:{}),
+    ...(aim===null&&source==="hover"?{automaticAttack:currentAutomaticAttack(state,target.id,visible)}:{})};
 }
 
 function CoreObjectiveMeter({team,info,health,maxHealth}:{team:Team;info:CoreObjective;health:number;maxHealth:number}) {
@@ -278,7 +294,7 @@ function towerThreatText(info:PlayerTowerThreat):string{
   if(info.predictedPlayerTarget)return "你在塔射程内，可能被锁定";
   return info.targetKind?(info.targetLocked?"塔射程内 · 当前目标为友军":"塔射程内 · 预计优先攻击友军"):"塔射程内 · 目标待定";
 }
-function TargetInspectionPanel({info,paused,lockedAttack}:{info:TargetInspection;paused:boolean;lockedAttack:LockedAttackContext|null}){
+function TargetInspectionPanel({info,paused,lockedAttack,showAutomatic}:{info:TargetInspection;paused:boolean;lockedAttack:LockedAttackContext|null;showAutomatic:boolean}){
   const view=info.preview;
   const blocked=view.blocked==="shielded-core"?"核心仍受内塔护盾保护":view.blocked==="stunned"?"你的英雄被眩晕":view.blocked==="dead-player"?"英雄尚未复活":view.blocked==="match-ended"?"比赛已结束":null;
   const skill=info.ability;
@@ -289,6 +305,13 @@ function TargetInspectionPanel({info,paused,lockedAttack}:{info:TargetInspection
       <span>普攻锁定：</span><strong className="locked-attack-name">{lockedAttack.name}</strong><span className="locked-attack-status">
         {{approach:"接近",ready:"射程内",cooldown:"待普攻",blocked:"受阻"}[lockedAttack.status]}
       </span>
+    </div>}
+    {showAutomatic&&info.automaticAttack&&<div className="inspection-auto-attack" data-testid="automatic-attack-context"
+      data-auto-id={info.automaticAttack.id} data-auto-mode={info.automaticAttack.mode} data-status={info.automaticAttack.status}>
+      <span>{info.automaticAttack.mode==="hold"?"原地防守":"沿途交战"}：</span>
+      <strong>{info.automaticAttack.name}</strong>
+      <span>{info.automaticAttack.status==="cooldown"?"待普攻":"射程内"}</span>
+      <span>{info.automaticAttack.mode==="hold"?"不追击":"交战后继续前进"}</span>
     </div>}
     <div className="status-bar inspection-health"><span style={{width:`${percent(info.health,info.maxHealth)}%`}}/><b>{Math.ceil(info.health)} / {Math.round(info.maxHealth)}</b></div>
     <div className="inspection-stats"><span>护甲 {info.armor.toFixed(1)}</span>{info.attack!==null&&<span>攻击 {Math.round(info.attack)}</span>}{!skill&&<span>你的普攻 ≈ {view.damage.toFixed(1)}</span>}</div>
@@ -1748,7 +1771,7 @@ export function MobaGame() {
           </button>
         </div>
 
-        {inspection&&aiming!=="moveTarget"&&(unitAimActive===(inspection.source==="ability"))&&!shopOpen&&!helpOpen&&!scoreboardOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused} lockedAttack={lockedAttack}/>}
+        {inspection&&aiming!=="moveTarget"&&(unitAimActive===(inspection.source==="ability"))&&!shopOpen&&!helpOpen&&!scoreboardOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused} lockedAttack={lockedAttack} showAutomatic={aiming===null}/>}
         {towerThreat&&!shopOpen&&!helpOpen&&!scoreboardOpen&&<div className={"tower-threat-alert"+(towerThreat.playerLocked?" locked":"")} data-testid="tower-threat-alert" role="status">
           {towerThreatText(towerThreat)}{towerThreat.playerLocked?" · 注意撤退":""}
         </div>}
