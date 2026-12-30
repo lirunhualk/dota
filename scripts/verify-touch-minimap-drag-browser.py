@@ -2,12 +2,16 @@
 import argparse,json,math
 from playwright.sync_api import sync_playwright,expect
 
-def scenario(browser,url,w,h,baseline):
-    context=browser.new_context(viewport={'width':w,'height':h},has_touch=True);page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+def scenario(browser,url,w,h,baseline,smooth=False):
+    context=browser.new_context(viewport={'width':w,'height':h},has_touch=True,device_scale_factor=2 if smooth else 1);page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     try:
-        page.goto(url,wait_until='networkidle');page.get_by_test_id('hero-ranger').tap();page.get_by_test_id('start-game').tap();page.wait_for_function('window.__TRILANE_TEST__.snapshot()?.player');assert page.evaluate('document.pointerLockElement===null')
+        page.goto(url,wait_until='networkidle');
+        if smooth:page.get_by_test_id('display-quality-menu').tap();expect(page.get_by_test_id('display-quality-menu')).to_have_attribute('aria-pressed','true')
+        page.get_by_test_id('hero-ranger').tap();page.get_by_test_id('start-game').tap();page.wait_for_function('window.__TRILANE_TEST__.snapshot()?.player');assert page.evaluate('document.pointerLockElement===null')
         page.get_by_test_id('pause-toggle').tap();expect(page.get_by_test_id('pause-toggle')).to_contain_text('继续');page.get_by_test_id('hold-position').tap()
-        canvas=page.get_by_test_id('battle-canvas');mm=page.get_by_test_id('minimap');banner=page.get_by_test_id('targeting-status');attack=page.get_by_test_id('attack-move-toggle');move=page.get_by_test_id('move-target-toggle')
+        canvas=page.get_by_test_id('battle-canvas');
+        if smooth:assert canvas.evaluate('e=>e.width===Math.round(e.getBoundingClientRect().width*1.35) && window.devicePixelRatio===2')
+        mm=page.get_by_test_id('minimap');banner=page.get_by_test_id('targeting-status');attack=page.get_by_test_id('attack-move-toggle');move=page.get_by_test_id('move-target-toggle')
         box=mm.bounding_box();assert box
         def snap():return page.evaluate('window.__TRILANE_TEST__.snapshot()')
         def pos(fx,fy):
@@ -64,10 +68,10 @@ def scenario(browser,url,w,h,baseline):
     finally:context.close()
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--url',required=True);p.add_argument('--chromium',required=True);p.add_argument('--baseline',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--url',required=True);p.add_argument('--chromium',required=True);p.add_argument('--baseline',action='store_true');p.add_argument('--smooth',action='store_true');a=p.parse_args()
     with sync_playwright() as pl:
         b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
         try:
-            for w,h in [(1368,912),(1024,768),(390,844)]:print(json.dumps(scenario(b,a.url,w,h,a.baseline),ensure_ascii=False),flush=True)
+            for w,h in [(1368,912),(1024,768),(390,844)]:print(json.dumps(scenario(b,a.url,w,h,a.baseline,a.smooth),ensure_ascii=False),flush=True)
         finally:b.close()
 if __name__=='__main__':main()
