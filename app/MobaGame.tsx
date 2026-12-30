@@ -106,7 +106,7 @@ interface TestBridge {
     inspection: TargetInspection | null;
     abilityAim: PlayerAbilityPreview | null;
     attackAim: AttackAimGuide | null;
-    visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;settledHead:Vec2|null;settledTail:Vec2|null}[];
+    visuals: {kind:string;from:Vec2;to:Vec2;start:number;duration:number;color:string;playerRelation?:CombatVisual["playerRelation"];settledHead:Vec2|null;settledTail:Vec2|null}[];
     scoreboard: ScoreboardTeam[];
     damagePopups: {targetId:string;position:Vec2;direction:"outgoing"|"incoming";amount:number;label:string;packets:number;start:number;targetRadius:number;lane:number}[];
     player: {
@@ -767,7 +767,7 @@ export function MobaGame() {
       if(state){
         const events=drainEvents(state);
         if(events.length)pushEvents(events,state);
-        combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
+        combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator,state.playerHeroId);
         damagePopupsRef.current=collectDamagePopups(damagePopupsRef.current,events,state.time+state.accumulator,state.playerHeroId);
       }
 
@@ -1042,7 +1042,7 @@ export function MobaGame() {
             ?previewAbilityAtPoint(state,aimingRef.current,mouseWorldRef.current):null,
           attackAim:!modalOpenRef.current&&aimingRef.current==="attackMove"
             ?previewAttackAimAtPoint(state,mouseWorldRef.current):null,
-          visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
+          visuals:combatVisualsRef.current.map(v=>{const ray=settledTracerGeometry(v,state.time);return {kind:v.kind,from:{...v.from},to:{...v.to},start:v.start,duration:v.duration,color:v.color,playerRelation:v.playerRelation,settledHead:ray?.head??null,settledTail:ray?.tail??null};}),
           scoreboard:buildScoreboard(state),
           damagePopups:damagePopupsRef.current.map(p=>({targetId:p.targetId,position:{...p.position},direction:p.direction,amount:p.amount,label:damagePopupLabel(p),packets:p.packets,start:p.start,targetRadius:p.targetRadius,lane:p.lane})),
           player: currentPlayer
@@ -1068,7 +1068,7 @@ export function MobaGame() {
         }
         const events=drainEvents(state);
         pushEvents(events,state);
-        combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator);
+        combatVisualsRef.current=collectCombatVisuals(combatVisualsRef.current,events,state.time+state.accumulator,state.playerHeroId);
         damagePopupsRef.current=collectDamagePopups(damagePopupsRef.current,events,state.time+state.accumulator,state.playerHeroId);
         setGameState(snapshotForUi(state));
         // Optional read-only observation of the exact already-drained native
@@ -1802,7 +1802,7 @@ export function MobaGame() {
                   <b>施放技能</b>
                   <span>
                     按 Q/W/E/R 后，用左键确认地点或单位；右键或 Esc
-                    取消瞄准。自身增益会立即施放。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
+                    取消瞄准。自身增益会立即施放。浅色轮廓与发射点圆环强调你的定向轨迹或直接指向你的攻击、单体技能。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
                   </span>
                 </div>
                 <div className="help-card">
