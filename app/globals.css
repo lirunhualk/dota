@@ -1804,6 +1804,14 @@ button {
   .player-effects {left:110px;justify-content:flex-end;gap:3px;}
   .player-effect {padding:3px 4px;font-size:8px;}
 }
+/* On the narrow HUD a third active status can wrap into the actual
+   tower warning. Only during that coexistence use the free space above
+   the inventory and to the right of the minimap; all cues stay passive. */
+@media(max-width:440px){
+  .game-stage:has(> .tower-threat-alert) .player-effects:has(> .player-effect:nth-child(3)){
+    left:14px;right:-54px;
+  }
+}
 
 /* Current ownership is visible even when the compact HUD hides inventory
    slots or the hero is outside the purchase radius. Read-only, not buttons. */
