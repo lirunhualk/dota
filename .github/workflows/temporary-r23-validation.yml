@@ -463,15 +463,24 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Exact released R83 parent actual shop pause baseline
-        id: r84_parent
+      - name: Exact r84_parent source and bounded production build
+        id: r84_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-shop-match-pause-browser.py "$RUNNER_TEMP/r84-ui.py"
           git checkout --detach 'aa7c5079be87a6cfc1ae25ab1b5a2808c6996170'
           test "$(git rev-parse HEAD^{tree})" = 'e102375a71abaceedd3d5edd37e4ee00e30c8414'
-          npm run build
+          echo "HISTORY r84_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r84_parent build done"
+      - name: Exact released R83 parent actual shop pause baseline
+        id: r84_parent
+        if: always() && steps.r84_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'aa7c5079be87a6cfc1ae25ab1b5a2808c6996170'
+          test "$(git rev-parse HEAD^{tree})" = 'e102375a71abaceedd3d5edd37e4ee00e30c8414'
           log="$RUNNER_TEMP/r84-parent-server.log"
           port=3174
           command -v ss
@@ -483,15 +492,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r84_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r84_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r84_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -530,17 +553,30 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r84-ui.py" --url http://127.0.0.1:3174/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r84-ui.py" --url http://127.0.0.1:3174/ --chromium "$CHROMIUM" --baseline --smooth
-      - name: Exact released R82 parent actual committed order readout baseline
-        id: r83_parent
+          echo "HISTORY r84_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r84-ui.py" --url http://127.0.0.1:3174/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r84_parent actual browser done"
+          echo "HISTORY r84_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r84-ui.py" --url http://127.0.0.1:3174/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r84_parent actual browser done"
+      - name: Exact r83_parent source and bounded production build
+        id: r83_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-current-player-command-browser.py "$RUNNER_TEMP/r83-ui.py"
           git checkout --detach 'caa8e31efc9afec99a89e044228b922ba58e8aeb'
           test "$(git rev-parse HEAD^{tree})" = 'b733f6b6a14d0c2f57a527e0515b1a4fd8b00347'
-          npm run build
+          echo "HISTORY r83_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r83_parent build done"
+      - name: Exact released R82 parent actual committed order readout baseline
+        id: r83_parent
+        if: always() && steps.r83_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'caa8e31efc9afec99a89e044228b922ba58e8aeb'
+          test "$(git rev-parse HEAD^{tree})" = 'b733f6b6a14d0c2f57a527e0515b1a4fd8b00347'
           log="$RUNNER_TEMP/r83-parent-server.log"
           port=3172
           command -v ss
@@ -552,15 +588,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r83_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r83_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r83_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -599,17 +649,30 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r83-ui.py" --url http://127.0.0.1:3172/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r83-ui.py" --url http://127.0.0.1:3172/ --chromium "$CHROMIUM" --baseline --smooth
-      - name: Exact released R81 parent actual own automatic attack focus baseline
-        id: r82_parent
+          echo "HISTORY r83_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r83-ui.py" --url http://127.0.0.1:3172/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r83_parent actual browser done"
+          echo "HISTORY r83_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r83-ui.py" --url http://127.0.0.1:3172/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r83_parent actual browser done"
+      - name: Exact r82_parent source and bounded production build
+        id: r82_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-automatic-attack-focus-browser.py "$RUNNER_TEMP/r82-ui.py"
           git checkout --detach '571a120c05de205d2d7030d4cf9016181c410cfd'
           test "$(git rev-parse HEAD^{tree})" = 'e72e7d79d1517879cb3859e7cdd991d26a848fce'
-          npm run build
+          echo "HISTORY r82_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r82_parent build done"
+      - name: Exact released R81 parent actual own automatic attack focus baseline
+        id: r82_parent
+        if: always() && steps.r82_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '571a120c05de205d2d7030d4cf9016181c410cfd'
+          test "$(git rev-parse HEAD^{tree})" = 'e72e7d79d1517879cb3859e7cdd991d26a848fce'
           log="$RUNNER_TEMP/r82-parent-server.log"
           port=3171
           command -v ss
@@ -621,15 +684,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r82_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r82_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r82_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -668,17 +745,30 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r82-ui.py" --url http://127.0.0.1:3171/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r82-ui.py" --url http://127.0.0.1:3171/ --chromium "$CHROMIUM" --baseline --smooth
-      - name: Exact released R80 parent actual help pause accessibility baseline
-        id: r81_parent
+          echo "HISTORY r82_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r82-ui.py" --url http://127.0.0.1:3171/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r82_parent actual browser done"
+          echo "HISTORY r82_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r82-ui.py" --url http://127.0.0.1:3171/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r82_parent actual browser done"
+      - name: Exact r81_parent source and bounded production build
+        id: r81_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-help-match-pause-browser.py "$RUNNER_TEMP/r81-ui.py"
           git checkout --detach 'a72836635c9606064f6e46cc9cf2a8e447178bdf'
           test "$(git rev-parse HEAD^{tree})" = '08a65f01d3f3ea8ae705292f57a19f1734a7bd29'
-          npm run build
+          echo "HISTORY r81_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r81_parent build done"
+      - name: Exact released R80 parent actual help pause accessibility baseline
+        id: r81_parent
+        if: always() && steps.r81_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'a72836635c9606064f6e46cc9cf2a8e447178bdf'
+          test "$(git rev-parse HEAD^{tree})" = '08a65f01d3f3ea8ae705292f57a19f1734a7bd29'
           log="$RUNNER_TEMP/r81-parent-server.log"
           port=3170
           command -v ss
@@ -690,15 +780,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r81_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r81_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r81_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -737,17 +841,30 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r81-ui.py" --url http://127.0.0.1:3170/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r81-ui.py" --url http://127.0.0.1:3170/ --chromium "$CHROMIUM" --baseline --smooth
-      - name: Exact released R78 parent actual modified-key behavior baseline
-        id: r80_parent
+          echo "HISTORY r81_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r81-ui.py" --url http://127.0.0.1:3170/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r81_parent actual browser done"
+          echo "HISTORY r81_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r81-ui.py" --url http://127.0.0.1:3170/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r81_parent actual browser done"
+      - name: Exact r80_parent source and bounded production build
+        id: r80_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-modified-battle-shortcuts-browser.py "$RUNNER_TEMP/r80-ui.py"
           git checkout --detach 'd754eb213777dcd3e4205221ed6347cd6f51c846'
           test "$(git rev-parse HEAD^{tree})" = 'c4280cfdede434052d1eea984c11753a62682231'
-          npm run build
+          echo "HISTORY r80_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r80_parent build done"
+      - name: Exact released R78 parent actual modified-key behavior baseline
+        id: r80_parent
+        if: always() && steps.r80_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'd754eb213777dcd3e4205221ed6347cd6f51c846'
+          test "$(git rev-parse HEAD^{tree})" = 'c4280cfdede434052d1eea984c11753a62682231'
           log="$RUNNER_TEMP/r80-parent-server.log"
           port=3169
           command -v ss
@@ -759,15 +876,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r80_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r80_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r80_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -806,17 +937,30 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3169/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3169/ --chromium "$CHROMIUM" --baseline --smooth
-      - name: Exact released R77 parent actual inspected enemy status baseline
-        id: r78_parent
+          echo "HISTORY r80_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3169/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r80_parent actual browser done"
+          echo "HISTORY r80_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3169/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r80_parent actual browser done"
+      - name: Exact r78_parent source and bounded production build
+        id: r78_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-inspected-enemy-effects-browser.py "$RUNNER_TEMP/r78-ui.py"
           git checkout --detach '5227e74c81966ee805c47ba8ba2b77b2be59f05e'
           test "$(git rev-parse HEAD^{tree})" = '1dd2aac79065fc64dec71575839a4acc0feb8190'
-          npm run build
+          echo "HISTORY r78_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r78_parent build done"
+      - name: Exact released R77 parent actual inspected enemy status baseline
+        id: r78_parent
+        if: always() && steps.r78_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '5227e74c81966ee805c47ba8ba2b77b2be59f05e'
+          test "$(git rev-parse HEAD^{tree})" = '1dd2aac79065fc64dec71575839a4acc0feb8190'
           log="$RUNNER_TEMP/r78-parent-server.log"
           port=3168
           command -v ss
@@ -828,15 +972,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r78_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r78_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r78_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -875,17 +1033,30 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r78-ui.py" --url http://127.0.0.1:3168/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r78-ui.py" --url http://127.0.0.1:3168/ --chromium "$CHROMIUM" --baseline --smooth
-      - name: Exact R76 parent native Q target and combat trace comparison
-        id: r77_parent
+          echo "HISTORY r78_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r78-ui.py" --url http://127.0.0.1:3168/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r78_parent actual browser done"
+          echo "HISTORY r78_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r78-ui.py" --url http://127.0.0.1:3168/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r78_parent actual browser done"
+      - name: Exact r77_parent source and bounded production build
+        id: r77_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-ai-arcanist-q-lethal-browser.py "$RUNNER_TEMP/r77-ui.py"
           git checkout --detach 'b5d7c8253c1a529df0e1beae5e483aba60d0ad57'
           test "$(git rev-parse HEAD^{tree})" = '9f62d522a44e62fbb2399cee266d55567fc24868'
-          npm run build
+          echo "HISTORY r77_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r77_parent build done"
+      - name: Exact R76 parent native Q target and combat trace comparison
+        id: r77_parent
+        if: always() && steps.r77_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'b5d7c8253c1a529df0e1beae5e483aba60d0ad57'
+          test "$(git rev-parse HEAD^{tree})" = '9f62d522a44e62fbb2399cee266d55567fc24868'
           log="$RUNNER_TEMP/r77-parent-server.log"
           port=3166
           command -v ss
@@ -897,15 +1068,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r77_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r77_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r77_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -944,17 +1129,30 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline --smooth
-      - name: Exact R75 parent reload and sequential seed baseline
-        id: r76_parent
+          echo "HISTORY r77_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r77_parent actual browser done"
+          echo "HISTORY r77_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r77_parent actual browser done"
+      - name: Exact r76_parent source and bounded production build
+        id: r76_parent_build
         if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
           cp scripts/verify-match-seed-browser.py "$RUNNER_TEMP/r76-ui.py"
           git checkout --detach '6896b67bf9fb43f491b0f67d6de7c3bcb655a52b'
           test "$(git rev-parse HEAD^{tree})" = '128fcafc745ca34fa60a25957affed2d5901be0f'
-          npm run build
+          echo "HISTORY r76_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r76_parent build done"
+      - name: Exact R75 parent reload and sequential seed baseline
+        id: r76_parent
+        if: always() && steps.r76_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '6896b67bf9fb43f491b0f67d6de7c3bcb655a52b'
+          test "$(git rev-parse HEAD^{tree})" = '128fcafc745ca34fa60a25957affed2d5901be0f'
           log="$RUNNER_TEMP/r76-parent-server.log"
           port=3167
           command -v ss
@@ -966,15 +1164,29 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
+            echo "HISTORY r76_parent own server cleanup start pid=$server"
             kill -TERM -- "-$server" 2>/dev/null || true
-            wait "$server" 2>/dev/null || true
             for i in $(seq 1 30); do
-              test -z "$(ss -H -ltn "sport = :$port")" && break
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
-            if test -n "$(ss -H -ltn "sport = :$port")"; then
-              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r76_parent own server failed to stop; killing its isolated process group"
+              kill -KILL -- "-$server" 2>/dev/null || true
+              cat "$log"
+              exit 1
             fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r76_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -1013,12 +1225,19 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r76_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline
+          echo "HISTORY r76_parent actual browser done"
+          echo "HISTORY r76_parent actual browser start"
+          timeout -k 5s 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r76_parent actual browser done"
       - name: Require every exact historical browser baseline success
         if: always()
         env:
+          BUILD_OUTCOMES: '${{ steps.r84_parent_build.outcome }} ${{ steps.r83_parent_build.outcome }} ${{ steps.r82_parent_build.outcome }} ${{ steps.r81_parent_build.outcome }} ${{ steps.r80_parent_build.outcome }} ${{ steps.r78_parent_build.outcome }} ${{ steps.r77_parent_build.outcome }} ${{ steps.r76_parent_build.outcome }}'
           HISTORY_OUTCOMES: '${{ steps.r84_parent.outcome }} ${{ steps.r83_parent.outcome }} ${{ steps.r82_parent.outcome }} ${{ steps.r81_parent.outcome }} ${{ steps.r80_parent.outcome }} ${{ steps.r78_parent.outcome }} ${{ steps.r77_parent.outcome }} ${{ steps.r76_parent.outcome }}'
         run: |
+          echo "BUILD_OUTCOMES: $BUILD_OUTCOMES"
+          test "$BUILD_OUTCOMES" = 'success success success success success success success success'
           echo "HISTORY_OUTCOMES: $HISTORY_OUTCOMES"
           test "$HISTORY_OUTCOMES" = 'success success success success success success success success'
