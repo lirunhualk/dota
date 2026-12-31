@@ -102,6 +102,7 @@ interface FeedEntry {
 interface TestBridge {
   snapshot: (includeTowerTactics?:boolean) => {
     tick: number;
+    seed: number;
     time: number;
     status: GameState["status"];
     playerDeathSource: string | null;
@@ -561,6 +562,18 @@ export function MobaGame() {
   const [screen, setScreen] = useState<Screen>("menu");
   const [selectedClass, setSelectedClass] =
     useState<HeroClass>("guardian");
+  // A manual seed is a one-match draft. Blank preserves the existing
+  // deterministic session sequence and never changes a running match.
+  const [seedDraft,setSeedDraft]=useState("");
+  const [seedPanelOpen,setSeedPanelOpen]=useState(false);
+  const parsedSeed=/^[0-9]{1,10}$/.test(seedDraft)?Number(seedDraft):null;
+  const validSeed=parsedSeed!==null&&parsedSeed>=1&&parsedSeed<=0xffffffff?parsedSeed:null;
+  const invalidSeed=seedDraft!==""&&validSeed===null;
+  const randomizeSeed=()=>{
+    const value=new Uint32Array(1);
+    do{window.crypto.getRandomValues(value);}while(value[0]===0);
+    setSeedDraft(String(value[0]));
+  };
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [paused, setPaused] = useState(false);
   const [timeScale, setTimeScale] = useState<number>(DEFAULT_TIME_SCALE);
@@ -743,9 +756,10 @@ export function MobaGame() {
   },[notify]);
 
   const startMatch = useCallback(
-    (heroClass: HeroClass = selectedClass, autoLock = true) => {
+    (heroClass: HeroClass = selectedClass, autoLock = true, seedOverride?:number) => {
       seedSerialRef.current += 1;
-      const nextState = createGameState(heroClass, seedSerialRef.current);
+      const nextState = createGameState(heroClass, seedOverride??seedSerialRef.current);
+      setSeedDraft("");setSeedPanelOpen(false);
       stateRef.current = nextState;
       setGameState(snapshotForUi(nextState));
       const nextPlayer = getPlayer(nextState);
@@ -1510,6 +1524,7 @@ export function MobaGame() {
         if (!state) return null;
         return {
           tick: state.tick,
+          seed: state.seed,
           time: state.time,
           status: state.status,
           playerDeathSource:state.playerDeathSource,
@@ -1910,11 +1925,30 @@ export function MobaGame() {
                 type="button"
                 className="primary-button"
                 data-testid="start-game"
-                onClick={(event) => startMatch(selectedClass, !(event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch"))}
+                disabled={invalidSeed}
+                onClick={(event) => {if(!invalidSeed)startMatch(selectedClass, !(event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch"),validSeed??undefined);}}
               >
                 以{HERO_CLASSES[selectedClass].name}进入战场
               </button>
+              <button type="button" className="secondary-button match-seed-toggle" data-testid="match-seed-toggle"
+                aria-expanded={seedPanelOpen} aria-controls={seedPanelOpen?"match-seed-panel":undefined}
+                onClick={()=>setSeedPanelOpen(open=>!open)}>
+                {invalidSeed?"种子无效":validSeed!==null?"已选种子":"本局种子"}
+              </button>
             </div>
+            {seedPanelOpen&&<div className="match-seed-panel" id="match-seed-panel">
+              <label htmlFor="match-seed-input">本局种子（可选）</label>
+              <div className="match-seed-controls">
+                <input id="match-seed-input" data-testid="match-seed-input" type="text" inputMode="numeric"
+                  autoComplete="off" spellCheck={false} placeholder="留空：默认顺序" value={seedDraft}
+                  aria-invalid={invalidSeed} aria-describedby={invalidSeed?"match-seed-error":"match-seed-note"}
+                  onChange={event=>setSeedDraft(event.target.value)}/>
+                <button type="button" className="secondary-button" data-testid="match-seed-random" onClick={randomizeSeed}>随机</button>
+                <button type="button" className="secondary-button" data-testid="match-seed-default" onClick={()=>setSeedDraft("")}>默认</button>
+              </div>
+              {invalidSeed&&<p id="match-seed-error" data-testid="match-seed-error" className="match-seed-error">请输入 1–4294967295 的整数，或清空使用默认顺序。</p>}
+              <p id="match-seed-note">随机或输入种子只影响下一局；相同英雄、种子和操作可复现。开始后自动恢复默认顺序。</p>
+            </div>}
             <HeroAbilityGuide heroClass={selectedClass} location="menu"/>
             <DisplayQualityControl quality={displayQuality} onToggle={toggleDisplayQuality} location="menu"/>
             <p className="start-note">
@@ -2514,6 +2548,7 @@ export function MobaGame() {
                 <div>
                   <h2 id="help-title">战场操作</h2>
                   <p>摧毁任一路敌方内塔，解除核心护盾，然后攻破核心。</p>
+                  <p className="match-seed-current" data-testid="match-seed-help">本局种子：{state.seed}</p>
                 </div>
                 <button
                   type="button"
@@ -2590,6 +2625,7 @@ export function MobaGame() {
                   ? "你的军团突破三线防御，摧毁了敌方核心。"
                   : "敌方军团攻入基地并摧毁了己方核心。再整备一次阵容吧。"}
               </p>
+              <p className="match-seed-current" data-testid="match-seed-result">本局种子：{state.seed}</p>
               <div className="result-stats">
                 <div className="result-stat">
                   <b>{formatTime(state.time)}</b>

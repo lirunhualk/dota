@@ -1887,3 +1887,18 @@ button {
   .hero-name { display:block; }
   .hero-attack-cycle { font-size:9px; }
 }
+
+/* Optional one-match seed entry is collapsed beside the existing start
+   button, and remains inside a scrollable menu when expanded. */
+.match-seed-toggle { flex:none; padding:0 10px; white-space:nowrap; font-size:12px; min-height:44px; }
+.match-seed-panel { margin-top:10px; padding:10px; border:1px solid var(--line); border-radius:8px; color:#c9d5ca; font-size:12px; }
+.match-seed-controls { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; margin:6px 0; align-items:stretch; }
+.match-seed-controls input { min-width:0; width:100%; min-height:42px; background:#141e17; color:#e1e9e2; border:1px solid var(--line); border-radius:5px; padding:5px 8px; font:inherit; }
+.match-seed-controls button { padding:0 10px; min-height:42px; font-size:12px; white-space:nowrap; }
+.match-seed-panel p { margin:4px 0; font-size:11px; line-height:1.4; }
+.match-seed-panel .match-seed-error { color:#ffc0ae; }
+.start-row .primary-button:disabled { opacity:.5; cursor:not-allowed; }
+.match-seed-current { color:#b4c9b8; font-size:12px; margin:6px 0; user-select:text; overflow-wrap:anywhere; }
+.menu-shell:has(.match-seed-panel) { overflow-y:auto; overflow-x:hidden; }
+.menu-shell:has(.match-seed-panel) .launch-screen { height:auto; min-height:100%; align-content:start; }
+@media (max-width:600px) { .match-seed-toggle { font-size:11px; padding:0 8px; } }
