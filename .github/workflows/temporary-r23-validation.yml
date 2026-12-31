@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'acbaebf6e15e93f263b57be437732d768b73a285'
+          ref: 'b2812cfe6750cbd31ace0868c29d5add25db3572'
           persist-credentials: false
           fetch-depth: 13
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'acbaebf6e15e93f263b57be437732d768b73a285'
-          test "$(git rev-parse HEAD^{tree})" = '4bfa2b10a70dd70ef92a8a56175c14f5bc1990f6'
+          test "$(git rev-parse HEAD)" = 'b2812cfe6750cbd31ace0868c29d5add25db3572'
+          test "$(git rev-parse HEAD^{tree})" = 'fbd34e83b77dcbe2e1f6ef6950a7c6b844ad8d6f'
           test "$(git rev-parse HEAD^)" = '3f5045b077d9368a750dc5348feeae534aee058b'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -293,13 +293,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'acbaebf6e15e93f263b57be437732d768b73a285'
+          ref: 'b2812cfe6750cbd31ace0868c29d5add25db3572'
           persist-credentials: false
           fetch-depth: 13
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'acbaebf6e15e93f263b57be437732d768b73a285'
-          test "$(git rev-parse HEAD^{tree})" = '4bfa2b10a70dd70ef92a8a56175c14f5bc1990f6'
+          test "$(git rev-parse HEAD)" = 'b2812cfe6750cbd31ace0868c29d5add25db3572'
+          test "$(git rev-parse HEAD^{tree})" = 'fbd34e83b77dcbe2e1f6ef6950a7c6b844ad8d6f'
           test "$(git rev-parse HEAD^)" = '3f5045b077d9368a750dc5348feeae534aee058b'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -619,13 +619,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'acbaebf6e15e93f263b57be437732d768b73a285'
+          ref: 'b2812cfe6750cbd31ace0868c29d5add25db3572'
           persist-credentials: false
           fetch-depth: 13
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'acbaebf6e15e93f263b57be437732d768b73a285'
-          test "$(git rev-parse HEAD^{tree})" = '4bfa2b10a70dd70ef92a8a56175c14f5bc1990f6'
+          test "$(git rev-parse HEAD)" = 'b2812cfe6750cbd31ace0868c29d5add25db3572'
+          test "$(git rev-parse HEAD^{tree})" = 'fbd34e83b77dcbe2e1f6ef6950a7c6b844ad8d6f'
           test "$(git rev-parse HEAD^)" = '3f5045b077d9368a750dc5348feeae534aee058b'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"

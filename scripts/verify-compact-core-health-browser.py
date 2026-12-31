@@ -51,7 +51,11 @@ def scenario(browser,url,size,smooth,baseline):
             state=snap();assert state["timeScale"]==.5
             top=bar.bounding_box();cb=clock.bounding_box();assert top and cb
             assert inside(top,{"x":0,"y":0,"width":w,"height":h}) and inside(cb,top),(top,cb,w,h)
-            quick=page.locator(".quick-controls").bounding_box();assert quick and not overlaps(top,quick),(top,quick)
+            quick=page.locator(".quick-controls button");assert quick.count()==6
+            quick_boxes=[quick.nth(i).bounding_box() for i in range(quick.count())]
+            assert all(b and inside(b,{"x":0,"y":0,"width":w,"height":h}) and not overlaps(cb,b) for b in quick_boxes),(cb,quick_boxes)
+            for i in range(quick.count()):
+                assert quick.nth(i).evaluate("e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}")
             assert clock.evaluate("e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1")
             all_ui=[]
             for team,ref in refs.items():
@@ -69,6 +73,7 @@ def scenario(browser,url,size,smooth,baseline):
                 assert visible==(not baseline or w>600),(team,data,baseline,w)
                 rb=ref.bounding_box();lb=label.bounding_box();assert rb and lb and inside(rb,top) and not overlaps(rb,cb),(rb,top,cb)
                 score=page.locator(".team-score."+team+" strong").bounding_box();assert score and not overlaps(rb,score),(rb,score)
+                assert all(not overlaps(rb,b) and not overlaps(score,b) for b in quick_boxes),(rb,score,quick_boxes)
                 if visible:
                     mb=meter.bounding_box();assert mb and data["height"]>=3 and data["width"]>=30 and inside(mb,rb) and not overlaps(mb,lb),(team,mb,rb,lb)
                     inner=meter.locator("span").bounding_box();assert inner and abs(inner["width"]/mb["width"]*100-ratio)<2.0,(inner,mb,ratio)
