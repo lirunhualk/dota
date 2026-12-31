@@ -1623,6 +1623,12 @@ button {
 .inspection-auto-attack { display:flex;align-items:center;flex-wrap:wrap;gap:2px 4px;margin:0 0 5px;min-width:0;color:#f2c888;font-size:10px;pointer-events:none; }
 .inspection-auto-attack strong { color:#ffdfaa; }
 .inspection-health { height:16px;margin-bottom:6px; }
+/* Friendly inspection shares the read-only, pointer-transparent inspection
+   footprint, but uses a friendly rather than hostile border and heading. */
+.target-inspection.friendly-tower-inspection { border-color:rgba(99,211,155,.52); }
+.friendly-tower-inspection .inspection-heading span { color:#a9dfb9; }
+.friendly-tower-lock { color:#b9dfc7; margin-top:5px; overflow-wrap:anywhere; }
+
 .inspection-health>span { background:#c5614c; }
 .inspection-stats { display:flex;gap:4px 9px;flex-wrap:wrap; }
 .inspection-range { margin-top:4px;color:#bac4b9; }

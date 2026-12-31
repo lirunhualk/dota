@@ -55,6 +55,8 @@ import {
   previewAbilityAtPoint,
   previewMoveAim,
   playerInspectionSelection,
+  visibleFriendlyTowerInspection,
+  type FriendlyTowerInspection,
   type PlayerInspectionSelection,
   type AttackAimGuide,
   minimapToWorld,
@@ -380,6 +382,18 @@ function TargetInspectionPanel({info,paused,lockedAttack,showAutomatic}:{info:Ta
   </aside>;
 }
 
+function FriendlyTowerInspectionPanel({info}:{info:FriendlyTowerInspection}){
+  return <aside className="target-inspection friendly-tower-inspection" data-testid="friendly-tower-inspection"
+    data-tower-id={info.id} data-health={info.health} data-range={info.baseRange} aria-label="当前画面内友方防御塔信息">
+    <div className="inspection-heading"><span>鼠标指向 · 友方</span><b>{LANE_LABELS[info.lane]}{info.tier===1?"外塔":"内塔"}</b></div>
+    <div className="status-bar inspection-health"><span style={{width:`${percent(info.health,info.maxHealth)}%`}}/><b>{Math.ceil(info.health)} / {Math.round(info.maxHealth)}</b></div>
+    <div className="inspection-range">基础射程 {Math.round(info.baseRange)} · 实际射程另计目标半径</div>
+    {info.lockedTarget&&<div className="friendly-tower-lock" data-testid="friendly-tower-lock" data-target-id={info.lockedTarget.id}>
+      当前可见锁定：{shortTargetName(info.lockedTarget)}
+    </div>}
+  </aside>;
+}
+
 const SHOP_EFFECT_LABELS: Partial<Record<keyof HeroStats,string>>={
   maxHealth:"生命上限",maxMana:"法力上限",attackDamage:"攻击",armor:"护甲",
   moveSpeed:"移速",attackInterval:"攻击间隔",spellPower:"技能强度",lifeSteal:"吸血",
@@ -605,6 +619,7 @@ export function MobaGame() {
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [inspection,setInspection]=useState<TargetInspection|null>(null);
+  const [friendlyTowerInspection,setFriendlyTowerInspection]=useState<FriendlyTowerInspection|null>(null);
   const [abilityAim,setAbilityAim]=useState<(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null>(null);
   const [attackAim,setAttackAim]=useState<AttackAimGuide|null>(null);
 
@@ -780,7 +795,7 @@ export function MobaGame() {
         cameraRef.current = { ...nextPlayer.position };
       }
       mouseWorldRef.current = null;
-      setInspection(null);
+      setInspection(null);setFriendlyTowerInspection(null);
       setAbilityAim(null);
       setAttackAim(null);
       aimingRef.current=null;
@@ -828,7 +843,7 @@ export function MobaGame() {
     pointerLockedRef.current=false;pointerLockPendingRef.current=false;pointerEdgeArmedRef.current=false;
     setPointerLocked(false);
     mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;keysRef.current.clear();
-    aimingRef.current=null;setAiming(null);setAbilityAim(null);setAttackAim(null);setInspection(null);
+    aimingRef.current=null;setAiming(null);setAbilityAim(null);setAttackAim(null);setInspection(null);setFriendlyTowerInspection(null);
     combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();
     modalOpenRef.current=false;restoreBattleFocusRef.current=false;
     pausedRef.current=false;setPaused(false);timeScaleRef.current=DEFAULT_TIME_SCALE;setTimeScale(DEFAULT_TIME_SCALE);
@@ -1318,7 +1333,9 @@ export function MobaGame() {
           if(state.status!=="playing")setScoreboardOpen(false);
           setGameState(snapshotForUi(state));
           const visible=observedVisibility(canvasRef.current,cameraRef.current);
-          setInspection(modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current,observedActionsRef.current,visible));
+          const currentInspection=modalOpenRef.current?null:inspectTarget(state,mouseWorldRef.current,aimingRef.current,observedActionsRef.current,visible);
+          setInspection(currentInspection);
+          setFriendlyTowerInspection(modalOpenRef.current||currentInspection?null:visibleFriendlyTowerInspection(state,mouseWorldRef.current,aimingRef.current,visible));
           const aim=aimingRef.current,point=mouseWorldRef.current;
           let aimPreview:(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null=null;
           if(!modalOpenRef.current&&isAbilityAim(aim)&&point){
@@ -2139,6 +2156,7 @@ export function MobaGame() {
         </div>
 
         {inspection&&aiming!=="moveTarget"&&(unitAimActive===(inspection.source==="ability"))&&!shopOpen&&!helpOpen&&!scoreboardOpen&&state.status==="playing"&&player.alive&&<TargetInspectionPanel info={inspection} paused={paused} lockedAttack={lockedAttack} showAutomatic={aiming===null}/>}
+        {friendlyTowerInspection&&!inspection&&aiming===null&&!shopOpen&&!helpOpen&&!scoreboardOpen&&state.status==="playing"&&player.alive&&<FriendlyTowerInspectionPanel info={friendlyTowerInspection}/>}
         {towerThreat&&!shopOpen&&!helpOpen&&!scoreboardOpen&&<div className={"tower-threat-alert"+(towerThreat.playerLocked?" locked":"")} data-testid="tower-threat-alert" role="status">
           {towerThreatText(towerThreat)}{towerThreat.playerLocked?" · 注意撤退":""}
         </div>}
