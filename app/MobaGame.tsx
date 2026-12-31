@@ -2104,7 +2104,12 @@ export function MobaGame() {
             data-testid="pointer-lock-toggle"
             aria-pressed={pointerLocked}
             title="锁定鼠标；Esc 或此按钮释放"
-            onClick={()=>pointerLockedRef.current?document.exitPointerLock():requestMouseLock()}
+            onClick={(event)=>{
+              if(pointerLockedRef.current){
+                document.exitPointerLock();
+                restoreFocusAfterPointerControl(event);
+              }else requestMouseLock();
+            }}
           >{pointerLocked?"释放鼠标":"锁鼠标"}</button>
           <button
             type="button"
