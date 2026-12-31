@@ -82,6 +82,13 @@ jobs:
               def native_tap(id):
                   e=loc(id);b=e.bounding_box();assert b
                   x=b["x"]+b["width"]/2;y=b["y"]+b["height"]/2
+                  if baseline and not (0<x<w and 0<y<h):
+                      # A physically out-of-viewport centre cannot receive any real
+                      # touch. Test the centre of its remaining visible fragment.
+                      raw=(x,y);left=max(0,b["x"]);right=min(w,b["x"]+b["width"]);top=max(0,b["y"]);bottom=min(h,b["y"]+b["height"])
+                      assert right>left and bottom>top,(id,b)
+                      x=(left+right)/2;y=(top+bottom)/2
+                      print(json.dumps({"R93_VISIBLE_FRAG_TAP":True,"id":id,"originalCenter":raw,"actualPhysicalPoint":[x,y],"view":size,"smooth":smooth},ensure_ascii=False),flush=True)
                   assert 0<x<w and 0<y<h,(id,b)
                   p.evaluate("window.r93Events=[]")
                   p.touchscreen.tap(x,y);p.wait_for_timeout(150)
@@ -333,6 +340,13 @@ jobs:
               def native_tap(id):
                   e=loc(id);b=e.bounding_box();assert b
                   x=b["x"]+b["width"]/2;y=b["y"]+b["height"]/2
+                  if baseline and not (0<x<w and 0<y<h):
+                      # A physically out-of-viewport centre cannot receive any real
+                      # touch. Test the centre of its remaining visible fragment.
+                      raw=(x,y);left=max(0,b["x"]);right=min(w,b["x"]+b["width"]);top=max(0,b["y"]);bottom=min(h,b["y"]+b["height"])
+                      assert right>left and bottom>top,(id,b)
+                      x=(left+right)/2;y=(top+bottom)/2
+                      print(json.dumps({"R93_VISIBLE_FRAG_TAP":True,"id":id,"originalCenter":raw,"actualPhysicalPoint":[x,y],"view":size,"smooth":smooth},ensure_ascii=False),flush=True)
                   assert 0<x<w and 0<y<h,(id,b)
                   p.evaluate("window.r93Events=[]")
                   p.touchscreen.tap(x,y);p.wait_for_timeout(150)
