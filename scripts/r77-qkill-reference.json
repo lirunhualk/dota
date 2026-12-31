@@ -1,0 +1,283 @@
+{
+  "local": [
+    {
+      "seed": "r77-arcanist-lethal-guardian-1",
+      "eventHash": "0d1e495c7be19689ae3e12b0542c8b1a63a2758bc350e7a4b8f08163d8e9d2a0",
+      "windows": [
+        {
+          "tick": 20338,
+          "hero": "hero-verdant-5-5",
+          "target": "hero-ember-4-9",
+          "alternative": "hero-ember-1-6",
+          "cost": 65,
+          "net": 27,
+          "cooldown": 4.5,
+          "levelUp": 1
+        },
+        {
+          "tick": 24658,
+          "hero": "hero-verdant-5-5",
+          "target": "hero-ember-3-8",
+          "alternative": "hero-ember-1-6",
+          "cost": 65,
+          "net": 65,
+          "cooldown": 4.5,
+          "levelUp": 0
+        }
+      ]
+    },
+    {
+      "seed": "r77-arcanist-lethal-guardian-2",
+      "eventHash": "7ae3727de593589e52e28c44c38c95c057f3dc7f3f753cf02dce7dd3acfec7c5",
+      "windows": [
+        {
+          "tick": 14361,
+          "hero": "hero-ember-2-7",
+          "target": "hero-verdant-2-2",
+          "alternative": "hero-verdant-3-3",
+          "cost": 65,
+          "net": 65,
+          "cooldown": 4.5,
+          "levelUp": 0
+        },
+        {
+          "tick": 18559,
+          "hero": "hero-verdant-5-5",
+          "target": "hero-ember-5-10",
+          "alternative": "hero-ember-3-8",
+          "cost": 65,
+          "net": 27,
+          "cooldown": 4.5,
+          "levelUp": 1
+        }
+      ]
+    },
+    {
+      "seed": "r77-arcanist-lethal-ranger-1",
+      "eventHash": "9e4c4de96dde3ca4182f8b42d4165303dd7161dfa33d33e4d43c82a6fc054df0",
+      "windows": [
+        {
+          "tick": 22047,
+          "hero": "hero-verdant-5-5",
+          "target": "hero-ember-1-6",
+          "alternative": "hero-ember-5-10",
+          "cost": 65,
+          "net": 65,
+          "cooldown": 4.5,
+          "levelUp": 0
+        },
+        {
+          "tick": 24007,
+          "hero": "hero-verdant-5-5",
+          "target": "hero-ember-5-10",
+          "alternative": "hero-ember-3-8",
+          "cost": 65,
+          "net": 65,
+          "cooldown": 4.5,
+          "levelUp": 0
+        },
+        {
+          "tick": 27279,
+          "hero": "hero-verdant-5-5",
+          "target": "hero-ember-5-10",
+          "alternative": "hero-ember-4-9",
+          "cost": 65,
+          "net": 65,
+          "cooldown": 4.5,
+          "levelUp": 0
+        },
+        {
+          "tick": 27929,
+          "hero": "hero-verdant-5-5",
+          "target": "hero-ember-4-9",
+          "alternative": "hero-ember-5-10",
+          "cost": 65,
+          "net": 65,
+          "cooldown": 4.5,
+          "levelUp": 0
+        }
+      ]
+    },
+    {
+      "seed": "r77-arcanist-lethal-ranger-2",
+      "eventHash": "5f244e9ee0280cc4b651f3ffb71699fbd3c30a7042f5b77186f621787a43a27b",
+      "windows": [
+        {
+          "tick": 13746,
+          "hero": "hero-ember-2-7",
+          "target": "hero-verdant-3-3",
+          "alternative": "hero-verdant-2-2",
+          "cost": 65,
+          "net": 27,
+          "cooldown": 4.5,
+          "levelUp": 1
+        }
+      ]
+    },
+    {
+      "seed": "r77-arcanist-lethal-arcanist-1",
+      "eventHash": "dbfd1055f602a4f00e86649bc475b98daf9db599311f03f987eea345052026a3",
+      "windows": []
+    },
+    {
+      "seed": "r77-arcanist-lethal-arcanist-2",
+      "eventHash": "4ce6cf9174c897823369838751aec72ec0b8eb98aebc0b58cccd15fe275e9bc5",
+      "windows": []
+    }
+  ],
+  "oos": [
+    {
+      "seed": "r77-qkill-oos-guardian-1",
+      "parentHash": "cbfeb21c5c8b45e03597e1de58f863cd6fc3ae6c7911310fdb82306407abe717",
+      "candidateHash": "cbfeb21c5c8b45e03597e1de58f863cd6fc3ae6c7911310fdb82306407abe717",
+      "parentStatus": "victory",
+      "candidateStatus": "victory",
+      "parentTime": 963.7333333331142,
+      "candidateTime": 963.7333333331142,
+      "changes": []
+    },
+    {
+      "seed": "r77-qkill-oos-guardian-2",
+      "parentHash": "ee9e3399c2461ac2790bc1feab56b1df6ea1a94a985bbbb1a8a41dcf60f50892",
+      "candidateHash": "d07b856f3df352e51976bdd94fa33a1a21ea6198c5cb304bf4d1d4bb8d88cca8",
+      "parentStatus": "victory",
+      "candidateStatus": "defeat",
+      "parentTime": 1149.4333333329453,
+      "candidateTime": 1163.7666666662656,
+      "changes": [
+        {
+          "tick": 21929,
+          "hero": "hero-ember-2-7",
+          "team": "ember",
+          "original": "hero-verdant-2-2",
+          "alternative": "hero-verdant-3-3",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 65,
+          "maxManaDelta": 0
+        }
+      ]
+    },
+    {
+      "seed": "r77-qkill-oos-ranger-1",
+      "parentHash": "bea659c593ddddd3b9d17fc7a013bb0f9c6e17b2eaa63a695621f0fe15754cea",
+      "candidateHash": "6d87f1697230caf9933239ef54ac0f769b25cb5e8b7b4d080ed7d454b25a7fe1",
+      "parentStatus": "defeat",
+      "candidateStatus": "victory",
+      "parentTime": 796.6666666665994,
+      "candidateTime": 1028.5999999997218,
+      "changes": [
+        {
+          "tick": 13253,
+          "hero": "hero-ember-2-7",
+          "team": "ember",
+          "original": "hero-verdant-3-3",
+          "alternative": "hero-verdant-2-2",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 27,
+          "maxManaDelta": 38
+        },
+        {
+          "tick": 15033,
+          "hero": "hero-verdant-5-5",
+          "team": "verdant",
+          "original": "hero-ember-4-9",
+          "alternative": "hero-ember-2-7",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 65,
+          "maxManaDelta": 0
+        },
+        {
+          "tick": 23998,
+          "hero": "hero-verdant-5-5",
+          "team": "verdant",
+          "original": "hero-ember-3-8",
+          "alternative": "hero-ember-5-10",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 65,
+          "maxManaDelta": 0
+        }
+      ]
+    },
+    {
+      "seed": "r77-qkill-oos-ranger-2",
+      "parentHash": "c061c0898c75989315a47b43b166bf488389c3dc9804afe8f1caa33ded53d17f",
+      "candidateHash": "1f599254f48f0d86ee8b45a7d9a292e4c0d74397e1b23c2551058a2622345690",
+      "parentStatus": "victory",
+      "candidateStatus": "victory",
+      "parentTime": 996.1999999997513,
+      "candidateTime": 1137.3999999996229,
+      "changes": [
+        {
+          "tick": 17904,
+          "hero": "hero-verdant-5-5",
+          "team": "verdant",
+          "original": "hero-ember-1-6",
+          "alternative": "hero-ember-3-8",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 27,
+          "maxManaDelta": 38
+        }
+      ]
+    },
+    {
+      "seed": "r77-qkill-oos-arcanist-1",
+      "parentHash": "8e38c14465e8e7465eb1da1e8d54a339e1dca77ca9d0b6587ceb35aed425b6ac",
+      "candidateHash": "037a03cb11ffb0900d678dcf262e848a08412eae0dd17f717223b0e6c53d9074",
+      "parentStatus": "defeat",
+      "candidateStatus": "defeat",
+      "parentTime": 1142.3333333329517,
+      "candidateTime": 993.2333333330873,
+      "changes": [
+        {
+          "tick": 19690,
+          "hero": "hero-verdant-5-5",
+          "team": "verdant",
+          "original": "hero-ember-5-10",
+          "alternative": "hero-ember-4-9",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 27,
+          "maxManaDelta": 38
+        },
+        {
+          "tick": 19995,
+          "hero": "hero-verdant-5-5",
+          "team": "verdant",
+          "original": "hero-ember-3-8",
+          "alternative": "hero-ember-5-10",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 65,
+          "maxManaDelta": 0
+        }
+      ]
+    },
+    {
+      "seed": "r77-qkill-oos-arcanist-2",
+      "parentHash": "531d82e0f34acc47ed49aafdc9e0971a0aa6c8dc555ea7697389a9d6a16ac126",
+      "candidateHash": "e95e62ffda627bc9acdcf42e3540955649096cdc6504d92fc813b58065079e4a",
+      "parentStatus": "victory",
+      "candidateStatus": "victory",
+      "parentTime": 953.8999999997898,
+      "candidateTime": 940.399999999802,
+      "changes": [
+        {
+          "tick": 13209,
+          "hero": "hero-ember-2-7",
+          "team": "ember",
+          "original": "hero-verdant-3-3",
+          "alternative": "hero-verdant-5-5",
+          "cost": 65,
+          "cooldown": 4.5,
+          "net": 65,
+          "maxManaDelta": 0
+        }
+      ]
+    }
+  ]
+}

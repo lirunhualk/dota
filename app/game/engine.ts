@@ -1991,6 +1991,20 @@ const alliedCreepNear = (
       distance(creep.position, position) <= radius,
   );
 
+/** Normal-fight Arcanist Q may finish a currently legal enemy hero rather
+ * than a nonlethal original target. Native settlement and attack order
+ * remain unchanged; no predicted future movement or damage. */
+const arcanistLethalQTarget=(state:GameState,hero:HeroState,target:HeroState):HeroState|undefined=>{
+  if(hero.isPlayer||hero.heroClass!=="arcanist"||hero.aiState!=="fight"||state.time<240||!target.alive)return undefined;
+  const ability=HERO_CLASSES.arcanist.abilities.Q;
+  if(abilityUnavailableReason(state,hero,"Q")||validateAbilityTarget(state,hero,ability,target.id).reason)return undefined;
+  const raw=scaleAbilityDamage(hero,ability)*.82;
+  const hit=(e:HeroState)=>Math.max(0,raw-e.statuses.filter(s=>s.type==="shield").reduce((sum,s)=>sum+s.magnitude,0));
+  if(hit(target)>=target.health)return undefined;
+  return nearestEntity(hero.position,state.heroes.filter(e=>e.alive&&e.team!==hero.team&&e.id!==target.id&&
+    !validateAbilityTarget(state,hero,ability,e.id).reason&&hit(e)>=e.health));
+};
+
 const tryAICast = (
   state: GameState,
   hero: HeroState,
@@ -2030,7 +2044,11 @@ const tryAICast = (
     hero.cooldowns.R <= 0 && cast("R", targetPosition)
   ) return true;
   if (hero.cooldowns.W <= 0 && cast("W", targetPosition)) return true;
-  if (hero.cooldowns.Q <= 0 && cast("Q", target.id)) return true;
+  if (hero.cooldowns.Q <= 0) {
+    const alternative=arcanistLethalQTarget(state,hero,target);
+    if(alternative&&cast("Q",alternative.id))return true;
+    if(cast("Q",target.id))return true;
+  }
   return false;
 };
 
