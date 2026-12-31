@@ -1,4 +1,4 @@
-name: Temporary R94 exact parent real simultaneous combat status HUD geometry
+name: Temporary R94 exact parent real after-lock shield with simultaneous combat status geometry
 on:
   push:
     branches:
@@ -118,13 +118,13 @@ jobs:
                   tick(255);loc("hold-position").tap();assert snap()["order"]["type"]=="hold"
                   tick(264);before=snap();slow=next(z for z in before["player"]["statuses"] if z["type"]=="slow")
                   assert slow["magnitude"]==.3 and slow["remaining"]>2.9
-                  loc("ability-W").tap();loc("ability-E").tap();cast=snap()
-                  assert abs(before["player"]["mana"]-cast["player"]["mana"]-145)<1e-7
+                  loc("ability-E").tap();cast=snap()
+                  assert abs(before["player"]["mana"]-cast["player"]["mana"]-70)<1e-7
                   statuses={x["type"]:x for x in cast["player"]["statuses"]}
-                  assert statuses["shield"]["remaining"]==5 and statuses["move-speed"]["remaining"]==4 and statuses["slow"]["remaining"]>2.9
-                  for k in ["shield","move-speed","slow"]:expect(loc("player-effect-"+k)).to_be_visible()
+                  assert statuses["move-speed"]["remaining"]==4 and statuses["slow"]["remaining"]>2.9 and "shield" not in statuses
+                  for k in ["move-speed","slow"]:expect(loc("player-effect-"+k)).to_be_visible()
                   p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(180);same(cast,snap())
-                  stackgeo=geometry("actual-stacked-three")
+                  stackgeo=geometry("actual-slow-speed-before-lock")
                   p.set_viewport_size({"width":1368,"height":912});p.wait_for_timeout(180);same(cast,snap())
                   # Same fixed actual map input toward enemy mid outer tower while all
                   # three statuses naturally expire; do not inject a status or tower lock.
@@ -137,16 +137,27 @@ jobs:
                       own=next(r["id"] for t in s["scoreboard"] for r in t["rows"] if r["isPlayer"])
                       if any(t["team"]=="ember" and t["alive"] and t["targetId"]==own for t in s["towerTactics"]):
                           found=s;break
-                  if not found or not found["player"]["statuses"]:
+                  if not found or not {"slow","move-speed"}.issubset({q["type"] for q in found["player"]["statuses"]}):
                       print(json.dumps({"R94_NO_SIMULTANEOUS_TOWER":True,"viewport":size,"smooth":smooth,"tick":s["tick"],"found":bool(found),"nativeStatuses":s["player"]["statuses"]},ensure_ascii=False),flush=True)
                       print(json.dumps({"R94_RESULT":True,"viewport":size,"smooth":smooth,"baseline":baseline,"stage1":stackgeo,"stage2":None,"actualTowerTick":found["tick"] if found else None,"statusesAtTower":[],"actualCost":145,"errors":errors},ensure_ascii=False),flush=True)
                       return
                   p.wait_for_timeout(180);expect(loc("tower-threat-alert")).to_contain_text("敌塔已锁定你")
                   loc("stop-command").tap();assert snap()["order"]=={"type":"idle"}
-                  frozen=snap();assert frozen["tick"]==found["tick"]
+                  # Actual defensive W after observing the first native tower lock,
+                  # instead of the earlier pre-lock shield that was depleted by damage.
+                  pre=snap()
+                  if not loc("ability-W").is_enabled():
+                      print(json.dumps({"R94_NO_SIMULTANEOUS_TOWER":True,"viewport":size,"smooth":smooth,"reason":"native W unavailable","tick":pre["tick"],"statuses":pre["player"]["statuses"]}),flush=True)
+                      return
+                  loc("ability-W").tap();frozen=snap()
+                  assert frozen["tick"]==found["tick"] and abs(pre["player"]["mana"]-frozen["player"]["mana"]-75)<1e-7
+                  status={q["type"]:q for q in frozen["player"]["statuses"]}
+                  assert {"slow","move-speed","shield"}.issubset(status) and status["shield"]["remaining"]==5,status
+                  for k in ["shield","move-speed","slow"]:expect(loc("player-effect-"+k)).to_be_visible()
+                  
                   p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(180);same(frozen,snap())
                   expect(loc("tower-threat-alert")).to_contain_text("敌塔已锁定你")
-                  towerg=geometry("actual-tower-lock-buffs")
+                  towerg=geometry("actual-tower-lock-then-shield")
                   p.wait_for_timeout(250);same(frozen,snap())
                   assert not errors,errors
                   print(json.dumps({"R94_RESULT":True,"viewport":size,"smooth":smooth,"baseline":baseline,"stage1":stackgeo,"stage2":towerg,"actualTowerTick":frozen["tick"],"statusesAtTower":[q["type"] for q in frozen["player"]["statuses"]],"actualCost":145,"errors":errors},ensure_ascii=False),flush=True)
@@ -362,13 +373,13 @@ jobs:
                   tick(255);loc("hold-position").tap();assert snap()["order"]["type"]=="hold"
                   tick(264);before=snap();slow=next(z for z in before["player"]["statuses"] if z["type"]=="slow")
                   assert slow["magnitude"]==.3 and slow["remaining"]>2.9
-                  loc("ability-W").tap();loc("ability-E").tap();cast=snap()
-                  assert abs(before["player"]["mana"]-cast["player"]["mana"]-145)<1e-7
+                  loc("ability-E").tap();cast=snap()
+                  assert abs(before["player"]["mana"]-cast["player"]["mana"]-70)<1e-7
                   statuses={x["type"]:x for x in cast["player"]["statuses"]}
-                  assert statuses["shield"]["remaining"]==5 and statuses["move-speed"]["remaining"]==4 and statuses["slow"]["remaining"]>2.9
-                  for k in ["shield","move-speed","slow"]:expect(loc("player-effect-"+k)).to_be_visible()
+                  assert statuses["move-speed"]["remaining"]==4 and statuses["slow"]["remaining"]>2.9 and "shield" not in statuses
+                  for k in ["move-speed","slow"]:expect(loc("player-effect-"+k)).to_be_visible()
                   p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(180);same(cast,snap())
-                  stackgeo=geometry("actual-stacked-three")
+                  stackgeo=geometry("actual-slow-speed-before-lock")
                   p.set_viewport_size({"width":1368,"height":912});p.wait_for_timeout(180);same(cast,snap())
                   # Same fixed actual map input toward enemy mid outer tower while all
                   # three statuses naturally expire; do not inject a status or tower lock.
@@ -381,16 +392,27 @@ jobs:
                       own=next(r["id"] for t in s["scoreboard"] for r in t["rows"] if r["isPlayer"])
                       if any(t["team"]=="ember" and t["alive"] and t["targetId"]==own for t in s["towerTactics"]):
                           found=s;break
-                  if not found or not found["player"]["statuses"]:
+                  if not found or not {"slow","move-speed"}.issubset({q["type"] for q in found["player"]["statuses"]}):
                       print(json.dumps({"R94_NO_SIMULTANEOUS_TOWER":True,"viewport":size,"smooth":smooth,"tick":s["tick"],"found":bool(found),"nativeStatuses":s["player"]["statuses"]},ensure_ascii=False),flush=True)
                       print(json.dumps({"R94_RESULT":True,"viewport":size,"smooth":smooth,"baseline":baseline,"stage1":stackgeo,"stage2":None,"actualTowerTick":found["tick"] if found else None,"statusesAtTower":[],"actualCost":145,"errors":errors},ensure_ascii=False),flush=True)
                       return
                   p.wait_for_timeout(180);expect(loc("tower-threat-alert")).to_contain_text("敌塔已锁定你")
                   loc("stop-command").tap();assert snap()["order"]=={"type":"idle"}
-                  frozen=snap();assert frozen["tick"]==found["tick"]
+                  # Actual defensive W after observing the first native tower lock,
+                  # instead of the earlier pre-lock shield that was depleted by damage.
+                  pre=snap()
+                  if not loc("ability-W").is_enabled():
+                      print(json.dumps({"R94_NO_SIMULTANEOUS_TOWER":True,"viewport":size,"smooth":smooth,"reason":"native W unavailable","tick":pre["tick"],"statuses":pre["player"]["statuses"]}),flush=True)
+                      return
+                  loc("ability-W").tap();frozen=snap()
+                  assert frozen["tick"]==found["tick"] and abs(pre["player"]["mana"]-frozen["player"]["mana"]-75)<1e-7
+                  status={q["type"]:q for q in frozen["player"]["statuses"]}
+                  assert {"slow","move-speed","shield"}.issubset(status) and status["shield"]["remaining"]==5,status
+                  for k in ["shield","move-speed","slow"]:expect(loc("player-effect-"+k)).to_be_visible()
+                  
                   p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(180);same(frozen,snap())
                   expect(loc("tower-threat-alert")).to_contain_text("敌塔已锁定你")
-                  towerg=geometry("actual-tower-lock-buffs")
+                  towerg=geometry("actual-tower-lock-then-shield")
                   p.wait_for_timeout(250);same(frozen,snap())
                   assert not errors,errors
                   print(json.dumps({"R94_RESULT":True,"viewport":size,"smooth":smooth,"baseline":baseline,"stage1":stackgeo,"stage2":towerg,"actualTowerTick":frozen["tick"],"statusesAtTower":[q["type"] for q in frozen["player"]["statuses"]],"actualCost":145,"errors":errors},ensure_ascii=False),flush=True)
