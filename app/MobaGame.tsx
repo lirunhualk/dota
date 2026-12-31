@@ -1021,6 +1021,13 @@ export function MobaGame() {
     if(event.detail>0)canvasRef.current?.focus({preventScroll:true});
   };
 
+  // A pointer-dismissed modal explicitly resumes gameplay focus. Its
+  // cleanup performs the transfer after the overlay closes; keyboard
+  // activation (detail=0) keeps the accessible return-to-opener path.
+  const restoreFocusAfterPointerClose=(event:ReactMouseEvent<HTMLButtonElement>)=>{
+    if(event.detail>0)restoreBattleFocusRef.current=true;
+  };
+
   // Pointer lock is confined to this game shell, never re-acquired after
   // Escape/blur without a new user gesture. Synthetic events target only UI
   // elements within the shell and preserve the actual virtual coordinates.
@@ -2468,7 +2475,7 @@ export function MobaGame() {
             <section ref={scoreboardDialogRef} className="modal scoreboard-modal" role="dialog" aria-modal="true" aria-labelledby="scoreboard-title" data-testid="scoreboard-dialog">
               <div className="modal-header">
                 <div><h2 id="scoreboard-title">对局战绩</h2><p>{paused?"游戏已暂停":"比赛仍在继续"} · 实时状态 · T / Esc 返回战场</p></div>
-                <button type="button" className="secondary-button" data-testid="scoreboard-close" onClick={()=>setScoreboardOpen(false)}>返回 T / Esc</button>
+                <button type="button" className="secondary-button" data-testid="scoreboard-close" onClick={(event)=>{restoreFocusAfterPointerClose(event);setScoreboardOpen(false);}}>返回 T / Esc</button>
               </div>
               {buildScoreboard(state).map(team=>(
                 <section key={team.team} className={`scoreboard-team ${team.team}`} data-testid={`scoreboard-${team.team}`}>
@@ -2511,7 +2518,7 @@ export function MobaGame() {
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => setShopOpen(false)}
+                  onClick={(event)=>{restoreFocusAfterPointerClose(event);setShopOpen(false);}}
                 >
                   关闭 B / Esc
                 </button>
@@ -2611,7 +2618,7 @@ export function MobaGame() {
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => {setExitConfirm(false);setHelpOpen(false);}}
+                  onClick={(event)=>{restoreFocusAfterPointerClose(event);setExitConfirm(false);setHelpOpen(false);}}
                 >
                   返回游戏 Esc
                 </button>
