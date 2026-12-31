@@ -1,4 +1,4 @@
-name: Temporary R90 exact released parent active toast input proof
+name: Temporary R90 exact parent missing locked native toast input
 on:
   push:
     branches:
@@ -201,8 +201,11 @@ jobs:
                       if touch:control(p.get_by_test_id("ability-E"))
                       else:p.keyboard.press("e")
                       expect(banner).to_contain_text("疾影翻滚")
-                      q=(round(w*.52),round(h*.43));assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
-                      before=snap();assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
+                      q=(round(w*.52),round(h*.43));preposition=snap();q=point(*q);p.wait_for_timeout(130)
+                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
+                      before=snap();print(json.dumps({"R90_E_POSITION":{"mode":mode,"viewport":[w,h],"smooth":smooth,"preCamera":preposition["camera"],"readyCamera":before["camera"],"cursor":q}},ensure_ascii=False),flush=True)
+                      assert all(preposition[k]==before[k] for k in ["tick","player","order","timeScale","pointerLocked"])
+                      assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
                       click_xy(*q);expect(toast).to_contain_text("目标位置超出施法距离");expect(banner).to_contain_text("疾影翻滚")
                       same_actor(before,snap());assert snap()["order"]==before["order"]
                   reject()
@@ -237,7 +240,7 @@ jobs:
               finally:ctx.close()
           
           def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
+              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");p.add_argument("--mode",choices=MODES);a=p.parse_args()
               mouse=NativeMouse()
               try:
                   with sync_playwright() as pl:
@@ -245,7 +248,7 @@ jobs:
                       failures=[]
                       try:
                           for size in SIZES:
-                              for mode in MODES:
+                              for mode in ([a.mode] if a.mode else MODES):
                                   try:print(json.dumps(scenario(b,mouse,a.url,size,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
                                   except Exception as e:traceback.print_exc();failures.append([size,mode,str(e)])
                           assert not failures,failures
@@ -341,7 +344,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout -k 10s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r90-proof.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout -k 10s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r90-proof.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --mode locked
   parent_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -537,8 +540,11 @@ jobs:
                       if touch:control(p.get_by_test_id("ability-E"))
                       else:p.keyboard.press("e")
                       expect(banner).to_contain_text("疾影翻滚")
-                      q=(round(w*.52),round(h*.43));assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
-                      before=snap();assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
+                      q=(round(w*.52),round(h*.43));preposition=snap();q=point(*q);p.wait_for_timeout(130)
+                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
+                      before=snap();print(json.dumps({"R90_E_POSITION":{"mode":mode,"viewport":[w,h],"smooth":smooth,"preCamera":preposition["camera"],"readyCamera":before["camera"],"cursor":q}},ensure_ascii=False),flush=True)
+                      assert all(preposition[k]==before[k] for k in ["tick","player","order","timeScale","pointerLocked"])
+                      assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
                       click_xy(*q);expect(toast).to_contain_text("目标位置超出施法距离");expect(banner).to_contain_text("疾影翻滚")
                       same_actor(before,snap());assert snap()["order"]==before["order"]
                   reject()
@@ -573,7 +579,7 @@ jobs:
               finally:ctx.close()
           
           def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
+              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");p.add_argument("--mode",choices=MODES);a=p.parse_args()
               mouse=NativeMouse()
               try:
                   with sync_playwright() as pl:
@@ -581,7 +587,7 @@ jobs:
                       failures=[]
                       try:
                           for size in SIZES:
-                              for mode in MODES:
+                              for mode in ([a.mode] if a.mode else MODES):
                                   try:print(json.dumps(scenario(b,mouse,a.url,size,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
                                   except Exception as e:traceback.print_exc();failures.append([size,mode,str(e)])
                           assert not failures,failures
@@ -677,4 +683,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout -k 10s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r90-proof.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout -k 10s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r90-proof.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth --mode locked
