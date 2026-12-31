@@ -2493,6 +2493,16 @@ export function MobaGame() {
                   关闭 B / Esc
                 </button>
               </div>
+              {state.status==="playing"&&<div className="help-match-control">
+                <button type="button" className="secondary-button" data-testid="shop-match-pause"
+                  aria-pressed={paused} aria-describedby="shop-match-state"
+                  onClick={()=>setPaused(value=>!value)}>
+                  {paused?"继续比赛":"暂停比赛"}
+                </button>
+                <p id="shop-match-state" role="status">
+                  {paused?"比赛已暂停，关闭商店仍保持暂停。":"比赛仍在继续，可暂停后慢慢查看装备。"}
+                </p>
+              </div>}
               {shopStatus.status==="out-of-range"&&<div className="shop-return-row">
                 <button type="button" className="secondary-button" data-testid="return-to-shop" onClick={()=>{
                   const liveState=stateRef.current;
