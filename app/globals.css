@@ -1308,7 +1308,9 @@ button {
   }
 
   .core-meter {
-    display: none;
+    display: block;
+    width: clamp(32px, 10vw, 54px);
+    height: 4px;
   }
 
   .match-clock {
@@ -1759,7 +1761,9 @@ button {
 .core-objective[data-status="destroyed"] .core-objective-label {color:#ff9e90;}
 .core-objective[data-status="unknown"] .core-objective-label {color:#a0a7a0;}
 @media(max-width:600px){
-  .core-objective {gap:0;}
+  /* Keep the existing public core HP meter below its objective label,
+     including on compact displays without widening the score bar. */
+  .core-objective {gap:2px;}
   .core-objective-label {font-size:8px;}
 }
 
