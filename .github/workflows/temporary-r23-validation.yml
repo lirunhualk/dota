@@ -97,7 +97,7 @@ jobs:
                           expect(label).to_be_visible()
                           ratio=100*c["health"]/MAX_HP
                           actual=float(meter.locator("span").evaluate("e=>parseFloat(e.style.width)"))
-                          assert abs(actual-ratio)<1e-7,(actual,ratio)
+                          assert abs(actual-round(ratio,4))<1e-7,(actual,ratio)  # Chromium CSSOM serializes percent to 4 decimals
                           data=meter.evaluate("e=>({display:getComputedStyle(e).display,height:e.getBoundingClientRect().height,width:e.getBoundingClientRect().width})")
                           visible=meter.is_visible()
                           assert visible==(not baseline or w>600),(team,data,baseline,w)
@@ -319,7 +319,7 @@ jobs:
                           expect(label).to_be_visible()
                           ratio=100*c["health"]/MAX_HP
                           actual=float(meter.locator("span").evaluate("e=>parseFloat(e.style.width)"))
-                          assert abs(actual-ratio)<1e-7,(actual,ratio)
+                          assert abs(actual-round(ratio,4))<1e-7,(actual,ratio)  # Chromium CSSOM serializes percent to 4 decimals
                           data=meter.evaluate("e=>({display:getComputedStyle(e).display,height:e.getBoundingClientRect().height,width:e.getBoundingClientRect().width})")
                           visible=meter.is_visible()
                           assert visible==(not baseline or w>600),(team,data,baseline,w)
