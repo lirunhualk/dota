@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState,drainEvents,issueAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
-import {panelShortcutCloses,shouldCancelPlayerAim} from "../app/game/player-input";
+import {panelShortcutCloses,shouldCancelPlayerAim,shouldIgnoreBattleShortcut} from "../app/game/player-input";
 
 function fixture(){
   const state=createGameState("ranger","player-input-life");
@@ -56,5 +56,20 @@ test("only the active panel's own unmodified nonediting shortcut closes it",()=>
   for(const key of ["editable","modified","composing","repeat"] as const){
     assert.equal(panelShortcutCloses("shop","B",{...normal,[key]:true}),false);
     assert.equal(panelShortcutCloses("scoreboard","T",{...normal,[key]:true}),false);
+  }
+});
+
+
+test("ordinary battle shortcuts leave Ctrl/Alt/Meta/IME chords alone while preserving Shift and Escape",()=>{
+  const normal={ctrlKey:false,altKey:false,metaKey:false,isComposing:false};
+  for(const key of ["A","M","Q","W","E","R","S","H","B","T","F","P"," ","ArrowRight"]){
+    assert.equal(shouldIgnoreBattleShortcut(key,normal),false);
+    const shifted={...normal,shiftKey:true};
+    assert.equal(shouldIgnoreBattleShortcut(key,shifted),false);
+    for(const modifier of ["ctrlKey","altKey","metaKey","isComposing"] as const){
+      const options={...normal,[modifier]:true};
+      assert.equal(shouldIgnoreBattleShortcut(key,options),true);
+      assert.equal(shouldIgnoreBattleShortcut("Escape",options),false);
+    }
   }
 });

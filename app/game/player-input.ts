@@ -32,3 +32,9 @@ export function panelShortcutCloses(panel:BattlePanel,key:string,options:{
 export function isAbilityAim(aim:AimMode|null):aim is AbilitySlot {
   return aim==="Q"||aim==="W"||aim==="E"||aim==="R";
 }
+
+/** Preserve browser/system shortcuts and text composition outside battle commands.
+ * Shift remains a normal key modifier; Escape retains its existing cancellation. */
+export function shouldIgnoreBattleShortcut(key:string,event:{ctrlKey:boolean;altKey:boolean;metaKey:boolean;isComposing:boolean}):boolean {
+  return key!=="Escape"&&(event.ctrlKey||event.altKey||event.metaKey||event.isComposing);
+}

@@ -1,4 +1,4 @@
-name: Temporary R80 bounded exact parent readiness and trusted keyboard diagnosis
+name: Temporary R80 trusted modifier keyboard and complete isolated gates
 on:
   push:
     branches:
@@ -8,19 +8,19 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 35
     steps:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'd754eb213777dcd3e4205221ed6347cd6f51c846'
+          ref: 'a72836635c9606064f6e46cc9cf2a8e447178bdf'
           persist-credentials: false
-          fetch-depth: 4
+          fetch-depth: 5
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'd754eb213777dcd3e4205221ed6347cd6f51c846'
-          test "$(git rev-parse HEAD^{tree})" = 'c4280cfdede434052d1eea984c11753a62682231'
-          test "$(git rev-parse HEAD^)" = '5227e74c81966ee805c47ba8ba2b77b2be59f05e'
+          test "$(git rev-parse HEAD)" = 'a72836635c9606064f6e46cc9cf2a8e447178bdf'
+          test "$(git rev-parse HEAD^{tree})" = '08a65f01d3f3ea8ae705292f57a19f1734a7bd29'
+          test "$(git rev-parse HEAD^)" = 'd754eb213777dcd3e4205221ed6347cd6f51c846'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -59,113 +59,198 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Actual frozen parent modifier reproduction
+      - name: Native tests, lint, typecheck and production build
+        run: |
+          npm test
+          npm run lint
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Exact read-only shared summary scope and immediate native parity plus prior R77 frozen proof
         run: |
           set -euo pipefail
-          npm run build
-          cat > "$RUNNER_TEMP/r80-ui.py" <<'PY'
-          """Trusted physical keyboard combinations must not issue ordinary game orders."""
-          import argparse,json,math
+          git diff --exit-code HEAD^ HEAD -- app/game ':!app/game/player-input.ts'
+          git diff --exit-code HEAD^ HEAD -- scripts/r77-qkill-reference.json scripts/verify-ai-arcanist-q-lethal.mjs
+          git worktree add --detach "$RUNNER_TEMP/r80-parent" HEAD^
+          test "$(git -C "$RUNNER_TEMP/r80-parent" rev-parse HEAD^{tree})" = 'c4280cfdede434052d1eea984c11753a62682231'
+          timeout 180s node --import tsx scripts/verify-wave-rule-parity.mjs "$RUNNER_TEMP/r80-parent"
+          git worktree remove "$RUNNER_TEMP/r80-parent"
+          git diff --exit-code HEAD^^ HEAD^ -- app/game ':!app/game/player-effects.ts'
+          git worktree add --detach "$RUNNER_TEMP/r78-parent" HEAD^^
+          test "$(git -C "$RUNNER_TEMP/r78-parent" rev-parse HEAD^{tree})" = '1dd2aac79065fc64dec71575839a4acc0feb8190'
+          python - "$RUNNER_TEMP/r78-parent" <<'PY'
+          from pathlib import Path
+          import sys
+          s=Path("app/game/player-effects.ts").read_text()
+          old=(Path(sys.argv[1])/"app/game/player-effects.ts").read_text()
+          a='''/** Read actual active effects for a chosen hero; callers enforce visibility. */
+          export function heroEffectSummaries(state:GameState,heroId:HeroState["id"]):PlayerEffectSummary[] {
+            const hero=state.heroes.find(unit=>unit.id===heroId);'''
+          b='''/** Read actual active player effects; never infer a buff from a cast or timer. */
+          export function playerEffectSummaries(state:GameState):PlayerEffectSummary[] {
+            const hero=state.heroes.find(unit=>unit.id===state.playerHeroId);'''
+          c='''/** Preserve the existing local-player-only status readout. */
+          export function playerEffectSummaries(state:GameState):PlayerEffectSummary[] {
+            return heroEffectSummaries(state,state.playerHeroId);
+          }
+
+          '''
+          assert s.count(a)==1 and s.count(c)==1 and s.replace(a,b).replace(c,"")==old
+          print("exact shared helper-only scope; native rules unchanged")
+          PY
+          timeout 180s node --import tsx scripts/verify-wave-rule-parity.mjs "$RUNNER_TEMP/r78-parent"
+          git worktree remove "$RUNNER_TEMP/r78-parent"
+          git worktree add --detach "$RUNNER_TEMP/r77-parent" b5d7c8253c1a529df0e1beae5e483aba60d0ad57
+          test "$(git -C "$RUNNER_TEMP/r77-parent" rev-parse HEAD^{tree})" = '9f62d522a44e62fbb2399cee266d55567fc24868'
+          timeout 480s node --import tsx scripts/verify-ai-arcanist-q-lethal.mjs "$RUNNER_TEMP/r77-parent"
+          git worktree remove "$RUNNER_TEMP/r77-parent"
+      - name: Prepare observation-only copy of unchanged native middle-drag test
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/r78-middle-drag.py" <<'PY'
+          """Real middle-button map grab, native X11 relative input under pointer lock."""
+          import argparse,ctypes,json,math
           from playwright.sync_api import sync_playwright,expect
           
-          def scenario(browser,url,w,h,smooth,baseline):
-              ctx=browser.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1);page=ctx.new_page()
-              errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+          class NativeMouse:
+              def __init__(self):
+                  self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
+                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
+                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
+                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
+                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
+                  self.d=self.x11.XOpenDisplay(None);assert self.d,"headed X display unavailable"
+              def move(self,x,y):
+                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
+              def button(self,down):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,2,int(down),0);self.x11.XFlush(self.d)
+              def close(self):
+                  self.button(False);self.x11.XCloseDisplay(self.d)
+          
+          def scenario(browser,mouse,url,w,h,baseline,smooth=False):
+              ctx=browser.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1);page=ctx.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
+              def dist(a,b):return math.hypot(a["x"]-b["x"],a["y"]-b["y"])
+              def clamp(x,y):return {"x":max(w/2,min(3200-w/2,x)),"y":max(h/2,min(2200-h/2,y))}
               try:
-                  print(json.dumps({"R80_DIAG":"scenario-start","viewport":[w,h],"smooth":smooth}),flush=True)
-                  page.goto(url,wait_until="networkidle",timeout=20000)
-                  if smooth:
-                      page.get_by_test_id("display-quality-menu").click()
-                      expect(page.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click()
-                  page.wait_for_function("window.__TRILANE_TEST__?.snapshot()?.status==='playing'")
-                  page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
-                  if page.evaluate("!!document.pointerLockElement"):
+                  page.goto(url,wait_until="networkidle");
+                  if smooth:page.get_by_test_id("display-quality-menu").click();expect(page.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
+                  page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click();page.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续");page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  canvas=page.get_by_test_id("battle-canvas");
+                  if smooth:assert canvas.evaluate("e=>e.width===Math.round(e.getBoundingClientRect().width*1.35) && window.devicePixelRatio===2")
+                  mm=page.get_by_test_id("minimap");banner=page.get_by_test_id("targeting-status")
+                  def center_pointer():
+                      x,y=round(w*.45),round(h*.43);page.mouse.move(w*.40,h*.41);page.mouse.move(x,y);page.wait_for_timeout(120)
+                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",[x,y]);return x,y
+                  def mapclick(x,y,button="left"):
+                      b=mm.bounding_box();xy=(b["x"]+b["width"]*x/3200,b["y"]+b["height"]*y/2200)
+                      page.mouse.click(*xy,button=button);page.wait_for_timeout(160)
+                  def no_drift(camera):
+                      page.wait_for_timeout(160);assert dist(snap()["camera"],camera)<2,(snap()["camera"],camera)
+                  def unchanged(before):
+                      s=snap();assert before["player"]==s["player"] and before["order"]==s["order"] and before["tick"]==s["tick"] and before["timeScale"]==s["timeScale"]==.5
+                  def drag_start_unlocked():
+                      x,y=center_pointer();page.mouse.down(button="middle");page.wait_for_timeout(60);return x,y
+                  def observed():
+                      return page.evaluate("window.midInputs")
+                  def reset_inputs():
+                      page.evaluate("window.midInputs=[]")
+                  page.evaluate("""window.midInputs=[];for(const n of ['mousedown','mouseup','mousemove','auxclick'])window.addEventListener(n,e=>{if(e.isTrusted)window.midInputs.push({n,button:e.button,buttons:e.buttons,x:e.clientX,y:e.clientY,dx:e.movementX,dy:e.movementY,locked:!!document.pointerLockElement});},true)""")
+                  mapclick(1900,1100,"right");assert snap()["order"]["type"]=="move";mapclick(1600,1100);center_pointer();canvas.focus();page.keyboard.press("q");expect(banner).to_contain_text("贯风箭")
+                  # Actual ordinary middle hold in unlocked mode, with non-edge start
+                  # and end. Native trusted deltas cannot be mistaken for edge scrolling.
+                  before=snap();reset_inputs();x,y=drag_start_unlocked();page.mouse.move(x+70,y+38,steps=4);page.wait_for_timeout(160);after=snap()
+                  moves=[e for e in observed() if e["n"]=="mousemove" and e["buttons"]&4];assert moves and all(not e["locked"] for e in moves)
+                  assert any(e["n"]=="mousedown" and e["button"]==1 for e in observed());assert moves[-1]["x"]-x==70 and moves[-1]["y"]-y==38,moves
+                  if baseline:assert dist(before["camera"],after["camera"])<2
+                  else:assert dist(after["camera"],clamp(before["camera"]["x"]-70,before["camera"]["y"]-38))<2,(before,after,moves)
+                  unchanged(before);expect(banner).to_contain_text("贯风箭")
+                  page.mouse.up(button="middle");released=snap()["camera"];page.mouse.move(x+52,y+25);no_drift(released);unchanged(before)
+                  if not baseline:
+                      # Real camera clamp on the edge, not a changed hero destination.
+                      mapclick(w/2+35,1100);x,y=drag_start_unlocked();page.mouse.move(x+70,y);page.wait_for_timeout(120);assert abs(snap()["camera"]["x"]-w/2)<2
+                      page.mouse.up(button="middle");unchanged(before)
+                      # Native Space cancels map grab and recenters while the actual
+                      # middle button is still held, so later mouse motion cannot pan.
+                      mapclick(1600,1100);x,y=drag_start_unlocked();page.mouse.move(x+30,y+18);page.keyboard.press("Space");page.wait_for_timeout(140);hero=snap();assert dist(hero["camera"],clamp(hero["player"]["position"]["x"],hero["player"]["position"]["y"]))<2
+                      page.mouse.move(x+55,y+25);no_drift(hero["camera"]);page.mouse.up(button="middle");expect(banner).to_contain_text("贯风箭")
+                      # Real Escape cancels both unlocked camera grab and pending Q;
+                      # never turn its eventual middle release into a gameplay click.
+                      mapclick(1600,1100);x,y=drag_start_unlocked();page.mouse.move(x+35,y+20);page.wait_for_timeout(120);esc=snap()["camera"];page.keyboard.press("Escape");expect(banner).to_have_count(0);page.mouse.move(x+65,y+25);no_drift(esc);page.mouse.up(button="middle");unchanged(before)
+                      canvas.focus();page.keyboard.press("q");expect(banner).to_contain_text("贯风箭")
+                  # Actual pointer lock. Native XTest generates trusted X11 relative
+                  # events; no DOM-synthetic motion, forced virtual state or CSS cursor.
+                  mapclick(1600,1100);page.get_by_test_id("pointer-lock-toggle").click();page.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  canvas.focus();page.keyboard.press("q");expect(banner).to_contain_text("贯风箭")
+                  s=snap();assert abs(s["cursor"]["x"]-w/2)<3 and abs(s["cursor"]["y"]-h/2)<3,s["cursor"]
+                  reset_inputs();mouse.button(True);page.wait_for_timeout(80);mouse.move(40,22);page.wait_for_timeout(90);mouse.move(35,16);page.wait_for_timeout(160);locked=snap()
+                  inputs=observed();assert any(e["n"]=="mousedown" and e["button"]==1 and e["locked"] for e in inputs),inputs
+                  rel=[e for e in inputs if e["n"]=="mousemove" and e["buttons"]&4 and e["locked"]]
+                  dx=sum(e["dx"] for e in rel);dy=sum(e["dy"] for e in rel)
+                  assert dx>=45 and dy>=18,(dx,dy,rel,"actual relative input calibration")
+                  if baseline:assert dist(s["camera"],locked["camera"])<2,(s,locked,rel)
+                  else:assert dist(locked["camera"],clamp(s["camera"]["x"]-dx,s["camera"]["y"]-dy))<2,(s,locked,rel)
+                  unchanged(s);expect(banner).to_contain_text("贯风箭");mouse.button(False);page.wait_for_timeout(120);released=snap()["camera"];mouse.move(-12,-6);no_drift(released)
+                  # Escape is native lock release. Candidate also cancels a genuine
+                  # still-held middle grab immediately when the native lock disappears.
+                  if not baseline:
+                      before_esc_grab=snap()["camera"];reset_inputs()
+                      probe_before=page.evaluate("""() => {const s=window.__TRILANE_TEST__.snapshot();const c=s.cursor;const e=document.elementFromPoint(c.x,c.y);window.r78Probe=[];for(const n of ['mousedown','mouseup','mousemove','pointerdown','pointerup','pointermove','pointerlockchange','blur','focus'])window.addEventListener(n,e=>{if(e.isTrusted)window.r78Probe.push({n,button:e.button,buttons:e.buttons,x:e.clientX,y:e.clientY,dx:e.movementX,dy:e.movementY,locked:!!document.pointerLockElement,target:e.target.getAttribute?.('data-testid')||e.target.tagName||null,focus:document.hasFocus()})},true);return {cursor:c,camera:s.camera,cachedLock:s.pointerLocked,nativeLock:!!document.pointerLockElement,focus:document.hasFocus(),element:e?.getAttribute('data-testid')||e?.tagName}}""")
+                      mouse.button(True);page.wait_for_timeout(60);mouse.move(25,12);page.wait_for_timeout(140);esc_locked=snap()["camera"]
+                      probe_after=page.evaluate("""() => {const s=window.__TRILANE_TEST__.snapshot(),c=s.cursor,e=document.elementFromPoint(c.x,c.y);return {cursor:c,camera:s.camera,cachedLock:s.pointerLocked,nativeLock:!!document.pointerLockElement,focus:document.hasFocus(),element:e?.getAttribute('data-testid')||e?.tagName,events:window.r78Probe}}""")
+                      print(json.dumps({"R78_REAL_SECOND_GRAB":True,"viewport":[w,h],"smooth":smooth,"before":probe_before,"after":probe_after,"distance":dist(before_esc_grab,esc_locked),"trustedMouseInputs":observed(),"expectedClamp":clamp(before_esc_grab["x"]-25,before_esc_grab["y"]-12)},ensure_ascii=False),flush=True)
+                      assert dist(before_esc_grab,esc_locked)>20
                       page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-                  canvas=page.get_by_test_id("battle-canvas")
-                  if smooth:assert canvas.evaluate("e=>e.width===Math.round(e.getBoundingClientRect().width*1.35)")
-                  def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
-                  def dist(a,b):return math.hypot(a["x"]-b["x"],a["y"]-b["y"])
-                  def center():
-                      x,y=int(w*.46),int(h*.42);page.mouse.move(w*.40,h*.41);page.mouse.move(x,y);page.wait_for_timeout(100)
-                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",[x,y]);canvas.focus();return x,y
-                  def move():
-                      x,y=center();page.mouse.click(x,y,button="right");page.wait_for_timeout(110)
-                      assert snap()["order"]["type"]=="move",snap()["order"]
-                      canvas.focus()
-                  def aim():return page.get_by_test_id("targeting-status").text_content() if page.get_by_test_id("targeting-status").count() else ""
-                  def game_native(s):return {k:s[k] for k in ("player","order","tick","timeScale")}
-                  def inputs():return page.evaluate("window.r80Keys")
-                  def clear():page.evaluate("window.r80Keys=[]")
-                  def check_event(key,modifier,expected_prevented):
-                      got=[e for e in inputs() if e["key"].lower()==key.lower() and e[modifier]]
-                      assert got and all(e["trusted"] for e in got),inputs()
-                      assert all(e["prevented"]==expected_prevented for e in got),got
-                      return got
-                  page.evaluate("""window.r80Keys=[];window.addEventListener('keydown',e=>window.r80Keys.push({key:e.key,ctrl:e.ctrlKey,alt:e.altKey,meta:e.metaKey,shift:e.shiftKey,composing:e.isComposing,repeat:e.repeat,prevented:e.defaultPrevented,trusted:e.isTrusted,target:e.target?.getAttribute?.('data-testid')}))""")
-                  print("R80_DIAG stage=ctrl-a",flush=True)
-                  move();old=snap();clear();page.keyboard.press("Control+a");page.wait_for_timeout(120)
-                  resultA=aim();eventsA=check_event("a","ctrl",baseline)
-                  if baseline:assert "攻击移动" in resultA,resultA
-                  else:assert resultA=="",resultA
-                  assert game_native(snap())==game_native(old)
-                  page.keyboard.press("Escape");expect(page.get_by_test_id("targeting-status")).to_have_count(0)
-                  print("R80_DIAG stage=alt-q",flush=True)
-                  move();old=snap();clear();page.keyboard.press("Alt+q");page.wait_for_timeout(120)
-                  resultQ=aim();eventsQ=check_event("q","alt",baseline)
-                  if baseline:assert "贯风箭" in resultQ,resultQ
-                  else:assert resultQ=="",resultQ
-                  assert game_native(snap())==game_native(old)
-                  page.keyboard.press("Escape");expect(page.get_by_test_id("targeting-status")).to_have_count(0)
-                  print("R80_DIAG stage=meta-h",flush=True)
-                  move();old=snap();clear();page.keyboard.press("Meta+h");page.wait_for_timeout(120)
-                  resultH=snap()["order"];eventsH=check_event("h","meta",baseline)
-                  if baseline:assert resultH["type"]=="hold",resultH
-                  else:assert resultH==old["order"],resultH
-                  assert snap()["player"]==old["player"] and snap()["tick"]==old["tick"]
-                  # Move camera to the interior via actual minimap, then use a real
-                  # modified arrow hold, not synthetic DOM events.
-                  mm=page.get_by_test_id("minimap");b=mm.bounding_box()
-                  page.mouse.click(b["x"]+b["width"]*.5,b["y"]+b["height"]*.5);center();page.wait_for_timeout(100)
-                  print("R80_DIAG stage=ctrl-arrow",flush=True)
-                  old=snap();clear();page.keyboard.down("Control");page.keyboard.down("ArrowRight");page.wait_for_timeout(350);page.keyboard.up("ArrowRight");page.keyboard.up("Control");page.wait_for_timeout(100)
-                  after=snap();motion=dist(old["camera"],after["camera"]);eventsArrow=check_event("ArrowRight","ctrl",baseline)
-                  if baseline:assert motion>30,(old["camera"],after["camera"])
-                  else:assert motion<2,(old["camera"],after["camera"])
-                  assert game_native(after)==game_native(old)
-                  # Existing plain/Shift/Space/Escape continue working, same paused
-                  # game and original rules; genuine plain arrow motion recovered.
-                  center();page.keyboard.press("Shift+a");expect(page.get_by_test_id("targeting-status")).to_contain_text("攻击移动");page.keyboard.press("Escape")
-                  page.keyboard.press("q");expect(page.get_by_test_id("targeting-status")).to_contain_text("贯风箭");page.keyboard.press("Escape")
-                  page.keyboard.press("m");expect(page.get_by_test_id("targeting-status")).to_contain_text("强制移动");page.keyboard.press("Escape")
-                  page.keyboard.press("h");assert snap()["order"]["type"]=="hold"
-                  page.keyboard.press("s");assert snap()["order"]["type"]=="idle"
-                  old=snap();page.keyboard.down("ArrowLeft");page.wait_for_timeout(350);page.keyboard.up("ArrowLeft");page.wait_for_timeout(100);plainMotion=dist(old["camera"],snap()["camera"]);assert plainMotion>30
-                  page.keyboard.press("Space");page.wait_for_timeout(100);player=snap()["player"]["position"]
-                  desired={"x":max(w/2,min(3200-w/2,player["x"])),"y":max(h/2,min(2200-h/2,player["y"]))};assert dist(snap()["camera"],desired)<2,(snap()["camera"],desired)
-                  page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("暂停");page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
+                      mouse.move(20,10);page.wait_for_timeout(120);no_drift(esc_locked);mouse.button(False)
+                  else:
+                      page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  center_pointer();mapclick(1600,1100);edge_start=snap()["camera"];page.mouse.move(w-2,h*.45);page.wait_for_timeout(320);edge=snap()["camera"];assert edge["x"]>edge_start["x"]+30,(edge_start,edge);center_pointer();unchanged(s)
+                  if not baseline:
+                      # Native tab switch while middle held, without simulated blur.
+                      ctx.new_cdp_session(page).send("Emulation.setFocusEmulationEnabled",{"enabled":False});page.bring_to_front();page.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+                      # The independent native X11 diagnosis showed that after a real
+                      # tab switch XTest moves the root pointer but neither page receives
+                      # motion. In unlocked mode use Playwright's real mouse button/move
+                      # input, retaining the trusted middle-held mask across focus.
+                      mapclick(1600,1100);x,y=center_pointer();before_blur_grab=snap()["camera"];page.mouse.down(button="middle");page.mouse.move(x+40,y+20,steps=2);page.wait_for_timeout(120);blur_before=snap()["camera"];assert dist(before_blur_grab,blur_before)>30
+                      page.evaluate("window.realMiddleBlur=false;window.addEventListener('blur',()=>window.realMiddleBlur=true,{once:true})")
+                      other=ctx.new_page();ctx.new_cdp_session(other).send("Emulation.setFocusEmulationEnabled",{"enabled":False});other.bring_to_front();other.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+                      page.wait_for_function("(window.realMiddleBlur||document.visibilityState==='hidden')&&!document.hasFocus()",polling=100,timeout=4000)
+                      page.bring_to_front();page.wait_for_function("document.hasFocus()",polling=100,timeout=4000);reset_inputs();page.mouse.move(x+65,y+30,steps=2);no_drift(blur_before)
+                      resumed=[e for e in observed() if e["n"]=="mousemove" and (e["dx"]!=0 or e["dy"]!=0)];assert any(e["buttons"]&4 for e in resumed),"real middle-held motion after blur missing"
+                      page.mouse.up(button="middle");other.close();no_drift(blur_before);unchanged(before)
                   assert not errors,errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"ctrlA":resultA,"altQ":resultQ,"metaH":resultH,"modifiedArrowTravel":motion,"plainArrowTravel":plainMotion,"trusted":[eventsA,eventsQ,eventsH,eventsArrow],"plainShiftAndSpacePreserved":True,"pageErrors":errors}
-              finally:ctx.close()
+                  return {"viewport":[w,h],"baseline":baseline,"unlockedTrustedDelta":[70,38],"lockedTrustedDelta":[dx,dy],"unlockedActualCameraTravel":dist(before["camera"],after["camera"]),"lockedActualCameraTravel":dist(s["camera"],locked["camera"]),"releaseStops":True,"edgePreserved":True,"nativeOrderAndAimPreservedDuringDrag":True,"realBlurCancels":not baseline,"pageErrors":errors}
+              finally:
+                  mouse.button(False);ctx.close()
+          
           def main():
               p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
-              with sync_playwright() as pl:
-                  browser=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-                  try:
-                      for w,h in [(1368,912),(1024,768),(390,844)]:
-                          print(json.dumps(scenario(browser,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
-                  finally:browser.close()
+              mouse=NativeMouse()
+              try:
+                  with sync_playwright() as pl:
+                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+                      try:
+                          for w,h in [(1368,912),(1024,768),(390,844)]:print(json.dumps(scenario(b,mouse,a.url,w,h,a.baseline,a.smooth),ensure_ascii=False),flush=True)
+                      finally:b.close()
+              finally:mouse.close()
           if __name__=="__main__":main()
           
           PY
+          python -m py_compile "$RUNNER_TEMP/r78-middle-drag.py"
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: true
+        run: |
+          set -euo pipefail
           log="$RUNNER_TEMP/r49-candidate-server.log"
           port=3165
           command -v ss
-          echo "R80_DIAG stage=port-preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
           test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
           setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
           server=$!
-          echo "R80_DIAG stage=server-spawn pid=$server"
+          echo "isolated server spawned port=$port pid=$server"
           cleanup() {
             status=$?
             trap - EXIT
@@ -183,16 +268,14 @@ jobs:
           }
           trap cleanup EXIT
           test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
-          echo "R80_DIAG stage=server-group"; ps -o pid,pgid,stat,comm -p "$server"; cat "$log"
-          for i in $(seq 1 20); do
+          echo "isolated server group port=$port"; ps -o pid,pgid,stat,comm -p "$server"; cat "$log"
+          for i in $(seq 1 60); do
             if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 4 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            echo "R80_DIAG stage=readiness-attempt attempt=$i"; cat "$log"
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
             sleep 1
           done
           curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          echo "R80_DIAG stage=http-ready"; timeout 10s ss -ltnp "sport = :$port"; cat "$log"
-          timeout -k 5s 75s python -u - "$port" <<'PY'
+          timeout -k 5s 90s python -u - "$port" <<'PY'
           import sys,os,urllib.request,urllib.parse,hashlib
           from html.parser import HTMLParser
           from pathlib import Path
@@ -203,7 +286,6 @@ jobs:
               def handle_starttag(self,t,attrs):
                   d=dict(attrs)
                   if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          print("R80_DIAG stage=html-fetch",flush=True)
           response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
           parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
           for path in parser.paths:
@@ -211,16 +293,371 @@ jobs:
               local=Path(".next")/name;assert local.is_file(),(path,local)
               body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
               assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          print("R80_DIAG stage=assets-checked",flush=True)
           with sync_playwright() as pl:
-              print("R80_DIAG stage=chromium-launch",flush=True)
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=15000)
-              print("R80_DIAG stage=chromium-launched",flush=True)
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
               page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=15000);print("R80_DIAG stage=navigation-done",flush=True);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=15000)
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
               assert page.get_by_test_id("start-game").is_visible() and not errors,errors
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout -k 10s 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
-          timeout -k 10s 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 300s python -u scripts/verify-modified-battle-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 300s python -u scripts/verify-modified-battle-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 300s python -u scripts/verify-inspected-enemy-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 300s python -u scripts/verify-inspected-enemy-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 300s python -u scripts/verify-ai-arcanist-q-lethal-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 300s python -u scripts/verify-ai-arcanist-q-lethal-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 480s python -u scripts/verify-match-seed-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 480s python -u scripts/verify-match-seed-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 300s python -u scripts/verify-player-attack-cycle-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 300s python -u scripts/verify-player-attack-cycle-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s python -u scripts/verify-narrow-width-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-narrow-width-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s python -u scripts/verify-short-window-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-short-window-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-terminal-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-terminal-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 180s node --import tsx scripts/verify-match-contribution-reference.mjs "$PWD" > "$RUNNER_TEMP/r71ref.json"
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-match-contribution-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --reference "$RUNNER_TEMP/r71ref.json"
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-match-contribution-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --reference "$RUNNER_TEMP/r71ref.json" --smooth
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-effective-combat-rate-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-effective-combat-rate-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-shop-inventory-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-shop-inventory-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-native-fullscreen-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-native-fullscreen-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-match-return-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 300s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-match-return-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-touch-camera-follow-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-touch-camera-follow-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s python -u scripts/verify-player-experience-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-player-experience-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-battlefield-touch-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-battlefield-touch-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 180s python -u scripts/verify-wave-countdown-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hero-ability-guide-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-automatic-attack-context-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-display-quality-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r78-middle-drag.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 180s python -u scripts/verify-touch-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s python -u scripts/verify-instant-ability-coverage-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r78-middle-drag.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-target-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-instant-ability-coverage-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-locked-target-context-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-aim-cancel-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-recenter-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-stop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-observed-enemy-actions-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-touch-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-ability-readiness-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-item-effect-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-forced-move-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 150s python -u scripts/verify-unit-skill-inspection-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 120s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-focus-edge-restore-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 360s python -u scripts/verify-player-meteor-warning-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pointer-unlock-race-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-minimap-drag-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --headed
+          timeout 240s python -u scripts/verify-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-hit-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-core-objectives-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-shop-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-effects-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-edge-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-scoreboard-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --artifacts "$RUNNER_TEMP/r49-scoreboard"
+          timeout 240s python -u scripts/verify-modal-shortcuts-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-local-core-defense-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-minimap-route-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-direct-attack-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-ai-tower-aggro-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 240s python -u scripts/verify-minimap-orders-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-attack-aim-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-damage-popups-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 180s python -u scripts/verify-player-aim-lifecycle-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+      - name: Exact released R78 parent actual modified-key behavior baseline
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify-modified-battle-shortcuts-browser.py "$RUNNER_TEMP/r80-ui.py"
+          git checkout --detach 'd754eb213777dcd3e4205221ed6347cd6f51c846'
+          test "$(git rev-parse HEAD^{tree})" = 'c4280cfdede434052d1eea984c11753a62682231'
+          npm run build
+          log="$RUNNER_TEMP/r80-parent-server.log"
+          port=3169
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              test -z "$(ss -H -ltn "sport = :$port")" && break
+              sleep 0.2
+            done
+            if test -n "$(ss -H -ltn "sport = :$port")"; then
+              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
+          echo "isolated server group port=$port"; ps -o pid,pgid,stat,comm -p "$server"; cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3169/ --chromium "$CHROMIUM" --baseline
+          timeout 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3169/ --chromium "$CHROMIUM" --baseline --smooth
+      - name: Exact released R77 parent actual inspected enemy status baseline
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify-inspected-enemy-effects-browser.py "$RUNNER_TEMP/r78-ui.py"
+          git checkout --detach '5227e74c81966ee805c47ba8ba2b77b2be59f05e'
+          test "$(git rev-parse HEAD^{tree})" = '1dd2aac79065fc64dec71575839a4acc0feb8190'
+          npm run build
+          log="$RUNNER_TEMP/r78-parent-server.log"
+          port=3168
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              test -z "$(ss -H -ltn "sport = :$port")" && break
+              sleep 0.2
+            done
+            if test -n "$(ss -H -ltn "sport = :$port")"; then
+              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
+          echo "isolated server group port=$port"; ps -o pid,pgid,stat,comm -p "$server"; cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 300s python -u "$RUNNER_TEMP/r78-ui.py" --url http://127.0.0.1:3168/ --chromium "$CHROMIUM" --baseline
+          timeout 300s python -u "$RUNNER_TEMP/r78-ui.py" --url http://127.0.0.1:3168/ --chromium "$CHROMIUM" --baseline --smooth
+      - name: Exact R76 parent native Q target and combat trace comparison
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify-ai-arcanist-q-lethal-browser.py "$RUNNER_TEMP/r77-ui.py"
+          git checkout --detach 'b5d7c8253c1a529df0e1beae5e483aba60d0ad57'
+          test "$(git rev-parse HEAD^{tree})" = '9f62d522a44e62fbb2399cee266d55567fc24868'
+          npm run build
+          log="$RUNNER_TEMP/r77-parent-server.log"
+          port=3166
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              test -z "$(ss -H -ltn "sport = :$port")" && break
+              sleep 0.2
+            done
+            if test -n "$(ss -H -ltn "sport = :$port")"; then
+              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
+          echo "isolated server group port=$port"; ps -o pid,pgid,stat,comm -p "$server"; cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
+          timeout 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline --smooth
+      - name: Exact R75 parent reload and sequential seed baseline
+        if: always() && steps.candidate_browser.outcome != 'skipped'
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: |
+          set -euo pipefail
+          cp scripts/verify-match-seed-browser.py "$RUNNER_TEMP/r76-ui.py"
+          git checkout --detach '6896b67bf9fb43f491b0f67d6de7c3bcb655a52b'
+          test "$(git rev-parse HEAD^{tree})" = '128fcafc745ca34fa60a25957affed2d5901be0f'
+          npm run build
+          log="$RUNNER_TEMP/r76-parent-server.log"
+          port=3167
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              test -z "$(ss -H -ltn "sport = :$port")" && break
+              sleep 0.2
+            done
+            if test -n "$(ss -H -ltn "sport = :$port")"; then
+              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
+          echo "isolated server group port=$port"; ps -o pid,pgid,stat,comm -p "$server"; cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline
+          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline --smooth
+      - name: Require candidate original and targeted browser success
+        if: always()
+        env:
+          BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
+        run: test "$BROWSER_OUTCOME" = success
