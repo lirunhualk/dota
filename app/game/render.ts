@@ -1182,6 +1182,32 @@ export function playerInspectionSelection(state:GameState,point:Vec2|null,aim:Ai
   return target?{target,source:"order"}:null;
 }
 
+export interface FriendlyTowerInspection {
+  id:string;
+  lane:TowerState["lane"];
+  tier:TowerState["tier"];
+  health:number;
+  maxHealth:number;
+  baseRange:number;
+  lockedTarget:HeroState|CreepState|null;
+}
+
+/** Only a currently visible friendly tower under the unarmed inspection
+ * pointer. Existing enemy/attack inspection always takes precedence.
+ * Never predict a tower's next target or disclose an offscreen lock. */
+export function visibleFriendlyTowerInspection(state:GameState,point:Vec2|null,aim:AimMode|null,
+  visible:(point:Vec2)=>boolean):FriendlyTowerInspection|null{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(!hero?.alive||state.status!=="playing"||aim!==null||!point||playerInspectionSelection(state,point,aim))return null;
+  const tower=state.towers.filter(t=>t.alive&&t.team===hero.team&&Math.hypot(t.position.x-point.x,t.position.y-point.y)<=t.radius+32&&visible(t.position))
+    .sort((a,b)=>Math.hypot(a.position.x-point.x,a.position.y-point.y)-Math.hypot(b.position.x-point.x,b.position.y-point.y))[0];
+  if(!tower)return null;
+  const target=tower.targetId?[...state.heroes,...state.creeps].find(t=>t.id===tower.targetId&&t.alive&&t.team!==tower.team&&
+    Math.hypot(t.position.x-tower.position.x,t.position.y-tower.position.y)<=tower.attackRange+t.radius&&visible(t.position)):undefined;
+  return {id:tower.id,lane:tower.lane,tier:tower.tier,health:tower.health,maxHealth:tower.maxHealth,
+    baseRange:tower.attackRange,lockedTarget:target??null};
+}
+
 /** The explicit pure-ground move cursor previews exactly the native
  * destination clamp, not an enemy selection halo or a new movement rule. */
 export function previewMoveAim(state:GameState,point:Vec2|null):Vec2|null{

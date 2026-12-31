@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState,drainEvents,issueAttack,issueAttackMove,holdPosition,stopHero,previewPlayerAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
-import {attackAimColor,attackAimText,pickEnemy,previewAttackAimAtPoint,automaticPlayerAttackTarget,playerAttackFocus,playerCommandReadout} from "../app/game/render";
+import {attackAimColor,attackAimText,pickEnemy,previewAttackAimAtPoint,automaticPlayerAttackTarget,playerAttackFocus,playerCommandReadout,visibleFriendlyTowerInspection} from "../app/game/render";
 
 const fixture=()=>{
   const state=createGameState("ranger","inspection"),hero=state.heroes.find(h=>h.isPlayer)!;
@@ -173,4 +173,45 @@ test("committed player order label stays read-only, separates real A/H engagemen
   }
   hero.alive=false;assert.deepEqual(playerCommandReadout(state),{order:"dead",phase:"order",label:"阵亡"});
   state.status="victory";assert.deepEqual(playerCommandReadout(state),{order:"ended",phase:"order",label:"对局结束"});
+});
+
+
+test("friendly tower inspection reads an actual natural attack and health; only visible live locks, no orders or prediction",()=>{
+  const state=createGameState("ranger",20260728);
+  let shot=false,loss=0;
+  while(state.tick<1424){
+    stepGame(state,FIXED_STEP_SECONDS);
+    for(const e of drainEvents(state)){
+      if(e.type==="attack"&&e.tick===1424&&e.sourceId==="tower-verdant-mid-t1-13"&&e.targetId==="hero-ember-3-8")shot=true;
+      if(e.type==="damage"&&e.targetId==="tower-verdant-mid-t1-13")loss+=e.amount;
+    }
+  }
+  const tower=state.towers.find(t=>t.id==="tower-verdant-mid-t1-13")!,target=state.heroes.find(h=>h.id==="hero-ember-3-8")!;
+  assert.ok(shot&&tower.alive&&target.alive&&tower.targetId===target.id);
+  assert.ok(Math.abs(tower.health-(2200-loss))<1e-8);
+  const before=JSON.stringify(state),view=visibleFriendlyTowerInspection(state,tower.position,null,()=>true)!;
+  assert.equal(view.id,tower.id);assert.equal(view.health,tower.health);assert.equal(view.maxHealth,2200);
+  assert.equal(view.baseRange,430);assert.equal(view.lockedTarget?.id,target.id);
+  assert.equal(visibleFriendlyTowerInspection(state,tower.position,null,p=>p.x===tower.position.x&&p.y===tower.position.y)?.lockedTarget,null);
+  assert.equal(visibleFriendlyTowerInspection(state,tower.position,null,()=>false),null);
+  // Controlled stale-lock edge cases, restore exact natural state before continuing.
+  target.alive=false;
+  assert.equal(visibleFriendlyTowerInspection(state,tower.position,null,()=>true)?.lockedTarget,null);
+  target.alive=true;
+  const actualPosition=target.position;
+  target.position={x:tower.position.x+tower.attackRange+target.radius+.01,y:tower.position.y};
+  assert.equal(visibleFriendlyTowerInspection(state,tower.position,null,()=>true)?.lockedTarget,null);
+  target.position=actualPosition;
+  for(const aim of ["Q","attackMove","moveTarget"] as const)assert.equal(visibleFriendlyTowerInspection(state,tower.position,aim,()=>true),null);
+  assert.equal(visibleFriendlyTowerInspection(state,target.position,null,()=>true),null);
+  assert.equal(JSON.stringify(state),before);
+  assert.equal(issueAttack(state,target.id).ok,true);
+  assert.equal(visibleFriendlyTowerInspection(state,tower.position,null,()=>true),null);
+  assert.equal(stopHero(state).ok,true);
+  let death=false;
+  while(state.tick<8729){
+    stepGame(state,FIXED_STEP_SECONDS);
+    if(drainEvents(state).some(e=>e.type==="death"&&e.entityId===tower.id&&e.tick===8729))death=true;
+  }
+  assert.ok(death&&!tower.alive);assert.equal(visibleFriendlyTowerInspection(state,tower.position,null,()=>true),null);
 });
