@@ -1,4 +1,4 @@
-name: Temporary R80 exact parent trusted browser shortcut reproduction
+name: Temporary R80 bounded exact parent readiness and trusted keyboard diagnosis
 on:
   push:
     branches:
@@ -72,7 +72,8 @@ jobs:
               ctx=browser.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1);page=ctx.new_page()
               errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
               try:
-                  page.goto(url,wait_until="networkidle")
+                  print(json.dumps({"R80_DIAG":"scenario-start","viewport":[w,h],"smooth":smooth}),flush=True)
+                  page.goto(url,wait_until="networkidle",timeout=20000)
                   if smooth:
                       page.get_by_test_id("display-quality-menu").click()
                       expect(page.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
@@ -102,18 +103,21 @@ jobs:
                       assert all(e["prevented"]==expected_prevented for e in got),got
                       return got
                   page.evaluate("""window.r80Keys=[];window.addEventListener('keydown',e=>window.r80Keys.push({key:e.key,ctrl:e.ctrlKey,alt:e.altKey,meta:e.metaKey,shift:e.shiftKey,composing:e.isComposing,repeat:e.repeat,prevented:e.defaultPrevented,trusted:e.isTrusted,target:e.target?.getAttribute?.('data-testid')}))""")
+                  print("R80_DIAG stage=ctrl-a",flush=True)
                   move();old=snap();clear();page.keyboard.press("Control+a");page.wait_for_timeout(120)
                   resultA=aim();eventsA=check_event("a","ctrl",baseline)
                   if baseline:assert "攻击移动" in resultA,resultA
                   else:assert resultA=="",resultA
                   assert game_native(snap())==game_native(old)
                   page.keyboard.press("Escape");expect(page.get_by_test_id("targeting-status")).to_have_count(0)
+                  print("R80_DIAG stage=alt-q",flush=True)
                   move();old=snap();clear();page.keyboard.press("Alt+q");page.wait_for_timeout(120)
                   resultQ=aim();eventsQ=check_event("q","alt",baseline)
                   if baseline:assert "贯风箭" in resultQ,resultQ
                   else:assert resultQ=="",resultQ
                   assert game_native(snap())==game_native(old)
                   page.keyboard.press("Escape");expect(page.get_by_test_id("targeting-status")).to_have_count(0)
+                  print("R80_DIAG stage=meta-h",flush=True)
                   move();old=snap();clear();page.keyboard.press("Meta+h");page.wait_for_timeout(120)
                   resultH=snap()["order"];eventsH=check_event("h","meta",baseline)
                   if baseline:assert resultH["type"]=="hold",resultH
@@ -123,6 +127,7 @@ jobs:
                   # modified arrow hold, not synthetic DOM events.
                   mm=page.get_by_test_id("minimap");b=mm.bounding_box()
                   page.mouse.click(b["x"]+b["width"]*.5,b["y"]+b["height"]*.5);center();page.wait_for_timeout(100)
+                  print("R80_DIAG stage=ctrl-arrow",flush=True)
                   old=snap();clear();page.keyboard.down("Control");page.keyboard.down("ArrowRight");page.wait_for_timeout(350);page.keyboard.up("ArrowRight");page.keyboard.up("Control");page.wait_for_timeout(100)
                   after=snap();motion=dist(old["camera"],after["camera"]);eventsArrow=check_event("ArrowRight","ctrl",baseline)
                   if baseline:assert motion>30,(old["camera"],after["camera"])
@@ -156,9 +161,11 @@ jobs:
           log="$RUNNER_TEMP/r49-candidate-server.log"
           port=3165
           command -v ss
-          test -z "$(ss -H -ltn "sport = :$port")"
+          echo "R80_DIAG stage=port-preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
           setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
           server=$!
+          echo "R80_DIAG stage=server-spawn pid=$server"
           cleanup() {
             status=$?
             trap - EXIT
@@ -176,13 +183,16 @@ jobs:
           }
           trap cleanup EXIT
           test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
-          for i in $(seq 1 60); do
+          echo "R80_DIAG stage=server-group"; ps -o pid,pgid,stat,comm -p "$server"; cat "$log"
+          for i in $(seq 1 20); do
             if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            curl --connect-timeout 2 --max-time 4 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            echo "R80_DIAG stage=readiness-attempt attempt=$i"; cat "$log"
             sleep 1
           done
-          curl -fsS "http://127.0.0.1:$port/" >/dev/null
-          python - "$port" <<'PY'
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          echo "R80_DIAG stage=http-ready"; timeout 10s ss -ltnp "sport = :$port"; cat "$log"
+          timeout -k 5s 75s python -u - "$port" <<'PY'
           import sys,os,urllib.request,urllib.parse,hashlib
           from html.parser import HTMLParser
           from pathlib import Path
@@ -193,20 +203,24 @@ jobs:
               def handle_starttag(self,t,attrs):
                   d=dict(attrs)
                   if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/").read().decode()
+          print("R80_DIAG stage=html-fetch",flush=True)
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
           parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
           for path in parser.paths:
               name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
               local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"})).read()
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
               assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          print("R80_DIAG stage=assets-checked",flush=True)
           with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              print("R80_DIAG stage=chromium-launch",flush=True)
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=15000)
+              print("R80_DIAG stage=chromium-launched",flush=True)
               page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle");page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null")
+              page.goto(url,wait_until="networkidle",timeout=15000);print("R80_DIAG stage=navigation-done",flush=True);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=15000)
               assert page.get_by_test_id("start-game").is_visible() and not errors,errors
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout -k 10s 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout -k 10s 300s python -u "$RUNNER_TEMP/r80-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
