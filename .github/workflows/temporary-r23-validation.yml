@@ -1,4 +1,4 @@
-name: Temporary R88 missing viewport exact parent diagnostics
+name: Temporary R88 exact missing parent compact HP with neutral real pointer
 on:
   push:
     branches:
@@ -76,6 +76,14 @@ jobs:
                   assert page.evaluate("document.pointerLockElement===null")
                   tick(30)
                   page.set_viewport_size({"width":w,"height":h});page.wait_for_timeout(200)
+                  # Resize-only stale cursor edge pressure is a separately tracked parent
+                  # defect. For the HP comparison, use a real in-canvas pointer movement.
+                  point=(math.floor(w*.45),math.floor(h*.45))
+                  assert page.get_by_test_id("battle-canvas").evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",point)
+                  page.mouse.move(*point)
+                  page.wait_for_function("([x,y])=>{const c=window.__TRILANE_TEST__.snapshot().cursor;return !!c&&Math.abs(c.x-x)<2&&Math.abs(c.y-y)<2}",arg=point,timeout=4000)
+                  page.wait_for_timeout(200)
+                  stable=snap()["camera"];page.wait_for_timeout(250);assert snap()["camera"]==stable,(stable,snap()["camera"])
                   canvas=page.get_by_test_id("battle-canvas")
                   assert canvas.evaluate("(e,s)=>Math.abs(e.width-Math.round(e.getBoundingClientRect().width*s))<=1",1.35 if smooth else 1)
                   bar=page.locator(".topbar");clock=page.get_by_test_id("scoreboard-toggle")
@@ -122,10 +130,10 @@ jobs:
                   final=observe(FIXTURE_HP)
                   page.wait_for_timeout(300);assert snap()["tick"]==FIXTURE_TICK
                   # Actual clock button still reachable and usable at every width/quality.
-                  before=snap();print(json.dumps({"R88_PRECLICK":{k:before[k] for k in ["tick","player","order","camera","cursor"]},"clock":clock.bounding_box()},ensure_ascii=False),flush=True);clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
+                  before=snap();clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
                   expect(dialog).to_be_visible();expect(page.get_by_test_id("scoreboard-row")).to_have_count(10)
                   page.get_by_test_id("scoreboard-close").tap();expect(dialog).to_have_count(0)
-                  after=snap();print(json.dumps({"R88_POSTCLICK":{k:after[k] for k in ["tick","player","order","camera","cursor"]}},ensure_ascii=False),flush=True);assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
+                  after=snap();assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
                   assert not errors,errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"initial":initial,"damaged":final,"actualNativeDamageTick":FIXTURE_TICK,"actualClockTap":True,"unchangedNativeState":True,"pageErrors":errors}
               finally:page.close()
@@ -135,12 +143,7 @@ jobs:
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
                   try:
-                      failures=[]
-                      for size in SIZES:
-                          try:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
-                          except Exception as e:
-                              import traceback;traceback.print_exc();failures.append([size,str(e)])
-                      assert not failures,failures
+                      for size in SIZES:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
                   finally:b.close()
           if __name__=="__main__":main()
           R88PROBE
@@ -303,6 +306,14 @@ jobs:
                   assert page.evaluate("document.pointerLockElement===null")
                   tick(30)
                   page.set_viewport_size({"width":w,"height":h});page.wait_for_timeout(200)
+                  # Resize-only stale cursor edge pressure is a separately tracked parent
+                  # defect. For the HP comparison, use a real in-canvas pointer movement.
+                  point=(math.floor(w*.45),math.floor(h*.45))
+                  assert page.get_by_test_id("battle-canvas").evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",point)
+                  page.mouse.move(*point)
+                  page.wait_for_function("([x,y])=>{const c=window.__TRILANE_TEST__.snapshot().cursor;return !!c&&Math.abs(c.x-x)<2&&Math.abs(c.y-y)<2}",arg=point,timeout=4000)
+                  page.wait_for_timeout(200)
+                  stable=snap()["camera"];page.wait_for_timeout(250);assert snap()["camera"]==stable,(stable,snap()["camera"])
                   canvas=page.get_by_test_id("battle-canvas")
                   assert canvas.evaluate("(e,s)=>Math.abs(e.width-Math.round(e.getBoundingClientRect().width*s))<=1",1.35 if smooth else 1)
                   bar=page.locator(".topbar");clock=page.get_by_test_id("scoreboard-toggle")
@@ -349,10 +360,10 @@ jobs:
                   final=observe(FIXTURE_HP)
                   page.wait_for_timeout(300);assert snap()["tick"]==FIXTURE_TICK
                   # Actual clock button still reachable and usable at every width/quality.
-                  before=snap();print(json.dumps({"R88_PRECLICK":{k:before[k] for k in ["tick","player","order","camera","cursor"]},"clock":clock.bounding_box()},ensure_ascii=False),flush=True);clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
+                  before=snap();clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
                   expect(dialog).to_be_visible();expect(page.get_by_test_id("scoreboard-row")).to_have_count(10)
                   page.get_by_test_id("scoreboard-close").tap();expect(dialog).to_have_count(0)
-                  after=snap();print(json.dumps({"R88_POSTCLICK":{k:after[k] for k in ["tick","player","order","camera","cursor"]}},ensure_ascii=False),flush=True);assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
+                  after=snap();assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
                   assert not errors,errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"initial":initial,"damaged":final,"actualNativeDamageTick":FIXTURE_TICK,"actualClockTap":True,"unchangedNativeState":True,"pageErrors":errors}
               finally:page.close()
@@ -362,12 +373,7 @@ jobs:
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
                   try:
-                      failures=[]
-                      for size in SIZES:
-                          try:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
-                          except Exception as e:
-                              import traceback;traceback.print_exc();failures.append([size,str(e)])
-                      assert not failures,failures
+                      for size in SIZES:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
                   finally:b.close()
           if __name__=="__main__":main()
           R88PROBE
