@@ -1835,6 +1835,16 @@ button {
   .command-hint > span { display:none; }
   .command-hint > button { flex:1;min-width:0;padding:1px 2px;font-size:9px;touch-action:manipulation; }
 }
+/* Below 421px the four inherited 62px ability minimums cannot fit
+   beside the hero and inventory. Keep each full hit area within the
+   existing action panel, preserve the button height and font size,
+   and let the compact command text wrap rather than cover a neighbour. */
+@media (max-width:420px) {
+  .action-panel { grid-template-columns:minmax(0,1fr);padding-inline:4px; }
+  .ability-row { grid-template-columns:repeat(4,minmax(0,1fr));gap:2px; }
+  .command-hint { gap:2px; }
+  .command-hint > button { white-space:normal;overflow-wrap:anywhere;line-height:1.1; }
+}
 
 /* An observed, already-issued enemy action belongs to the existing passive
  * inspection panel; it creates no new battlefield hit target or marker. */
