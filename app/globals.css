@@ -904,6 +904,8 @@ button {
   color: #ffc1bc;
   font-size: 11px;
   box-shadow: 0 13px 35px rgba(0, 0, 0, 0.35);
+  /* The transient command receipt is passive, not an input surface. */
+  pointer-events: none;
 }
 
 .overlay {
