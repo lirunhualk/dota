@@ -1,4 +1,4 @@
-name: Temporary R77 exact native lethal Q OOS and full real browser gates
+name: Temporary R77 isolated version servers and exact complete gates
 on:
   push:
     branches:
@@ -78,11 +78,61 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          npm run start -- -H 127.0.0.1 -p 3165 > "$RUNNER_TEMP/r49-candidate-server.log" 2>&1 &
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          test -z "$(ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
           server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3165/ >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3165/ >/dev/null
+          cleanup() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              test -z "$(ss -H -ltn "sport = :$port")" && break
+              sleep 0.2
+            done
+            if test -n "$(ss -H -ltn "sport = :$port")"; then
+              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS "http://127.0.0.1:$port/" >/dev/null
+          python - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/").read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"})).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle");page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null")
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
           timeout 300s python -u scripts/verify-ai-arcanist-q-lethal-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
           timeout 300s python -u scripts/verify-ai-arcanist-q-lethal-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
           timeout 480s python -u scripts/verify-match-seed-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
@@ -164,11 +214,61 @@ jobs:
           git checkout --detach 'b5d7c8253c1a529df0e1beae5e483aba60d0ad57'
           test "$(git rev-parse HEAD^{tree})" = '9f62d522a44e62fbb2399cee266d55567fc24868'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r77-parent-server.log" 2>&1 &
+          log="$RUNNER_TEMP/r77-parent-server.log"
+          port=3166
+          command -v ss
+          test -z "$(ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
           server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3166/ >/dev/null
+          cleanup() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              test -z "$(ss -H -ltn "sport = :$port")" && break
+              sleep 0.2
+            done
+            if test -n "$(ss -H -ltn "sport = :$port")"; then
+              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS "http://127.0.0.1:$port/" >/dev/null
+          python - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/").read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"})).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle");page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null")
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
           timeout 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
           timeout 300s python -u "$RUNNER_TEMP/r77-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline --smooth
       - name: Exact R75 parent reload and sequential seed baseline
@@ -181,13 +281,63 @@ jobs:
           git checkout --detach '6896b67bf9fb43f491b0f67d6de7c3bcb655a52b'
           test "$(git rev-parse HEAD^{tree})" = '128fcafc745ca34fa60a25957affed2d5901be0f'
           npm run build
-          npm run start -- -H 127.0.0.1 -p 3166 > "$RUNNER_TEMP/r76-parent-server.log" 2>&1 &
+          log="$RUNNER_TEMP/r76-parent-server.log"
+          port=3167
+          command -v ss
+          test -z "$(ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
           server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3166/ >/dev/null 2>&1 && break; sleep 1; done
-          curl -fsS http://127.0.0.1:3166/ >/dev/null
-          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline
-          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3166/ --chromium "$CHROMIUM" --baseline --smooth
+          cleanup() {
+            status=$?
+            trap - EXIT
+            kill -TERM -- "-$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              test -z "$(ss -H -ltn "sport = :$port")" && break
+              sleep 0.2
+            done
+            if test -n "$(ss -H -ltn "sport = :$port")"; then
+              echo "Unexpected lingering server on port $port"; ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          test "$(ps -o pgid= -p "$server" | tr -d ' ')" = "$server"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS "http://127.0.0.1:$port/" >/dev/null
+          python - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/").read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"})).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle");page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null")
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline
+          timeout 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline --smooth
       - name: Require candidate original and targeted browser success
         if: always()
         env:
