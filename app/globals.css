@@ -1901,6 +1901,57 @@ button {
   .hero-attack-cycle { font-size:9px; }
 }
 
+/* Read-only committed order, independent from temporary aim indicators.
+   Fits the existing hero panel's unused bottom line without resizing HUD. */
+.player-command-status {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  gap:4px;
+  margin-top:2px;
+  color:var(--muted);
+  font-size:11px;
+  line-height:12px;
+  white-space:nowrap;
+  touch-action:manipulation;
+}
+.player-command-status strong { color:#cfe5d1; font-weight:650; }
+.player-command-status[data-phase="engaged"] strong { color:#f2c493; }
+.player-command-status[data-order="dead"] strong { color:#ffc0ae; }
+@media(max-width:960px) { .player-command-status { font-size:10px; } }
+/* Reclaim only existing vertical gaps in the narrow desktop hero panel.
+   Keep its fixed HUD height, every field and the order label's font size. */
+@media (min-width:601px) and (max-width:960px) {
+  .hero-status { padding-block:5px; }
+  .hero-status .hero-name { margin-bottom:2px; }
+  .hero-status .status-bar { margin-bottom:2px; }
+  .hero-status .stat-line { margin-top:2px; }
+  .hero-status .gold-line { margin-top:2px; }
+  .player-command-status { margin-top:1px; }
+}
+@media (min-width:601px) and (max-width:960px) and (max-height:700px) {
+  .hero-status { padding-block:3px; }
+  .hero-status .hero-name,
+  .hero-status .status-bar { margin-bottom:1px; }
+  .hero-status .stat-line,
+  .hero-status .gold-line { margin-top:1px; }
+}
+/* The fixed-height short desktop HUD also needs a bounded row above
+   960px; otherwise the new line expands the implicit min-content row.
+   Use the existing compact action layout and reclaim only vertical gaps. */
+@media (min-width:961px) and (max-height:700px) {
+  .hud-bottom { grid-template-rows:minmax(0,1fr); }
+  .hud-bottom>.hud-panel { min-height:0; }
+  .hero-status { padding-block:8px; }
+  .hero-status .hero-name { margin-bottom:3px; }
+  .hero-status .status-bar { margin-bottom:2px; }
+  .hero-status .stat-line { margin-top:3px; }
+  .hero-status .gold-line { margin-top:4px; }
+  .player-command-status { margin-top:1px; }
+  .action-panel { padding-block:6px; grid-template-rows:68px 33px; gap:4px; }
+}
+@media(max-width:600px) { .player-command-status > span { display:none; } }
+
 /* Optional one-match seed entry is collapsed beside the existing start
    button, and remains inside a scrollable menu when expanded. */
 .match-seed-toggle { flex:none; padding:0 10px; white-space:nowrap; font-size:12px; min-height:44px; }

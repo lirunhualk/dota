@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createGameState,drainEvents,issueAttack,issueAttackMove,holdPosition,stopHero,previewPlayerAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
-import {attackAimColor,attackAimText,pickEnemy,previewAttackAimAtPoint,automaticPlayerAttackTarget,playerAttackFocus} from "../app/game/render";
+import {attackAimColor,attackAimText,pickEnemy,previewAttackAimAtPoint,automaticPlayerAttackTarget,playerAttackFocus,playerCommandReadout} from "../app/game/render";
 
 const fixture=()=>{
   const state=createGameState("ranger","inspection"),hero=state.heroes.find(h=>h.isPlayer)!;
@@ -151,4 +151,26 @@ test("focus uses real native H/A current target only, preserving direct pursuit 
     const direct=playerAttackFocus(state);assert.deepEqual(direct,{target:creep,mode:"attack"});assert.equal(automaticPlayerAttackTarget(state),null);
     assert.equal(stopHero(state).ok,true);assert.equal(playerAttackFocus(state),null);
   }
+});
+
+test("committed player order label stays read-only, separates real A/H engagement and clears at death or end",()=>{
+  const {state,hero,creep}=fixture();
+  state.creeps=[creep];state.nextWaveAt=900;hero.position={x:1000,y:1000};
+  creep.position={x:1110,y:1000};creep.health=creep.maxHealth;hero.attackCooldown=0;
+  for(const h of state.heroes)if(h!==hero){h.position={x:3000,y:100};h.order={type:"idle"};}
+  for(const tower of state.towers)if(tower.team!==hero.team)tower.position={x:3000,y:100};
+  assert.deepEqual(playerCommandReadout(state),{order:"idle",phase:"order",label:"待命"});
+  assert.equal(issueAttack(state,creep.id).ok,true);
+  assert.deepEqual(playerCommandReadout(state),{order:"attack",phase:"order",label:"锁定攻击"});
+  for(const mode of ["hold","attackMove"] as const){
+    if(mode==="hold")assert.equal(holdPosition(state).ok,true);
+    else assert.equal(issueAttackMove(state,{x:1800,y:1000}).ok,true);
+    assert.equal(playerCommandReadout(state).phase,"unengaged");
+    stepGame(state,FIXED_STEP_SECONDS);
+    const before=JSON.stringify(state),readout=playerCommandReadout(state);
+    assert.equal(readout.order,mode);assert.equal(readout.phase,"engaged");assert.match(readout.label,/交战/);
+    assert.ok(!readout.label.includes(creep.id));assert.equal(JSON.stringify(state),before);
+  }
+  hero.alive=false;assert.deepEqual(playerCommandReadout(state),{order:"dead",phase:"order",label:"阵亡"});
+  state.status="victory";assert.deepEqual(playerCommandReadout(state),{order:"ended",phase:"order",label:"对局结束"});
 });
