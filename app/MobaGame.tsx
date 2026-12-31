@@ -630,6 +630,8 @@ export function MobaGame() {
   const pointerLockedRef=useRef(false);
   const pointerLockPendingRef=useRef(false);
   const pointerEdgeArmedRef=useRef(true);
+  // Real pointer input belongs to the CSS viewport in which it happened.
+  const pointerEdgeViewportRef=useRef<Viewport|null>(null);
   const modalOpenRef=useRef(false);
   const restoreBattleFocusRef=useRef(false);
   const combatVisualsRef=useRef<CombatVisual[]>([]);
@@ -670,6 +672,14 @@ export function MobaGame() {
   const feedSerialRef = useRef(0);
   const seedSerialRef = useRef(20_260_727);
   const toastTimerRef = useRef<number | null>(null);
+
+  const armPointerEdge=useCallback((rect?:DOMRect)=>{
+    pointerEdgeArmedRef.current=true;
+    const box=rect??canvasRef.current?.getBoundingClientRect();
+    const last=pointerEdgeViewportRef.current;
+    if(!box||box.width<=0||box.height<=0)pointerEdgeViewportRef.current=null;
+    else if(!last||last.width!==box.width||last.height!==box.height)pointerEdgeViewportRef.current={width:box.width,height:box.height};
+  },[]);
 
   const cancelRecenterTouch=useCallback(()=>{
     const held=recenterTouchRef.current;
@@ -951,7 +961,7 @@ export function MobaGame() {
     // compatibility mousedown armed hybrid mouse edge input; preventDefault
     // suppresses it here. Arm that same path without restoring a stale cursor.
     // Real window blur/lock changes retain their original release protection.
-    if(document.hasFocus())pointerEdgeArmedRef.current=true;
+    if(document.hasFocus())armPointerEdge();
     canvasRef.current?.focus({preventScroll:true});
   };
   const finishTouchRecenter=(event:ReactPointerEvent<HTMLButtonElement>,commit:boolean)=>{
@@ -1093,9 +1103,9 @@ export function MobaGame() {
       // A browser tab returning to focus may report a trusted zero-delta
       // mousemove at the restored pointer position, even at (0,0). It is
       // not a new edge-scroll gesture. Real movement restores edge input.
-      if(event.isTrusted&&document.hasFocus()&&(event.movementX!==0||event.movementY!==0))pointerEdgeArmedRef.current=true;
       const rect=viewport();
       if(!rect)return;
+      if(event.isTrusted&&document.hasFocus()&&(event.movementX!==0||event.movementY!==0))armPointerEdge(rect);
       const drag=middleDragRef.current;
       const nativeLocked=lockedNow();
       if(drag){
@@ -1151,7 +1161,7 @@ export function MobaGame() {
       // Native release ends a map drag wherever the pointer currently is,
       // before locked-mode relay synthesizes its final HUD click.
       if(event.isTrusted&&event.type==="mouseup"&&event.button===0)minimapDragRef.current=false;
-      if(event.isTrusted&&event.type==="mousedown"&&document.hasFocus())pointerEdgeArmedRef.current=true;
+      if(event.isTrusted&&event.type==="mousedown"&&document.hasFocus())armPointerEdge();
       if(event.isTrusted&&event.button===1){
         if(event.type==="mouseup"&&middleDragRef.current){
           middleDragRef.current=null;event.preventDefault();event.stopImmediatePropagation();return;
@@ -1240,7 +1250,7 @@ export function MobaGame() {
       window.removeEventListener("blur",release);
       release();
     };
-  },[notify,cancelBattleTouch]);
+  },[notify,cancelBattleTouch,armPointerEdge]);
 
   useEffect(()=>{
     if(screen==="menu"||(gameStatus&&gameStatus!=="playing")){
@@ -1255,6 +1265,7 @@ export function MobaGame() {
     let previousTime = performance.now();
     let lastUiUpdate = 0;
     let lastMinimapUpdate = 0;
+    let lastBattleViewport:Viewport|null=null;
 
     const frame = (now: number) => {
       const elapsed = Math.min(0.1, Math.max(0, (now - previousTime) / 1000));
@@ -1276,10 +1287,23 @@ export function MobaGame() {
         const prepared = canvasViewport(canvas,DISPLAY_DPR[displayQualityRef.current]);
         if (prepared) {
           const { context, viewport } = prepared;
+          const nativeLocked=!!shellRef.current&&document.pointerLockElement===shellRef.current;
+          if(lastBattleViewport&&(lastBattleViewport.width!==viewport.width||lastBattleViewport.height!==viewport.height)){
+            // A resize can put an old interior cursor at the new edge,
+            // including a still-locked virtual cursor. Only actual input
+            // in the new CSS viewport may renew edge pressure. Preserve a
+            // real move/click arriving after resize but before this frame.
+            const armedAt=pointerEdgeViewportRef.current;
+            if(!armedAt||armedAt.width!==viewport.width||armedAt.height!==viewport.height)pointerEdgeArmedRef.current=false;
+            const oldPointer=mouseScreenRef.current;
+            if(!nativeLocked&&oldPointer&&(oldPointer.x<0||oldPointer.y<0||oldPointer.x>=viewport.width||oldPointer.y>=viewport.height)){
+              mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;
+            }
+          }
+          lastBattleViewport=viewport;
           viewportRef.current = viewport;
           const pointer=mouseScreenRef.current;
           const cursor=pointer&&mouseInsideRef.current?clampCursor(pointer,viewport):null;
-          const nativeLocked=!!shellRef.current&&document.pointerLockElement===shellRef.current;
           if(cursor&&pointerLockedRef.current&&nativeLocked){
             mouseScreenRef.current=cursor;
             if(virtualCursorRef.current)virtualCursorRef.current.style.transform=`translate(${cursor.x}px,${cursor.y}px)`;
