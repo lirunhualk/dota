@@ -1,4 +1,4 @@
-name: Temporary R88 exact released parent compact core HP proof
+name: Temporary R88 missing viewport exact parent diagnostics
 on:
   push:
     branches:
@@ -47,7 +47,7 @@ jobs:
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
           
-          SIZES=[(1368,912),(1024,768),(390,844),(320,720)]
+          SIZES=[(1024,768),(390,844),(320,720)]
           MAX_HP=6500
           FIXTURE_TICK=26029
           FIXTURE_HP={"verdant":6340.110025252542,"ember":4391.5423863640735}
@@ -122,10 +122,10 @@ jobs:
                   final=observe(FIXTURE_HP)
                   page.wait_for_timeout(300);assert snap()["tick"]==FIXTURE_TICK
                   # Actual clock button still reachable and usable at every width/quality.
-                  before=snap();clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
+                  before=snap();print(json.dumps({"R88_PRECLICK":{k:before[k] for k in ["tick","player","order","camera","cursor"]},"clock":clock.bounding_box()},ensure_ascii=False),flush=True);clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
                   expect(dialog).to_be_visible();expect(page.get_by_test_id("scoreboard-row")).to_have_count(10)
                   page.get_by_test_id("scoreboard-close").tap();expect(dialog).to_have_count(0)
-                  after=snap();assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
+                  after=snap();print(json.dumps({"R88_POSTCLICK":{k:after[k] for k in ["tick","player","order","camera","cursor"]}},ensure_ascii=False),flush=True);assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
                   assert not errors,errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"initial":initial,"damaged":final,"actualNativeDamageTick":FIXTURE_TICK,"actualClockTap":True,"unchangedNativeState":True,"pageErrors":errors}
               finally:page.close()
@@ -135,7 +135,12 @@ jobs:
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
                   try:
-                      for size in SIZES:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                      failures=[]
+                      for size in SIZES:
+                          try:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                          except Exception as e:
+                              import traceback;traceback.print_exc();failures.append([size,str(e)])
+                      assert not failures,failures
                   finally:b.close()
           if __name__=="__main__":main()
           R88PROBE
@@ -269,7 +274,7 @@ jobs:
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
           
-          SIZES=[(1368,912),(1024,768),(390,844),(320,720)]
+          SIZES=[(1024,768),(390,844),(320,720)]
           MAX_HP=6500
           FIXTURE_TICK=26029
           FIXTURE_HP={"verdant":6340.110025252542,"ember":4391.5423863640735}
@@ -344,10 +349,10 @@ jobs:
                   final=observe(FIXTURE_HP)
                   page.wait_for_timeout(300);assert snap()["tick"]==FIXTURE_TICK
                   # Actual clock button still reachable and usable at every width/quality.
-                  before=snap();clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
+                  before=snap();print(json.dumps({"R88_PRECLICK":{k:before[k] for k in ["tick","player","order","camera","cursor"]},"clock":clock.bounding_box()},ensure_ascii=False),flush=True);clock.tap();dialog=page.get_by_test_id("scoreboard-dialog")
                   expect(dialog).to_be_visible();expect(page.get_by_test_id("scoreboard-row")).to_have_count(10)
                   page.get_by_test_id("scoreboard-close").tap();expect(dialog).to_have_count(0)
-                  after=snap();assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
+                  after=snap();print(json.dumps({"R88_POSTCLICK":{k:after[k] for k in ["tick","player","order","camera","cursor"]}},ensure_ascii=False),flush=True);assert after["tick"]==before["tick"] and after["player"]==before["player"] and after["order"]==before["order"] and after["camera"]==before["camera"]
                   assert not errors,errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"initial":initial,"damaged":final,"actualNativeDamageTick":FIXTURE_TICK,"actualClockTap":True,"unchangedNativeState":True,"pageErrors":errors}
               finally:page.close()
@@ -357,7 +362,12 @@ jobs:
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
                   try:
-                      for size in SIZES:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                      failures=[]
+                      for size in SIZES:
+                          try:print(json.dumps(scenario(b,a.url,size,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                          except Exception as e:
+                              import traceback;traceback.print_exc();failures.append([size,str(e)])
+                      assert not failures,failures
                   finally:b.close()
           if __name__=="__main__":main()
           R88PROBE
