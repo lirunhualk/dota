@@ -1901,6 +1901,26 @@ button {
   .hero-attack-cycle { font-size:9px; }
 }
 
+/* Read-only committed order, independent from temporary aim indicators.
+   Fits the existing hero panel's unused bottom line without resizing HUD. */
+.player-command-status {
+  display:flex;
+  align-items:center;
+  min-width:0;
+  gap:4px;
+  margin-top:2px;
+  color:var(--muted);
+  font-size:11px;
+  line-height:12px;
+  white-space:nowrap;
+  touch-action:manipulation;
+}
+.player-command-status strong { color:#cfe5d1; font-weight:650; }
+.player-command-status[data-phase="engaged"] strong { color:#f2c493; }
+.player-command-status[data-order="dead"] strong { color:#ffc0ae; }
+@media(max-width:960px) { .player-command-status { font-size:10px; } }
+@media(max-width:600px) { .player-command-status > span { display:none; } }
+
 /* Optional one-match seed entry is collapsed beside the existing start
    button, and remains inside a scrollable menu when expanded. */
 .match-seed-toggle { flex:none; padding:0 10px; white-space:nowrap; font-size:12px; min-height:44px; }
