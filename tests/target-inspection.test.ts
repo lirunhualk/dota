@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createGameState,drainEvents,issueAttack,previewPlayerAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
-import {attackAimColor,attackAimText,pickEnemy,previewAttackAimAtPoint} from "../app/game/render";
+import {createGameState,drainEvents,issueAttack,issueAttackMove,holdPosition,stopHero,previewPlayerAttack,stepGame,FIXED_STEP_SECONDS} from "../app/game/engine";
+import {attackAimColor,attackAimText,pickEnemy,previewAttackAimAtPoint,automaticPlayerAttackTarget,playerAttackFocus} from "../app/game/render";
 
 const fixture=()=>{
   const state=createGameState("ranger","inspection"),hero=state.heroes.find(h=>h.isPlayer)!;
@@ -116,4 +116,39 @@ test("A aim range and readiness use actual target radius, native reach, cooldown
   guide=previewAttackAimAtPoint(state,core.position)!;
   assert.equal(guide.status,"blocked");assert.match(attackAimText(guide),/护盾/);
   hero.alive=false;assert.equal(previewAttackAimAtPoint(state,null),null);
+});
+
+test("focus uses real native H/A current target only, preserving direct pursuit and rejecting stale or blocked targets",()=>{
+  for(const mode of ["hold","attackMove"] as const){
+    const {state,hero,creep}=fixture();
+    state.creeps=[creep];state.nextWaveAt=900;hero.position={x:1000,y:1000};
+    creep.position={x:1110,y:1000};creep.health=creep.maxHealth;hero.attackCooldown=0;
+    for(const h of state.heroes)if(h!==hero){h.position={x:3000,y:100};h.order={type:"idle"};}
+    for(const tower of state.towers)if(tower.team!==hero.team)tower.position={x:3000,y:100};
+    assert.equal(playerAttackFocus(state),null);
+    if(mode==="hold")assert.equal(holdPosition(state).ok,true);
+    else assert.equal(issueAttackMove(state,{x:1800,y:1000}).ok,true);
+    assert.equal(playerAttackFocus(state),null,"no target prediction before native acquisition");
+    stepGame(state,FIXED_STEP_SECONDS);
+    assert.ok(drainEvents(state).some(e=>e.type==="attack"&&e.sourceId===hero.id&&e.targetId===creep.id));
+    assert.equal(hero.order.targetId,creep.id);
+    const before=JSON.stringify(state),auto=automaticPlayerAttackTarget(state)!;
+    assert.equal(auto.target.id,creep.id);assert.equal(auto.mode,mode);assert.ok(auto.preview.inRange&&!auto.preview.blocked);
+    assert.equal(playerAttackFocus(state)?.target.id,creep.id);assert.equal(JSON.stringify(state),before);
+    const current={...creep.position};creep.position={x:2800,y:1000};
+    assert.equal(playerAttackFocus(state),null,"stale out-of-range auto order cannot focus");
+    creep.position=current;creep.alive=false;assert.equal(playerAttackFocus(state),null);
+    creep.alive=true;const enemyTeam=creep.team;creep.team=hero.team;assert.equal(playerAttackFocus(state),null);
+    creep.team=enemyTeam;hero.statuses=[{type:"stun",remaining:1,magnitude:1,sourceId:"controlled"}];assert.equal(playerAttackFocus(state),null);
+    hero.statuses=[];hero.alive=false;assert.equal(playerAttackFocus(state),null);
+    hero.alive=true;state.status="victory";assert.equal(playerAttackFocus(state),null);state.status="playing";
+    assert.equal(stopHero(state).ok,true);assert.equal(playerAttackFocus(state),null);
+    const core=state.cores.find(c=>c.team!==hero.team)!;core.position={x:1050,y:1000};
+    hero.order=mode==="hold"?{type:"hold",targetId:core.id}:{type:"attackMove",targetId:core.id,destination:{x:1800,y:1000}};
+    core.shielded=true;assert.equal(playerAttackFocus(state),null);
+    core.shielded=false;assert.equal(playerAttackFocus(state)?.target.id,core.id);
+    creep.position={x:2800,y:1000};assert.equal(issueAttack(state,creep.id).ok,true);
+    const direct=playerAttackFocus(state);assert.deepEqual(direct,{target:creep,mode:"attack"});assert.equal(automaticPlayerAttackTarget(state),null);
+    assert.equal(stopHero(state).ok,true);assert.equal(playerAttackFocus(state),null);
+  }
 });

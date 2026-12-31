@@ -885,6 +885,27 @@ export function directPlayerAttackTarget(state:GameState):TargetableEntity|null 
     !(entity.kind==="core"&&entity.shielded))??null;
 }
 
+/** The player's own temporary A/H target must already exist in the native
+ * order and still be a legal ordinary attack within the real range. No
+ * target search, prediction, visibility override or new order is involved. */
+export function automaticPlayerAttackTarget(state:GameState):{target:TargetableEntity;mode:"hold"|"attackMove";preview:PlayerAttackPreview}|null {
+  const player=state.heroes.find(hero=>hero.id===state.playerHeroId);
+  if(state.status!=="playing"||!player?.alive||(player.order.type!=="hold"&&player.order.type!=="attackMove")||!player.order.targetId)return null;
+  const target=[...state.heroes,...state.creeps,...state.towers,...state.cores].find(entity=>
+    entity.id===player.order.targetId&&entity.alive&&entity.team!==player.team);
+  if(!target)return null;
+  const preview=previewPlayerAttack(state,target.id);
+  if(!preview||preview.blocked||!preview.inRange)return null;
+  return {target,mode:player.order.type,preview};
+}
+
+/** Direct pursuit retains its original priority and may be outside range.
+ * A/H can focus only its already engaged native in-range target. */
+export function playerAttackFocus(state:GameState):{target:TargetableEntity;mode:"attack"|"hold"|"attackMove"}|null {
+  const direct=directPlayerAttackTarget(state);
+  return direct?{target:direct,mode:"attack"}:automaticPlayerAttackTarget(state);
+}
+
 /** Ground orders show their fixed destination; direct attack tracks the
  * actual live target. Neither segment predicts a future movement path. */
 export function minimapRoute(state:GameState,viewport:Viewport):{kind:"move"|"attackMove"|"attack";from:Vec2;to:Vec2}|null{
