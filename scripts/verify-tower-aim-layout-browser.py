@@ -80,7 +80,7 @@ def scenario(browser,url,size,smooth,baseline):
             assert geometry["aimStyle"]["pointer"]==geometry["dangerStyle"]["pointer"]=="none"
             assert all(geometry["hit"]),geometry["hit"]
             missed={c["id"] for c in geometry["controls"] if not c["hit"]}
-            assert missed==({"stop-command","ability-R"} if w==320 else set()),geometry["controls"]
+            assert missed==({"stop-command","ability-R"} if baseline and w==320 else set()),geometry["controls"]
             if baseline:
                 if 601<=w<=1200:assert geometry["dangerTextOverlap"]>100,geometry
                 else:assert geometry["intersection"]<1,geometry
