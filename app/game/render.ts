@@ -906,6 +906,22 @@ export function playerAttackFocus(state:GameState):{target:TargetableEntity;mode
   return direct?{target:direct,mode:"attack"}:automaticPlayerAttackTarget(state);
 }
 
+/** Always describes the currently committed native player order, not a
+ * pending aim or predicted action. A/H engagement uses the same legal
+ * current target as camera focus; no opponent details are exposed. */
+export function playerCommandReadout(state:GameState,focus=playerAttackFocus(state)):{order:HeroState["order"]["type"]|"dead"|"ended";phase:"order"|"engaged"|"unengaged";label:string} {
+  if(state.status!=="playing")return {order:"ended",phase:"order",label:"对局结束"};
+  const player=state.heroes.find(hero=>hero.id===state.playerHeroId);
+  if(!player?.alive)return {order:"dead",phase:"order",label:"阵亡"};
+  const order=player.order.type;
+  if(order==="hold"||order==="attackMove"){
+    const engaged=focus?.mode===order;
+    return {order,phase:engaged?"engaged":"unengaged",
+      label:order==="hold"?(engaged?"防守·交战":"原地防守"):(engaged?"攻击移动·交战":"攻击移动")};
+  }
+  return {order,phase:"order",label:order==="move"?"普通移动":order==="attack"?"锁定攻击":"待命"};
+}
+
 /** Ground orders show their fixed destination; direct attack tracks the
  * actual live target. Neither segment predicts a future movement path. */
 export function minimapRoute(state:GameState,viewport:Viewport):{kind:"move"|"attackMove"|"attack";from:Vec2;to:Vec2}|null{
