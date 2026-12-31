@@ -1902,3 +1902,11 @@ button {
 .menu-shell:has(.match-seed-panel) { overflow-y:auto; overflow-x:hidden; }
 .menu-shell:has(.match-seed-panel) .launch-screen { height:auto; min-height:100%; align-content:start; }
 @media (max-width:600px) { .match-seed-toggle { font-size:11px; padding:0 8px; } }
+
+/* Visible, inspected enemy's currently active native shield/stun only.
+   This passive row never intercepts the player's battlefield input. */
+.inspected-enemy-effects { display:flex; flex-wrap:wrap; gap:3px 4px; margin-top:5px; min-width:0; pointer-events:none; }
+.inspected-enemy-effect { display:block; max-width:100%; padding:2px 4px; border:1px solid rgba(255,255,255,.13); border-radius:4px; font-size:10px; line-height:1.25; white-space:nowrap; }
+.inspected-enemy-effect.shield { color:#b9e2ff; background:rgba(50,103,142,.18); }
+.inspected-enemy-effect.stun { color:#ffd0aa; background:rgba(149,85,39,.18); }
+@media (max-width:600px) { .inspected-enemy-effect { font-size:9px; padding:2px 3px; } }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {castAbility,createGameState,drainEvents,FIXED_STEP_SECONDS,issueMove,stepGame} from "../app/game/engine";
-import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "../app/game/player-effects";
+import {effectSeconds,effectShield,heroStunRemaining,heroEffectSummaries,playerEffectSummaries} from "../app/game/player-effects";
 
 function fixture(){
   const state=createGameState("guardian","player-effects");
@@ -76,4 +76,27 @@ test("multiple sources show actual total shield and latest duration, excluding i
   assert.equal(effects[1].count,2);assert.equal(effects[1].shield,23.75);assert.equal(effects[1].remaining,3.1);
   assert.equal(effectSeconds(.004),"0.1");assert.equal(effectSeconds(3.00000000001),"3.0");assert.equal(effectShield(.01),"<0.1");
   state.status="victory";assert.deepEqual(playerEffectSummaries(state),[]);
+});
+
+test("shared read-only hero status summary preserves local player selection and exact active enemy values",()=>{
+  const {state,player,enemy}=fixture();
+  player.statuses=[{type:"shield",remaining:2,magnitude:10,sourceId:player.id}];
+  enemy.statuses=[
+    {type:"shield",remaining:1.2,magnitude:100,sourceId:enemy.id},
+    {type:"shield",remaining:3.5,magnitude:37.75,sourceId:enemy.id},
+    {type:"shield",remaining:0,magnitude:99,sourceId:player.id},
+    {type:"shield",remaining:2,magnitude:0,sourceId:player.id},
+    {type:"stun",remaining:.4,magnitude:1,sourceId:player.id},
+    {type:"stun",remaining:1.2,magnitude:1,sourceId:player.id},
+  ];
+  const before=structuredClone(state);
+  const local=playerEffectSummaries(state),selected=heroEffectSummaries(state,enemy.id);
+  assert.equal(local.length,1);assert.equal(local[0].shield,10);
+  assert.deepEqual(local,heroEffectSummaries(state,player.id));
+  assert.deepEqual(selected.map(x=>[x.type,x.count,x.remaining,x.shield]),[["stun",2,1.2,null],["shield",2,3.5,137.75]]);
+  assert.equal(selected[0].remaining,heroStunRemaining(enemy));assert.deepEqual(state,before);
+  assert.deepEqual(heroEffectSummaries(state,"not-a-hero"),[]);
+  enemy.alive=false;assert.deepEqual(heroEffectSummaries(state,enemy.id),[]);
+  assert.deepEqual(playerEffectSummaries(state),local);
+  state.status="victory";assert.deepEqual(heroEffectSummaries(state,player.id),[]);
 });

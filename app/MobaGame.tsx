@@ -72,7 +72,7 @@ import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {nextWavePreview} from "./game/wave-preview";
 import {playerExperienceReadout} from "./player-experience";
-import {effectSeconds,effectShield,heroStunRemaining,playerEffectSummaries} from "./game/player-effects";
+import {effectSeconds,effectShield,heroStunRemaining,heroEffectSummaries,playerEffectSummaries,type PlayerEffectSummary} from "./game/player-effects";
 import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import {collectObservedHeroActions,observedHeroAction,pruneObservedHeroActions,type ObservedHeroAction} from "./game/observed-actions";
 import type {
@@ -285,6 +285,7 @@ interface TargetInspection {
   source:PlayerInspectionSelection["source"];preview:PlayerAttackPreview;towerThreat:PlayerTowerThreat|null;
   ability?:PlayerInspectionSelection["ability"];
   observedAction?:ObservedHeroAction|null;
+  visibleEffects?:PlayerEffectSummary[];
   automaticAttack?:AutomaticAttackContext|null;
 }
 
@@ -308,7 +309,13 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null,act
   const {target,source,ability}=selected;
   const preview=previewPlayerAttack(state,target.id);if(!preview)return null;
   const name=target.kind==="hero"?`${shortTargetName(target)} · ${HERO_CLASSES[target.heroClass].name} Lv.${target.level}`:shortTargetName(target);
+  // The underlying target panel may follow an offscreen attack order;
+  // transient enemy status is only read for an actually visible hero.
+  const visibleEffects=target.kind==="hero"&&target.statuses.some(effect=>effect.remaining>0&&
+    (effect.type==="stun"||(effect.type==="shield"&&effect.magnitude>0)))&&visible(target.position)
+    ?heroEffectSummaries(state,target.id).filter(effect=>effect.type==="stun"||effect.type==="shield"):[];
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
+    ...(visibleEffects.length?{visibleEffects}:{}),
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
     source,ability,preview,towerThreat:target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null,
     ...(target.kind==="hero"&&source!=="ability"?{observedAction:observedHeroAction(actions,target.id,state,visible)}:{}),
@@ -352,6 +359,13 @@ function TargetInspectionPanel({info,paused,lockedAttack,showAutomatic}:{info:Ta
     </div>}
     <div className="status-bar inspection-health"><span style={{width:`${percent(info.health,info.maxHealth)}%`}}/><b>{Math.ceil(info.health)} / {Math.round(info.maxHealth)}</b></div>
     <div className="inspection-stats"><span>护甲 {info.armor.toFixed(1)}</span>{info.attack!==null&&<span>攻击 {Math.round(info.attack)}</span>}{!skill&&<span>你的普攻 ≈ {view.damage.toFixed(1)}</span>}</div>
+    {!!info.visibleEffects?.length&&<div className="inspected-enemy-effects" data-testid="inspected-enemy-effects" role="group" aria-label="当前画面内敌方英雄状态">
+      {info.visibleEffects.map(effect=><span key={effect.type} className={`inspected-enemy-effect ${effect.type}`}
+        data-testid={`inspected-enemy-effect-${effect.type}`} data-count={effect.count} data-remaining={effect.remaining} data-shield={effect.shield??undefined}
+        aria-label={`${effect.label}${effect.shield!==null?`总剩余 ${effectShield(effect.shield)}`:""}，${effect.count>1?`${effect.count} 个效果，最长剩余`:"剩余"} ${effectSeconds(effect.remaining)} 游戏秒`}>
+        {effect.label}{effect.shield!==null?` ${effectShield(effect.shield)}`:""}{effect.count>1?` ×${effect.count}`:""} · {effectSeconds(effect.remaining)}s
+      </span>)}
+    </div>}
     {skill?<div className="inspection-range">施法距离 {Math.ceil(skill.distance)} / {Math.round(skill.preview.range)}</div>:
       <div className="inspection-range">距离 {Math.ceil(view.edgeDistance)} / 射程 {Math.round(view.range)} · {view.inRange?"已在射程内":"需要接近"}</div>}
     {info.observedAction&&<div className="inspection-observed-action" data-testid="observed-enemy-action"

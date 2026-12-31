@@ -20,9 +20,9 @@ export function heroStunRemaining(hero: HeroState): number {
     status.type==="stun"&&status.remaining>0?Math.max(remaining,status.remaining):remaining,0);
 }
 
-/** Read actual active player effects; never infer a buff from a cast or timer. */
-export function playerEffectSummaries(state:GameState):PlayerEffectSummary[] {
-  const hero=state.heroes.find(unit=>unit.id===state.playerHeroId);
+/** Read actual active effects for a chosen hero; callers enforce visibility. */
+export function heroEffectSummaries(state:GameState,heroId:HeroState["id"]):PlayerEffectSummary[] {
+  const hero=state.heroes.find(unit=>unit.id===heroId);
   if(!hero?.alive||state.status!=="playing")return [];
   return STATUS_ORDER.flatMap(type=>{
     const active=hero.statuses.filter(status=>status.type===type&&status.remaining>0&&
@@ -32,6 +32,11 @@ export function playerEffectSummaries(state:GameState):PlayerEffectSummary[] {
       count:active.length,shield:type==="shield"?active.reduce((total,status)=>total+status.magnitude,0):null,
       harmful:type==="stun"||type==="slow"}];
   });
+}
+
+/** Preserve the existing local-player-only status readout. */
+export function playerEffectSummaries(state:GameState):PlayerEffectSummary[] {
+  return heroEffectSummaries(state,state.playerHeroId);
 }
 
 export function effectSeconds(remaining:number):string {
