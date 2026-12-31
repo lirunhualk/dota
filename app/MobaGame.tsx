@@ -47,6 +47,8 @@ import {
   abilityPointerTarget,
   clampCamera,
   directPlayerAttackTarget,
+  automaticPlayerAttackTarget,
+  playerAttackFocus,
   attackAimText,
   previewAttackAimAtPoint,
   previewAbilityAtPoint,
@@ -269,14 +271,10 @@ function currentLockedAttack(state:GameState):LockedAttackContext|null{
 /** A/H may have a real temporary native attack target while inspecting
  * a different visible enemy. Never call this a direct lock or pursuit. */
 function currentAutomaticAttack(state:GameState,hoverId:string,visible:(point:Vec2)=>boolean):AutomaticAttackContext|null{
-  const hero=getPlayer(state);
-  if(!hero?.alive||state.status!=="playing"||(hero.order.type!=="hold"&&hero.order.type!=="attackMove")||
-     !hero.order.targetId||hero.order.targetId===hoverId)return null;
-  const target=[...state.heroes,...state.creeps,...state.towers,...state.cores].find(e=>e.id===hero.order.targetId);
-  if(!target||!target.alive||target.team===hero.team)return null;
-  const view=previewPlayerAttack(state,target.id);
-  if(!view||view.blocked||!view.inRange||!visible(target.position))return null;
-  return {id:target.id,name:shortTargetName(target),mode:hero.order.type,status:view.cooldown>0?"cooldown":"ready"};
+  const engagement=automaticPlayerAttackTarget(state);
+  if(!engagement||engagement.target.id===hoverId||!visible(engagement.target.position))return null;
+  const {target,mode,preview}=engagement;
+  return {id:target.id,name:shortTargetName(target),mode,status:preview.cooldown>0?"cooldown":"ready"};
 }
 
 interface TargetInspection {
@@ -949,12 +947,12 @@ export function MobaGame() {
     if(commit)recenterPlayer();
   };
 
-  // Reuse native F semantics for a single pointer/touch camera jump.
-  // Only an existing legal direct attack target is eligible, never a
-  // temporary hover, attack-move target, or new attack command.
+  // Focus an existing legal direct order or the player's own currently
+  // engaged A/H target. Neither a hover nor a predicted target is eligible.
   const focusAttackTarget=useCallback(()=>{
-    const state=stateRef.current,target=state?directPlayerAttackTarget(state):null;
-    if(!target){notify("没有可定位的直接攻击目标");return;}
+    const state=stateRef.current,focus=state?playerAttackFocus(state):null;
+    if(!focus){notify("没有可定位的当前攻击目标");return;}
+    const {target}=focus;
     cancelBattleTouch();middleDragRef.current=null;
     keysRef.current.delete(" ");minimapDragRef.current=false;
     if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
@@ -2003,7 +2001,8 @@ export function MobaGame() {
   // stop, retarget, death or an invalidated target immediately retires it.
   // Without a hover the existing inspection already names the order target.
   const lockedAttack=aiming===null&&inspection?.source==="hover"?currentLockedAttack(state):null;
-  const hasDirectAttackTarget=directPlayerAttackTarget(state)!==null;
+  const attackFocus=playerAttackFocus(state);
+  const focusAutomatic=attackFocus!==null&&attackFocus.mode!=="attack";
   const shopStatus=shopOpen?previewPlayerShop(state):null;
   const upcomingWave=nextWavePreview(state);
 
@@ -2111,9 +2110,9 @@ export function MobaGame() {
             type="button"
             className="icon-button"
             data-testid="focus-attack-target"
-            aria-label="镜头定位当前直接攻击目标"
-            title="定位当前直接攻击目标；键盘 F，不改变指令"
-            disabled={!hasDirectAttackTarget}
+            aria-label={focusAutomatic?"镜头定位当前自动攻击目标":"镜头定位当前直接攻击目标"}
+            title={focusAutomatic?"定位自己当前实际交战的自动攻击目标；键盘 F，不改变指令":"定位当前直接攻击目标；键盘 F，不改变指令"}
+            disabled={!attackFocus}
             onClick={(event)=>{focusAttackTarget();restoreFocusAfterPointerControl(event);}}
           >目标</button>
           <button
@@ -2605,7 +2604,7 @@ export function MobaGame() {
                   <b>移动与攻击</b>
                   <span>
                     右键地面或小地图纯移动；战场右键敌方单位锁定攻击；M 后左键强制移动（包括敌人旁边的地面），右键/Esc 取消，M 后小地图左键也只移动英雄。小地图左键点击或按住拖拽实时移动镜头，青色圆圈表示移动目的地，橙色菱形表示攻击移动目的地。A 后左键地面或小地图沿途自动攻击，遇敌停止交战，之后继续前进；S
-                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格或顶部“回中”回到英雄，按住空格或单指按住“回中”持续跟随，松开恢复自由镜头；小地图可取消跟随并移动镜头。F 或点击顶部“目标”跳到当前直接攻击目标（小地图红色方框），不改变英雄指令；空格或“回中”回到英雄。鼠标触边/方向键自由滚屏，也可在战场按住鼠标中键，或未瞄准时单指拖动战场移动镜头，松开即结束，不改变英雄指令。锁定鼠标时光标不会离开游戏，Esc 释放。
+                    停止（不自动攻击）；H 原地防守，只攻击射程内敌人，不追击；空格或顶部“回中”回到英雄，按住空格或单指按住“回中”持续跟随，松开恢复自由镜头；小地图可取消跟随并移动镜头。F 或点击顶部“目标”跳到当前直接攻击目标（小地图红色方框），或 A/H 此刻真实射程内交战目标，不改变英雄指令；空格或“回中”回到英雄。鼠标触边/方向键自由滚屏，也可在战场按住鼠标中键，或未瞄准时单指拖动战场移动镜头，松开即结束，不改变英雄指令。锁定鼠标时光标不会离开游戏，Esc 释放。
                   </span>
                 </div>
                 <div className="help-card">
