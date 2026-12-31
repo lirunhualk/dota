@@ -1629,8 +1629,9 @@ button {
 .inspection-health { height:16px;margin-bottom:6px; }
 /* Friendly inspection shares the read-only, pointer-transparent inspection
    footprint, but uses a friendly rather than hostile border and heading. */
-.target-inspection.friendly-tower-inspection { border-color:rgba(99,211,155,.52); }
-.friendly-tower-inspection .inspection-heading span { color:#a9dfb9; }
+.target-inspection.friendly-tower-inspection,.target-inspection.friendly-hero-inspection { border-color:rgba(99,211,155,.52); }
+.friendly-tower-inspection .inspection-heading span,.friendly-hero-inspection .inspection-heading span { color:#a9dfb9; }
+.friendly-hero-inspection .inspection-health>span { background:#63d39b; }
 .friendly-tower-lock { color:#b9dfc7; margin-top:5px; overflow-wrap:anywhere; }
 
 .inspection-health>span { background:#c5614c; }

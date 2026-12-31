@@ -1208,6 +1208,35 @@ export function visibleFriendlyTowerInspection(state:GameState,point:Vec2|null,a
     baseRange:tower.attackRange,lockedTarget:target??null};
 }
 
+export interface FriendlyHeroInspection {
+  id:string;
+  name:string;
+  heroClass:HeroState["heroClass"];
+  level:number;
+  health:number;
+  maxHealth:number;
+}
+
+/** Read only a currently visible, living friendly non-player hero under
+ * the unarmed pointer. Existing enemy/attack and friendly tower panels win.
+ * Do not expose other combat state, AI orders or any offscreen information. */
+export function visibleFriendlyHeroInspection(state:GameState,point:Vec2|null,aim:AimMode|null,
+  visible:(point:Vec2)=>boolean):FriendlyHeroInspection|null{
+  const hero=state.heroes.find(h=>h.id===state.playerHeroId);
+  if(!hero?.alive||state.status!=="playing"||aim!==null||!point||
+    playerInspectionSelection(state,point,aim)||visibleFriendlyTowerInspection(state,point,aim,visible))return null;
+  let ally:HeroState|undefined;
+  let nearest=Infinity;
+  for(const candidate of state.heroes){
+    if(!candidate.alive||candidate.id===hero.id||candidate.team!==hero.team)continue;
+    const distance=Math.hypot(candidate.position.x-point.x,candidate.position.y-point.y);
+    if(distance<=candidate.radius+32&&distance<nearest&&visible(candidate.position)){
+      ally=candidate;nearest=distance;
+    }
+  }
+  return ally?{id:ally.id,name:ally.name,heroClass:ally.heroClass,level:ally.level,health:ally.health,maxHealth:ally.stats.maxHealth}:null;
+}
+
 /** The explicit pure-ground move cursor previews exactly the native
  * destination clamp, not an enemy selection halo or a new movement rule. */
 export function previewMoveAim(state:GameState,point:Vec2|null):Vec2|null{
