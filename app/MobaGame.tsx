@@ -1233,7 +1233,17 @@ export function MobaGame() {
       clear();pressedTarget=null;
     };
     const onVisibility=()=>{if(document.visibilityState!=="visible")release();};
-    const onOtherTouch=(event:PointerEvent)=>{if(event.isTrusted&&event.pointerType==="touch"&&!event.isPrimary)cancelBattleTouch();};
+    const onOtherTouch=(event:PointerEvent)=>{
+      if(!event.isTrusted||event.pointerType!=="touch"||event.isPrimary)return;
+      cancelBattleTouch();
+      // A second real finger anywhere cancels the active minimap gesture.
+      // Retain capture until its original release/cancel so neither a pan
+      // nor a pending A/M order can replay when the first finger lifts.
+      if(minimapTouchPointerRef.current!==null){
+        minimapDragRef.current=false;
+        minimapGestureRef.current="cancelled";
+      }
+    };
     document.addEventListener("pointerdown",onOtherTouch,true);
     document.addEventListener("pointerlockchange",onLockChange);
     document.addEventListener("pointerlockerror",onLockError);

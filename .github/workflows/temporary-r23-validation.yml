@@ -1,4 +1,4 @@
-name: R95 exact parent trusted cross-target multitouch
+name: R95 exact candidate targeted trusted cross-target multitouch
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
+          ref: '5d90b3c5cdeb5c4a17ed517466190be89d89a749'
           persist-credentials: false
           fetch-depth: 19
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
-          test "$(git rev-parse HEAD^{tree})" = 'c577c51dcd56bb08296992d26514e546b7d5e0da'
-          test "$(git rev-parse HEAD^)" = 'f37a8d19ded85868ffde7d2814c433dda2c04802'
+          test "$(git rev-parse HEAD)" = '5d90b3c5cdeb5c4a17ed517466190be89d89a749'
+          test "$(git rev-parse HEAD^{tree})" = '4a9602cbc1a8976b688793ced7d9e1aaf647ff49'
+          test "$(git rev-parse HEAD^)" = '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -113,8 +113,14 @@ jobs:
                           drift=dist(held['camera'],dual['camera']);changed=end['order']!=before['order'];pending=banner.count()!=0
                           if mode!='camera':assert dist(end['camera'],before['camera'])<2,(mode,same,before,end)
                           if same or not baseline:
-                              assert not changed and drift<2,(mode,same,drift,changed,ev)
+                              assert all(x['order']==before['order'] for x in (down,dual,held,release,end)) and not changed and drift<2 and dist(release['camera'],dual['camera'])<2 and dist(end['camera'],dual['camera'])<2,(mode,same,drift,changed,ev)
                               if mode!='camera':assert pending
+                          else:
+                              if mode=='camera':assert not changed and 800<drift<900,(drift,ev)
+                              else:
+                                  assert changed and release['order']==end['order'] and not pending,(mode,ev)
+                                  assert end['order']['type']==('attackMove' if mode=='attackMove' else 'move') and not end['order'].get('targetId')
+                                  d=end['order']['destination'];assert abs(d['x']-3200*.67)<40 and abs(d['y']-2200*.65)<40
                           cases.append({'mode':mode,'secondOnMap':same,'before':before['order'],'after':end['order'],'cameraDrift':drift,'pending':pending,'trusted':ev})
                   # Ordinary single-finger behavior must remain, including A/M release-only and normal drag.
                   for mode in ('attackMove','moveTarget','camera'):
@@ -228,7 +234,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 360s python -u "$RUNNER_TEMP/r95-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 360s python -u "$RUNNER_TEMP/r95-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -236,14 +242,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
+          ref: '5d90b3c5cdeb5c4a17ed517466190be89d89a749'
           persist-credentials: false
           fetch-depth: 19
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
-          test "$(git rev-parse HEAD^{tree})" = 'c577c51dcd56bb08296992d26514e546b7d5e0da'
-          test "$(git rev-parse HEAD^)" = 'f37a8d19ded85868ffde7d2814c433dda2c04802'
+          test "$(git rev-parse HEAD)" = '5d90b3c5cdeb5c4a17ed517466190be89d89a749'
+          test "$(git rev-parse HEAD^{tree})" = '4a9602cbc1a8976b688793ced7d9e1aaf647ff49'
+          test "$(git rev-parse HEAD^)" = '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -336,8 +342,14 @@ jobs:
                           drift=dist(held['camera'],dual['camera']);changed=end['order']!=before['order'];pending=banner.count()!=0
                           if mode!='camera':assert dist(end['camera'],before['camera'])<2,(mode,same,before,end)
                           if same or not baseline:
-                              assert not changed and drift<2,(mode,same,drift,changed,ev)
+                              assert all(x['order']==before['order'] for x in (down,dual,held,release,end)) and not changed and drift<2 and dist(release['camera'],dual['camera'])<2 and dist(end['camera'],dual['camera'])<2,(mode,same,drift,changed,ev)
                               if mode!='camera':assert pending
+                          else:
+                              if mode=='camera':assert not changed and 800<drift<900,(drift,ev)
+                              else:
+                                  assert changed and release['order']==end['order'] and not pending,(mode,ev)
+                                  assert end['order']['type']==('attackMove' if mode=='attackMove' else 'move') and not end['order'].get('targetId')
+                                  d=end['order']['destination'];assert abs(d['x']-3200*.67)<40 and abs(d['y']-2200*.65)<40
                           cases.append({'mode':mode,'secondOnMap':same,'before':before['order'],'after':end['order'],'cameraDrift':drift,'pending':pending,'trusted':ev})
                   # Ordinary single-finger behavior must remain, including A/M release-only and normal drag.
                   for mode in ('attackMove','moveTarget','camera'):
@@ -451,4 +463,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 360s python -u "$RUNNER_TEMP/r95-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 360s python -u "$RUNNER_TEMP/r95-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
