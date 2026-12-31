@@ -2574,6 +2574,16 @@ export function MobaGame() {
                   返回游戏 Esc
                 </button>
               </div>
+              {state.status==="playing"&&<div className="help-match-control">
+                <button type="button" className="secondary-button" data-testid="help-match-pause"
+                  aria-pressed={paused} aria-describedby="help-match-state"
+                  onClick={()=>setPaused(value=>!value)}>
+                  {paused?"继续比赛":"暂停比赛"}
+                </button>
+                <p id="help-match-state" role="status">
+                  {paused?"比赛已暂停，返回战场仍保持暂停。":"比赛仍在继续，可暂停后慢慢查看说明。"}
+                </p>
+              </div>}
               {state.status==="playing"&&<div className="match-exit-controls">
                 <button type="button" className="secondary-button" ref={exitRequestRef} data-testid="match-exit-request"
                   aria-expanded={exitConfirm} aria-controls={exitConfirm?"match-exit-warning":undefined}
