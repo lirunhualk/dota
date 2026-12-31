@@ -72,7 +72,11 @@ def scenario(b,url,w,h,mode,baseline,smooth):
                 assert g["x"]>=0 and g["y"]>=0 and g["x"]+g["w"]<=ww+1 and g["bottom"]<=g["panelBottom"]+.5 and g["bottom"]<=hh+1 and g["scroll"]<=g["client"]+1 and g["hit"] and g["font"]>=10,g
                 for o in [a,m,hold,stop,*[p.get_by_test_id("ability-"+k) for k in "QWER"]]:
                     assert o.evaluate("e=>{const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!t&&(t===e||e.contains(t))}")
-                extra_geometry.append({"viewport":[ww,hh],**g})
+                adjacent=hero.evaluate("""e=>{const panel=e.getBoundingClientRect(),sel=['.hero-name','.hero-name-text','.hero-attack-cycle','.status-bar:not(.mana)','.status-bar.mana','.stat-line','.gold-line','.player-command-status'];return sel.map(k=>{const n=e.querySelector(k),r=n.getBoundingClientRect(),c=getComputedStyle(n);return {selector:k,top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height,panelTop:panel.top,panelBottom:panel.bottom,panelLeft:panel.left,panelRight:panel.right,visible:c.display!=='none'&&c.visibility!=='hidden'&&r.width>0&&r.height>0,scroll:n.scrollWidth,client:n.clientWidth}})}""")
+                assert all(v["visible"] and v["top"]>=v["panelTop"]-.5 and v["bottom"]<=v["panelBottom"]+.5 and v["left"]>=v["panelLeft"]-.5 and v["right"]<=v["panelRight"]+.5 and v["scroll"]<=v["client"]+1 for v in adjacent),adjacent
+                rows=[adjacent[i] for i in [0,3,4,5,6,7]]
+                assert all(x["bottom"]<=y["top"]+.5 for x,y in zip(rows,rows[1:])),rows
+                extra_geometry.append({"viewport":[ww,hh],**g,"adjacent":adjacent})
             print(json.dumps({"R83_EXTRA_GEOMETRY":extra_geometry,"smooth":smooth},ensure_ascii=False),flush=True)
             p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(140);check(mode,"engaged")
         q.tap();expect(banner).to_have_count(0)
