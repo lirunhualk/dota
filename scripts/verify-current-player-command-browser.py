@@ -65,12 +65,16 @@ def scenario(b,url,w,h,mode,baseline,smooth):
                 assert o.evaluate("e=>{const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!t&&(t===e||e.contains(t))}")
         if not baseline and w==1368 and mode=="hold":
             extra_geometry=[]
-            for ww,hh in [(684,768),(760,700),(900,700),(1368,500),(1024,500)]:
+            for ww,hh in [(684,768),(760,700),(900,700),(1368,500),(1024,500),(1368,650),(1024,650)]:
                 p.set_viewport_size({"width":ww,"height":hh});p.wait_for_timeout(140)
                 check(mode,"engaged")
                 g=cue.evaluate("""e=>{const r=e.getBoundingClientRect(),h=e.closest('.hero-status').getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,panelBottom:h.bottom,scroll:e.scrollWidth,client:e.clientWidth,hit:!!t&&(t===e||e.contains(t)),font:parseFloat(getComputedStyle(e.querySelector('strong')).fontSize)}}""")
+                panels=p.locator(".hud-bottom>.hud-panel").evaluate_all("""es=>es.map(e=>{const r=e.getBoundingClientRect();return {name:e.className,top:r.top,bottom:r.bottom,left:r.left,right:r.right,height:r.height}})""")
+                print(json.dumps({"R83_VIEWPORT_GEOMETRY":[ww,hh],"smooth":smooth,"cue":g,"panels":panels},ensure_ascii=False),flush=True)
                 assert g["x"]>=0 and g["y"]>=0 and g["x"]+g["w"]<=ww+1 and g["bottom"]<=g["panelBottom"]+.5 and g["bottom"]<=hh+1 and g["scroll"]<=g["client"]+1 and g["hit"] and g["font"]>=10,g
-                for o in [a,m,hold,stop,*[p.get_by_test_id("ability-"+k) for k in "QWER"]]:
+                assert len(panels)==3 and all(v["top"]>=0 and v["bottom"]<=hh+1 and v["left"]>=0 and v["right"]<=ww+1 and v["height"]>0 for v in panels),panels
+                for o in [a,m,hold,stop,p.get_by_test_id("player-experience"),p.get_by_test_id("shop-toggle"),*[p.get_by_test_id("ability-"+k) for k in "QWER"]]:
+                    bb=o.bounding_box();assert bb and bb["x"]>=0 and bb["y"]>=0 and bb["x"]+bb["width"]<=ww+1 and bb["y"]+bb["height"]<=hh+1,bb
                     assert o.evaluate("e=>{const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!t&&(t===e||e.contains(t))}")
                 adjacent=hero.evaluate("""e=>{const panel=e.getBoundingClientRect(),sel=['.hero-name','.hero-name-text','.hero-attack-cycle','.status-bar:not(.mana)','.status-bar.mana','.stat-line','.gold-line','.player-command-status'];return sel.map(k=>{const n=e.querySelector(k),r=n.getBoundingClientRect(),c=getComputedStyle(n);return {selector:k,top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height,panelTop:panel.top,panelBottom:panel.bottom,panelLeft:panel.left,panelRight:panel.right,visible:c.display!=='none'&&c.visibility!=='hidden'&&r.width>0&&r.height>0,scroll:n.scrollWidth,client:n.clientWidth}})}""")
                 assert all(v["visible"] and v["top"]>=v["panelTop"]-.5 and v["bottom"]<=v["panelBottom"]+.5 and v["left"]>=v["panelLeft"]-.5 and v["right"]<=v["panelRight"]+.5 and v["scroll"]<=v["client"]+1 for v in adjacent),adjacent

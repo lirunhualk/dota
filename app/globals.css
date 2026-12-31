@@ -1936,6 +1936,20 @@ button {
   .hero-status .stat-line,
   .hero-status .gold-line { margin-top:1px; }
 }
+/* The fixed-height short desktop HUD also needs a bounded row above
+   960px; otherwise the new line expands the implicit min-content row.
+   Use the existing compact action layout and reclaim only vertical gaps. */
+@media (min-width:961px) and (max-height:700px) {
+  .hud-bottom { grid-template-rows:minmax(0,1fr); }
+  .hud-bottom>.hud-panel { min-height:0; }
+  .hero-status { padding-block:8px; }
+  .hero-status .hero-name { margin-bottom:3px; }
+  .hero-status .status-bar { margin-bottom:2px; }
+  .hero-status .stat-line { margin-top:3px; }
+  .hero-status .gold-line { margin-top:4px; }
+  .player-command-status { margin-top:1px; }
+  .action-panel { padding-block:6px; grid-template-rows:68px 33px; gap:4px; }
+}
 @media(max-width:600px) { .player-command-status > span { display:none; } }
 
 /* Optional one-match seed entry is collapsed beside the existing start
