@@ -133,7 +133,25 @@ def scenario(browser,mouse,url,size,smooth,baseline,mode):
         else:click_xy(*screen(enemy["position"]),button="right")
         p.wait_for_timeout(130);assert snap()["order"]=={"type":"attack","targetId":ENEMY}
         inspect(a["position"]);expect(enemyPanel).to_have_attribute("data-target-id",ENEMY);expect(enemyPanel).to_have_attribute("data-source","order");expect(allyPanel).to_have_count(0)
-        control(p.get_by_test_id("stop-command"));assert snap()["order"]=={"type":"idle"}
+        stop=p.get_by_test_id("stop-command")
+        observe_stop=locked and smooth and w==390
+        if observe_stop:
+            # Read-only event observation for the intermittently failed
+            # actual 390px locked Stop gate. Do not wait for a successful
+            # result or retry the native click; keep the immediate assertion.
+            p.evaluate(r"""()=>{window.r91StopEvents=[];for(const n of ['mousedown','mouseup','click'])window.addEventListener(n,e=>{
+              const v=document.querySelector('[data-testid=virtual-cursor]'),canvas=document.querySelector('[data-testid=battle-canvas]');
+              const cursor=v?.style.transform??null,match=/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(cursor??'');
+              const r=canvas.getBoundingClientRect(),hit=match?document.elementFromPoint(r.x+Number(match[1]),r.y+Number(match[2])):null;
+              window.r91StopEvents.push({type:n,now:performance.now(),trusted:e.isTrusted,target:e.target?.closest?.('button,canvas')?.dataset?.testid??e.target?.tagName,hit:hit?.closest?.('button,canvas')?.dataset?.testid??hit?.tagName,cursor,locked:!!document.pointerLockElement,button:e.button,clientX:e.clientX,clientY:e.clientY})
+            },true)}""")
+        control(stop)
+        immediate=snap()
+        if observe_stop:
+            observed=immediate["order"]=={"type":"idle"}
+            if not observed:p.wait_for_timeout(250) # diagnostic after the original failed measurement only
+            print(json.dumps({"R91_STOP_OBSERVATION":True,"baseline":baseline,"smooth":smooth,"button":stop.bounding_box(),"immediateOrder":immediate["order"],"immediateCursor":immediate["cursor"],"laterOrder":snap()["order"],"events":p.evaluate("window.r91StopEvents")},ensure_ascii=False),flush=True)
+        assert immediate["order"]=={"type":"idle"}
         inspect(a["position"]);read_ally(792.1416666666709,1020,1)
         # A pending real aim never exposes the friendly inspection or
         # replaces the original skill/move destination.
