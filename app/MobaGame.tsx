@@ -67,7 +67,7 @@ import { cameraForFrame, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeSc
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
 import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/damage-popups";
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
-import {isAbilityAim,panelShortcutCloses,shouldCancelPlayerAim} from "./game/player-input";
+import {isAbilityAim,panelShortcutCloses,shouldCancelPlayerAim,shouldIgnoreBattleShortcut} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {nextWavePreview} from "./game/wave-preview";
@@ -1352,13 +1352,16 @@ export function MobaGame() {
       // Finished matches belong to the result dialog and browser-native
       // keyboard navigation, not battlefield shortcuts.
       if(stateRef.current?.status!=="playing")return;
+      const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+      // Browser, system and IME chords are not new battlefield orders.
+      // Escape remains the existing cancellation/native lock-release path.
+      if(shouldIgnoreBattleShortcut(key,event))return;
       if (event.repeat && !event.key.startsWith("Arrow")) {
         // Repeated Space is not a new toggle or command, but prevent native
         // page scrolling while the gameplay key is still held.
         if(event.key===" "&&pressedKeys.has(" "))event.preventDefault();
         return;
       }
-      const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
       if(key==="Escape"){cancelBattleTouch();pressedKeys.delete(" ");middleDragRef.current=null;minimapDragRef.current=false;if(minimapGestureRef.current)minimapGestureRef.current="cancelled";}
       if(key==="Escape"&&helpOpen&&exitConfirm){
         event.preventDefault();
@@ -1394,7 +1397,6 @@ export function MobaGame() {
         );
       if (isInteractive && key !== "Escape") return;
       if ((shopOpen || helpOpen || scoreboardOpen) && key !== "Escape") return;
-      if((key==="F"||key==="M")&&(event.ctrlKey||event.altKey||event.metaKey||event.isComposing))return;
       if (
         ["Q", "W", "E", "R", "A", "M", "B", "P", "S", "H", "T", "F", " ", "Escape"].includes(key) ||
         key.startsWith("Arrow")
