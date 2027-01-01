@@ -800,6 +800,21 @@ const drawIntent = (
   }
 };
 
+/** While the player's H order is committed, show the same body-to-target
+ * edge reach as the ground A guide. Actual target radius/readiness and native
+ * attack selection remain authoritative; this is not a predicted hit. */
+function drawHoldRange(context:CanvasRenderingContext2D,state:GameState,camera:Camera,viewport:Viewport,intent:RenderIntent):void{
+  if(intent.aiming||state.status!=="playing")return;
+  const player=state.heroes.find(hero=>hero.id===state.playerHeroId);
+  if(!player?.alive||player.order.type!=="hold")return;
+  const radius=player.stats.attackRange+player.radius;
+  if(!visible(player.position,radius+2,camera,viewport))return;
+  const screen=worldToScreen(player.position,camera,viewport);
+  context.save();context.strokeStyle="rgba(134,227,207,.88)";context.lineWidth=1.5;
+  context.setLineDash([6,6]);context.beginPath();context.arc(screen.x,screen.y,radius,0,Math.PI*2);
+  context.stroke();context.restore();
+}
+
 /** One passive ring on selected enemy towers, or on towers whose current
  * hit radius contains the player's center. No ring for a dead or ally tower. */
 function drawTowerDanger(context:CanvasRenderingContext2D,state:GameState,camera:Camera,viewport:Viewport,intent:RenderIntent):void{
@@ -833,6 +848,7 @@ export const renderBattle = (
 ) => {
   context.clearRect(0, 0, viewport.width, viewport.height);
   drawTerrain(context, camera, viewport);
+  drawHoldRange(context,state,camera,viewport,intent);
   drawTowerDanger(context,state,camera,viewport,intent);
   for (const core of state.cores) drawCore(context, core, camera, viewport);
   for (const tower of state.towers)
