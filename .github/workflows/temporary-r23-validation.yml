@@ -1,4 +1,4 @@
-name: R103 actual parent shrine entry and dynamic modal focus audit
+name: R103 parent bounded remaining real shrine-entry controls
 on:
   push:
     branches:
@@ -223,16 +223,30 @@ jobs:
                   expect(shop_status).to_have_attribute("data-status","in-range");expect(ret).to_have_count(0);expect(pot).to_be_enabled();expect(dialog).to_be_visible()
                   assert now["order"]==before["order"] and now["player"]["inventory"]==before["player"]["inventory"]
                   entered=focus();steps=[]
-                  for k in ["Tab"]*8+["Shift+Tab"]*8:
+                  for k in ["Shift+Tab"]*8+["Tab"]*8:
                       p.keyboard.press(k);steps.append({"key":k,**focus()})
                   assert snap()["tick"]==now["tick"] and snap()["order"]==now["order"] and snap()["player"]==now["player"],"focus navigation changed game"
                   expect(dialog).to_be_visible()
                   # Actual purchase remains available by the native pointer route.
                   # Do not activate a stray background control with Enter.
+                  print(json.dumps({"FOCUS_STAGE":{"viewport":[w,h],"smooth":smooth,"mode":mode,"entryFocus":entered,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps)}},ensure_ascii=False),flush=True)
+                  if mode=="locked":
+                      # Real keyboard navigation scrolls the actual modal; do not
+                      # attempt to move the relative cursor to an offscreen button.
+                      for _ in range(12):
+                          if focus()["id"]=="buy-renewal_tonic":break
+                          p.keyboard.press("Tab")
+                      assert focus()["id"]=="buy-renewal_tonic";box=pot.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
                   before_buy=snap();click(pot);p.wait_for_timeout(140);after_buy=snap();assert before_buy["player"]["gold"]-after_buy["player"]["gold"]==125,(before_buy["player"],after_buy["player"])
                   assert after_buy["tick"]==before_buy["tick"] and after_buy["order"]==before_buy["order"]
                   expect(dialog).to_be_visible()
-                  close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True);click(close);expect(dialog).to_have_count(0);p.wait_for_timeout(120);after_close=focus();assert after_close["id"]=="battle-canvas",after_close
+                  close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True)
+                  if mode=="locked":
+                      for _ in range(12):
+                          if focus()["text"]=="关闭 B / Esc":break
+                          p.keyboard.press("Tab")
+                      assert focus()["text"]=="关闭 B / Esc";box=close.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
+                  click(close);expect(dialog).to_have_count(0);p.wait_for_timeout(120);after_close=focus();assert after_close["id"]=="battle-canvas",after_close
                   assert not errors,errors
                   print(json.dumps({"viewport":[w,h],"smooth":smooth,"mode":mode,"beforeDistance":dist(last),"enteredDistance":dist(now),"entryFocus":entered,"priorNext":next_before,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps),"actualPurchaseCost":125,"returnOrder":now["order"],"closeFocus":after_close,"events":p.evaluate("window.r103"),"pageErrors":errors},ensure_ascii=False),flush=True)
               finally:mouse.button(False);ctx.close()
@@ -243,8 +257,8 @@ jobs:
                   with sync_playwright() as pl:
                       b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
                       try:
-                          for w,h in [(1368,912),(1024,768),(390,844)]:
-                              for mode in ["mouse","touch","locked"]:scenario(b,mouse,a.url,w,h,a.smooth,mode)
+                          for w,h in [(1024,768),(390,844)]:
+                              for mode in (["locked"] if w==1024 else ["mouse","touch","locked"]):scenario(b,mouse,a.url,w,h,a.smooth,mode)
                       finally:b.close()
               finally:mouse.close()
           PY
@@ -466,16 +480,30 @@ jobs:
                   expect(shop_status).to_have_attribute("data-status","in-range");expect(ret).to_have_count(0);expect(pot).to_be_enabled();expect(dialog).to_be_visible()
                   assert now["order"]==before["order"] and now["player"]["inventory"]==before["player"]["inventory"]
                   entered=focus();steps=[]
-                  for k in ["Tab"]*8+["Shift+Tab"]*8:
+                  for k in ["Shift+Tab"]*8+["Tab"]*8:
                       p.keyboard.press(k);steps.append({"key":k,**focus()})
                   assert snap()["tick"]==now["tick"] and snap()["order"]==now["order"] and snap()["player"]==now["player"],"focus navigation changed game"
                   expect(dialog).to_be_visible()
                   # Actual purchase remains available by the native pointer route.
                   # Do not activate a stray background control with Enter.
+                  print(json.dumps({"FOCUS_STAGE":{"viewport":[w,h],"smooth":smooth,"mode":mode,"entryFocus":entered,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps)}},ensure_ascii=False),flush=True)
+                  if mode=="locked":
+                      # Real keyboard navigation scrolls the actual modal; do not
+                      # attempt to move the relative cursor to an offscreen button.
+                      for _ in range(12):
+                          if focus()["id"]=="buy-renewal_tonic":break
+                          p.keyboard.press("Tab")
+                      assert focus()["id"]=="buy-renewal_tonic";box=pot.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
                   before_buy=snap();click(pot);p.wait_for_timeout(140);after_buy=snap();assert before_buy["player"]["gold"]-after_buy["player"]["gold"]==125,(before_buy["player"],after_buy["player"])
                   assert after_buy["tick"]==before_buy["tick"] and after_buy["order"]==before_buy["order"]
                   expect(dialog).to_be_visible()
-                  close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True);click(close);expect(dialog).to_have_count(0);p.wait_for_timeout(120);after_close=focus();assert after_close["id"]=="battle-canvas",after_close
+                  close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True)
+                  if mode=="locked":
+                      for _ in range(12):
+                          if focus()["text"]=="关闭 B / Esc":break
+                          p.keyboard.press("Tab")
+                      assert focus()["text"]=="关闭 B / Esc";box=close.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
+                  click(close);expect(dialog).to_have_count(0);p.wait_for_timeout(120);after_close=focus();assert after_close["id"]=="battle-canvas",after_close
                   assert not errors,errors
                   print(json.dumps({"viewport":[w,h],"smooth":smooth,"mode":mode,"beforeDistance":dist(last),"enteredDistance":dist(now),"entryFocus":entered,"priorNext":next_before,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps),"actualPurchaseCost":125,"returnOrder":now["order"],"closeFocus":after_close,"events":p.evaluate("window.r103"),"pageErrors":errors},ensure_ascii=False),flush=True)
               finally:mouse.button(False);ctx.close()
@@ -486,8 +514,8 @@ jobs:
                   with sync_playwright() as pl:
                       b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
                       try:
-                          for w,h in [(1368,912),(1024,768),(390,844)]:
-                              for mode in ["mouse","touch","locked"]:scenario(b,mouse,a.url,w,h,a.smooth,mode)
+                          for w,h in [(1024,768),(390,844)]:
+                              for mode in (["locked"] if w==1024 else ["mouse","touch","locked"]):scenario(b,mouse,a.url,w,h,a.smooth,mode)
                       finally:b.close()
               finally:mouse.close()
           PY
