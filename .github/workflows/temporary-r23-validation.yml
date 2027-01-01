@@ -1,4 +1,4 @@
-name: R98 exact parent actual virtual/physical wheel routing diagnosis
+name: R98 exact candidate actual X11 wheel routing and measured boundary
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
+          ref: '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
-          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
-          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
+          test "$(git rev-parse HEAD)" = '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          test "$(git rev-parse HEAD^{tree})" = '0dbedc43e2dc5bad269ef905154eea793d941c4d'
+          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -98,7 +98,7 @@ jobs:
                   p.get_by_test_id('hero-ranger').click();p.get_by_test_id('start-game').click()
                   p.wait_for_function('document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked');p.keyboard.press('p');expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
                   cv=p.get_by_test_id('battle-canvas');assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
-                  p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,ts:performance.now()})},true)""")
+                  p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
                   def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot()')
                   def stable(a,b):assert all(a[k]==b[k] for k in ('tick','time','player','order','camera','timeScale','pointerLocked')),[k for k in ('tick','time','player','order','camera','timeScale','pointerLocked') if a[k]!=b[k]]
                   def virtual(x,y):
@@ -123,6 +123,22 @@ jobs:
                       p.wait_for_timeout(450);after=d.evaluate('e=>e.scrollTop');events=p.evaluate('window.r98wheel')
                       assert events and any(e['dy']>0 if down else e['dy']<0 for e in events) and all(e['locked']==locked for e in events),events
                       return before,after,events
+                  def exact_locked(d,initial,actual,events,limit,inside):
+                      if baseline:return
+                      assert all(e['mode']==0 and e['cancelable'] and e['prevented'] and e['dx']==0 and not e['ctrl'] for e in events),events
+                      delta=sum(e['dy'] for e in events) if inside else 0
+                      assert abs(actual-max(0,min(limit,initial+delta)))<1.5,(initial,actual,delta,limit,events)
+                  def meridian(d,locked,limit,down,inside=True):
+                      goal=limit if down else 0;log=[]
+                      for _ in range(40):
+                          before=d.evaluate('e=>e.scrollTop')
+                          if abs(before-goal)<2:return before,log
+                          count=min(12,max(1,math.ceil(abs(before-goal)/60)+1))
+                          a,b,ev=scroll(d,down,locked,count)
+                          if locked and not baseline:exact_locked(d,a,b,ev,limit,inside)
+                          log.append({'before':a,'after':b,'delivered':sum(e['dy'] for e in ev)})
+                          if abs(b-a)<.1:break
+                      return d.evaluate('e=>e.scrollTop'),log
                   rows=[]
                   for locked in (True,False):
                       if not locked:
@@ -141,30 +157,34 @@ jobs:
                           assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
                           frozen=snap();down0,down1,events=scroll(d,True,locked);stable(frozen,snap())
                           up0,up1,up_events=scroll(d,False,locked);stable(frozen,snap())
-                          if limit>20 and (not locked or not baseline):
+                          if limit>20 and not locked:
                               assert down1>20 and up1<2,(name,locked,limit,down0,down1,up0,up1,events,up_events)
+                          if locked and not baseline:
+                              exact_locked(d,down0,down1,events,limit,True);exact_locked(d,up0,up1,up_events,limit,True)
+                              if limit>2:assert down1>min(20,limit)-1 and up0-up1>0,(name,limit,down1,up1)
                           elif limit<=2:
                               assert abs(down1-down0)<2 and abs(up1-up0)<2,(name,locked,limit,down1,up1)
+                          if up1>2:
+                              restored,restore_log=meridian(d,locked,limit,False)
+                              assert restored<2,(name,restored,restore_log)
                           # Outside overlay never selects an unrelated modal scroll.
                           outside=point(2,h*.52,locked);assert d.evaluate('(e,p)=>!e.contains(document.elementFromPoint(...p))',outside),outside
                           out0,out1,out_events=scroll(d,True,locked)
                           print(json.dumps({'R98_OBSERVATION':name,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','locked':locked,'virtualInside':xy,'virtualOutside':outside,'limit':limit,'insideDown':down1-down0,'insideUp':up0-up1,'outsideDown':out1-out0,'insideEvents':events,'outsideEvents':out_events}),flush=True)
                           if not (baseline and locked):assert abs(out1-out0)<2,(name,out0,out1,out_events)
+                          if locked and not baseline:exact_locked(d,out0,out1,out_events,limit,False)
                           stable(frozen,snap())
                           if out1>2:
-                              # Parent-only real reverse wheel to return to actual header, not state injection.
-                              _,restored,_=scroll(d,False,locked);assert restored<2,(name,restored)
-                          if limit>20 and down1>20:
+                              restored,restore_log=meridian(d,locked,limit,False,False);assert restored<2,(name,restored,restore_log)
+                          if limit>2 and (not (baseline and locked) or down1>0):
                               point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
-                              min_delta=min(abs(e['dy']) for e in events if e['dy'])
-                              count=min(100,math.ceil(limit/max(1,min_delta))+3) if locked else math.ceil(limit/120)+3
-                              _,bottom,_=scroll(d,True,locked,count);assert abs(bottom-limit)<2,(name,limit,bottom)
-                              _,top,_=scroll(d,False,locked,count);assert top<2,(name,top)
+                              bottom,down_log=meridian(d,locked,limit,True);assert abs(bottom-limit)<2,(name,limit,bottom,down_log)
+                              top,up_log=meridian(d,locked,limit,False);assert top<2,(name,top,up_log)
                               stable(frozen,snap())
-                          else:bottom=None
+                          else:bottom=None;down_log=[];up_log=[]
                           # Actual header close remains accessible and native focus returns.
                           click(close,locked);expect(d).to_have_count(0);assert snap()['pointerLocked']==locked
-                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'events':events,'upEvents':up_events,'outsideEvents':out_events})
+                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'boundaryDown':down_log,'boundaryUp':up_log,'events':events,'upEvents':up_events,'outsideEvents':out_events})
                       if locked:
                           point(w*.51,h*.43,True);state=snap();p.evaluate('window.r98wheel=[]');mouse.wheel(True);p.wait_for_timeout(450);stable(state,snap());assert p.evaluate('window.r98wheel.length')>0
                   assert not errors,errors
@@ -271,7 +291,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -279,14 +299,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
+          ref: '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
-          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
-          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
+          test "$(git rev-parse HEAD)" = '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          test "$(git rev-parse HEAD^{tree})" = '0dbedc43e2dc5bad269ef905154eea793d941c4d'
+          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -364,7 +384,7 @@ jobs:
                   p.get_by_test_id('hero-ranger').click();p.get_by_test_id('start-game').click()
                   p.wait_for_function('document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked');p.keyboard.press('p');expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
                   cv=p.get_by_test_id('battle-canvas');assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
-                  p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,ts:performance.now()})},true)""")
+                  p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
                   def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot()')
                   def stable(a,b):assert all(a[k]==b[k] for k in ('tick','time','player','order','camera','timeScale','pointerLocked')),[k for k in ('tick','time','player','order','camera','timeScale','pointerLocked') if a[k]!=b[k]]
                   def virtual(x,y):
@@ -389,6 +409,22 @@ jobs:
                       p.wait_for_timeout(450);after=d.evaluate('e=>e.scrollTop');events=p.evaluate('window.r98wheel')
                       assert events and any(e['dy']>0 if down else e['dy']<0 for e in events) and all(e['locked']==locked for e in events),events
                       return before,after,events
+                  def exact_locked(d,initial,actual,events,limit,inside):
+                      if baseline:return
+                      assert all(e['mode']==0 and e['cancelable'] and e['prevented'] and e['dx']==0 and not e['ctrl'] for e in events),events
+                      delta=sum(e['dy'] for e in events) if inside else 0
+                      assert abs(actual-max(0,min(limit,initial+delta)))<1.5,(initial,actual,delta,limit,events)
+                  def meridian(d,locked,limit,down,inside=True):
+                      goal=limit if down else 0;log=[]
+                      for _ in range(40):
+                          before=d.evaluate('e=>e.scrollTop')
+                          if abs(before-goal)<2:return before,log
+                          count=min(12,max(1,math.ceil(abs(before-goal)/60)+1))
+                          a,b,ev=scroll(d,down,locked,count)
+                          if locked and not baseline:exact_locked(d,a,b,ev,limit,inside)
+                          log.append({'before':a,'after':b,'delivered':sum(e['dy'] for e in ev)})
+                          if abs(b-a)<.1:break
+                      return d.evaluate('e=>e.scrollTop'),log
                   rows=[]
                   for locked in (True,False):
                       if not locked:
@@ -407,30 +443,34 @@ jobs:
                           assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
                           frozen=snap();down0,down1,events=scroll(d,True,locked);stable(frozen,snap())
                           up0,up1,up_events=scroll(d,False,locked);stable(frozen,snap())
-                          if limit>20 and (not locked or not baseline):
+                          if limit>20 and not locked:
                               assert down1>20 and up1<2,(name,locked,limit,down0,down1,up0,up1,events,up_events)
+                          if locked and not baseline:
+                              exact_locked(d,down0,down1,events,limit,True);exact_locked(d,up0,up1,up_events,limit,True)
+                              if limit>2:assert down1>min(20,limit)-1 and up0-up1>0,(name,limit,down1,up1)
                           elif limit<=2:
                               assert abs(down1-down0)<2 and abs(up1-up0)<2,(name,locked,limit,down1,up1)
+                          if up1>2:
+                              restored,restore_log=meridian(d,locked,limit,False)
+                              assert restored<2,(name,restored,restore_log)
                           # Outside overlay never selects an unrelated modal scroll.
                           outside=point(2,h*.52,locked);assert d.evaluate('(e,p)=>!e.contains(document.elementFromPoint(...p))',outside),outside
                           out0,out1,out_events=scroll(d,True,locked)
                           print(json.dumps({'R98_OBSERVATION':name,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','locked':locked,'virtualInside':xy,'virtualOutside':outside,'limit':limit,'insideDown':down1-down0,'insideUp':up0-up1,'outsideDown':out1-out0,'insideEvents':events,'outsideEvents':out_events}),flush=True)
                           if not (baseline and locked):assert abs(out1-out0)<2,(name,out0,out1,out_events)
+                          if locked and not baseline:exact_locked(d,out0,out1,out_events,limit,False)
                           stable(frozen,snap())
                           if out1>2:
-                              # Parent-only real reverse wheel to return to actual header, not state injection.
-                              _,restored,_=scroll(d,False,locked);assert restored<2,(name,restored)
-                          if limit>20 and down1>20:
+                              restored,restore_log=meridian(d,locked,limit,False,False);assert restored<2,(name,restored,restore_log)
+                          if limit>2 and (not (baseline and locked) or down1>0):
                               point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
-                              min_delta=min(abs(e['dy']) for e in events if e['dy'])
-                              count=min(100,math.ceil(limit/max(1,min_delta))+3) if locked else math.ceil(limit/120)+3
-                              _,bottom,_=scroll(d,True,locked,count);assert abs(bottom-limit)<2,(name,limit,bottom)
-                              _,top,_=scroll(d,False,locked,count);assert top<2,(name,top)
+                              bottom,down_log=meridian(d,locked,limit,True);assert abs(bottom-limit)<2,(name,limit,bottom,down_log)
+                              top,up_log=meridian(d,locked,limit,False);assert top<2,(name,top,up_log)
                               stable(frozen,snap())
-                          else:bottom=None
+                          else:bottom=None;down_log=[];up_log=[]
                           # Actual header close remains accessible and native focus returns.
                           click(close,locked);expect(d).to_have_count(0);assert snap()['pointerLocked']==locked
-                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'events':events,'upEvents':up_events,'outsideEvents':out_events})
+                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'boundaryDown':down_log,'boundaryUp':up_log,'events':events,'upEvents':up_events,'outsideEvents':out_events})
                       if locked:
                           point(w*.51,h*.43,True);state=snap();p.evaluate('window.r98wheel=[]');mouse.wheel(True);p.wait_for_timeout(450);stable(state,snap());assert p.evaluate('window.r98wheel.length')>0
                   assert not errors,errors
@@ -537,4 +577,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
