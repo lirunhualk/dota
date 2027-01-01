@@ -1,4 +1,4 @@
-name: R101 actual parent keyboard command focus and Tab navigation
+name: R101 exact candidate HUD keyboard and native locked focus
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
+          ref: 'a716ddc747a81c2f0f4fbddd5553ef65b569fe72'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
-          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
-          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
+          test "$(git rev-parse HEAD)" = 'a716ddc747a81c2f0f4fbddd5553ef65b569fe72'
+          test "$(git rev-parse HEAD^{tree})" = 'df4deea56833f5d94ea07e605d4fd11423d30609'
+          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -59,7 +59,7 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact published parent
+      - name: Build exact candidate
         run: npm run build
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
@@ -149,71 +149,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r101-parent.py" <<'PY'
-          """Actual keyboard navigation after command-HUD activation, without injecting DOM events."""
-          import argparse,json
-          from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          def scenario(b,url,w,h,smooth):
-              ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,device_scale_factor=2)
-              p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-              try:
-                  p.goto(url,wait_until='networkidle')
-                  if smooth:p.get_by_test_id('display-quality-menu').tap();expect(p.get_by_test_id('display-quality-menu')).to_have_attribute('aria-pressed','true')
-                  p.get_by_test_id('hero-ranger').tap();p.get_by_test_id('start-game').tap();p.wait_for_function('window.__TRILANE_TEST__.snapshot()?.player')
-                  assert p.evaluate('document.pointerLockElement===null')
-                  p.get_by_test_id('pause-toggle').tap();expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
-                  canvas=p.get_by_test_id('battle-canvas');banner=p.get_by_test_id('targeting-status')
-                  def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot(true)')
-                  def focus():return p.evaluate("document.activeElement?.dataset?.testid||document.activeElement?.getAttribute('aria-label')||document.activeElement?.tagName")
-                  def goto(id):
-                      canvas.focus()
-                      route=[]
-                      for _ in range(40):
-                          p.keyboard.press('Tab');route.append(focus())
-                          if route[-1]==id:return route
-                      raise AssertionError((id,route))
-                  def expected(id):
-                      route=goto(id);p.keyboard.press('Tab');next_id=focus();p.keyboard.press('Shift+Tab');assert focus()==id,(id,route,next_id,focus())
-                      return route,next_id
-                  def statecheck(id,before):
-                      after=snap();assert all(after[k]==before[k] for k in ['tick','time','player','camera','timeScale']),id
-                      if id=='attack-move-toggle':expect(banner).to_contain_text('攻击移动');assert after['order']==before['order']
-                      elif id=='move-target-toggle':expect(banner).to_contain_text('强制移动');assert after['order']==before['order']
-                      elif id=='hold-position':assert after['order']['type']=='hold',after['order'];expect(banner).to_have_count(0)
-                      else:assert after['order']=={'type':'idle'},after['order'];expect(banner).to_have_count(0)
-                      return after
-                  p.evaluate("""window.commands=[];for(const n of ['keydown','keyup','click','pointerdown','focusin'])document.addEventListener(n,e=>{if(e.isTrusted)window.commands.push({n,key:e.key??null,detail:e.detail??null,pointer:e.pointerType??null,target:e.target?.dataset?.testid||e.target?.getAttribute?.('aria-label')||e.target?.tagName})},true)""")
-                  for id in ['attack-move-toggle','move-target-toggle','hold-position','stop-command']:
-                      for key in ['Enter','Space']:
-                          canvas.focus();p.keyboard.press('Escape');expect(banner).to_have_count(0)
-                          if id=='stop-command':p.keyboard.press('h');assert snap()['order']['type']=='hold'
-                          route,next_id=expected(id);before=snap();p.evaluate('window.commands=[]');p.keyboard.press(key)
-                          after=statecheck(id,before);actual_focus=focus();events=p.evaluate('window.commands')
-                          assert any(e['n']=='click' and e['detail']==0 and e['target']==id for e in events),events
-                          p.keyboard.press('Tab');actual_next=focus()
-                          print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':key,'route':route,'expectedNext':next_id,'focusAfter':actual_focus,'nextAfter':actual_next,'order':after['order'],'trusted':events},ensure_ascii=False),flush=True)
-                      for method in ['mouse','touch']:
-                          canvas.focus();p.keyboard.press('Escape');expect(banner).to_have_count(0)
-                          if id=='stop-command':p.keyboard.press('h');assert snap()['order']['type']=='hold'
-                          before=snap();p.evaluate('window.commands=[]');button=p.get_by_test_id(id)
-                          if method=='mouse':button.click()
-                          else:button.tap()
-                          after=statecheck(id,before);actual_focus=focus();events=p.evaluate('window.commands')
-                          assert any(e['n']=='click' and e['detail']>=1 and e['target']==id for e in events),events
-                          assert actual_focus=='battle-canvas',(id,method,actual_focus,events)
-                          print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':method,'focusAfter':actual_focus,'order':after['order'],'trusted':events},ensure_ascii=False),flush=True)
-                  assert not errors,errors
-              finally:ctx.close()
-          if __name__=='__main__':
-              ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--smooth',action='store_true');a=ap.parse_args()
-              with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
-                  try:
-                      for w,h in SIZES:scenario(b,a.url,w,h,a.smooth)
-                  finally:b.close()
-          PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r101-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-command-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -221,14 +157,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
+          ref: 'a716ddc747a81c2f0f4fbddd5553ef65b569fe72'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
-          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
-          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
+          test "$(git rev-parse HEAD)" = 'a716ddc747a81c2f0f4fbddd5553ef65b569fe72'
+          test "$(git rev-parse HEAD^{tree})" = 'df4deea56833f5d94ea07e605d4fd11423d30609'
+          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -267,7 +203,7 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact published parent
+      - name: Build exact candidate
         run: npm run build
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
@@ -357,68 +293,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r101-parent.py" <<'PY'
-          """Actual keyboard navigation after command-HUD activation, without injecting DOM events."""
-          import argparse,json
-          from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          def scenario(b,url,w,h,smooth):
-              ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,device_scale_factor=2)
-              p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-              try:
-                  p.goto(url,wait_until='networkidle')
-                  if smooth:p.get_by_test_id('display-quality-menu').tap();expect(p.get_by_test_id('display-quality-menu')).to_have_attribute('aria-pressed','true')
-                  p.get_by_test_id('hero-ranger').tap();p.get_by_test_id('start-game').tap();p.wait_for_function('window.__TRILANE_TEST__.snapshot()?.player')
-                  assert p.evaluate('document.pointerLockElement===null')
-                  p.get_by_test_id('pause-toggle').tap();expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
-                  canvas=p.get_by_test_id('battle-canvas');banner=p.get_by_test_id('targeting-status')
-                  def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot(true)')
-                  def focus():return p.evaluate("document.activeElement?.dataset?.testid||document.activeElement?.getAttribute('aria-label')||document.activeElement?.tagName")
-                  def goto(id):
-                      canvas.focus()
-                      route=[]
-                      for _ in range(40):
-                          p.keyboard.press('Tab');route.append(focus())
-                          if route[-1]==id:return route
-                      raise AssertionError((id,route))
-                  def expected(id):
-                      route=goto(id);p.keyboard.press('Tab');next_id=focus();p.keyboard.press('Shift+Tab');assert focus()==id,(id,route,next_id,focus())
-                      return route,next_id
-                  def statecheck(id,before):
-                      after=snap();assert all(after[k]==before[k] for k in ['tick','time','player','camera','timeScale']),id
-                      if id=='attack-move-toggle':expect(banner).to_contain_text('攻击移动');assert after['order']==before['order']
-                      elif id=='move-target-toggle':expect(banner).to_contain_text('强制移动');assert after['order']==before['order']
-                      elif id=='hold-position':assert after['order']['type']=='hold',after['order'];expect(banner).to_have_count(0)
-                      else:assert after['order']=={'type':'idle'},after['order'];expect(banner).to_have_count(0)
-                      return after
-                  p.evaluate("""window.commands=[];for(const n of ['keydown','keyup','click','pointerdown','focusin'])document.addEventListener(n,e=>{if(e.isTrusted)window.commands.push({n,key:e.key??null,detail:e.detail??null,pointer:e.pointerType??null,target:e.target?.dataset?.testid||e.target?.getAttribute?.('aria-label')||e.target?.tagName})},true)""")
-                  for id in ['attack-move-toggle','move-target-toggle','hold-position','stop-command']:
-                      for key in ['Enter','Space']:
-                          canvas.focus();p.keyboard.press('Escape');expect(banner).to_have_count(0)
-                          if id=='stop-command':p.keyboard.press('h');assert snap()['order']['type']=='hold'
-                          route,next_id=expected(id);before=snap();p.evaluate('window.commands=[]');p.keyboard.press(key)
-                          after=statecheck(id,before);actual_focus=focus();events=p.evaluate('window.commands')
-                          assert any(e['n']=='click' and e['detail']==0 and e['target']==id for e in events),events
-                          p.keyboard.press('Tab');actual_next=focus()
-                          print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':key,'route':route,'expectedNext':next_id,'focusAfter':actual_focus,'nextAfter':actual_next,'order':after['order'],'trusted':events},ensure_ascii=False),flush=True)
-                      for method in ['mouse','touch']:
-                          canvas.focus();p.keyboard.press('Escape');expect(banner).to_have_count(0)
-                          if id=='stop-command':p.keyboard.press('h');assert snap()['order']['type']=='hold'
-                          before=snap();p.evaluate('window.commands=[]');button=p.get_by_test_id(id)
-                          if method=='mouse':button.click()
-                          else:button.tap()
-                          after=statecheck(id,before);actual_focus=focus();events=p.evaluate('window.commands')
-                          assert any(e['n']=='click' and e['detail']>=1 and e['target']==id for e in events),events
-                          assert actual_focus=='battle-canvas',(id,method,actual_focus,events)
-                          print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':method,'focusAfter':actual_focus,'order':after['order'],'trusted':events},ensure_ascii=False),flush=True)
-                  assert not errors,errors
-              finally:ctx.close()
-          if __name__=='__main__':
-              ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--smooth',action='store_true');a=ap.parse_args()
-              with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
-                  try:
-                      for w,h in SIZES:scenario(b,a.url,w,h,a.smooth)
-                  finally:b.close()
-          PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r101-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-command-hud-focus-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
