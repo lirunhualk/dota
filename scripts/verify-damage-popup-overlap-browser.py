@@ -23,13 +23,22 @@ CAPTURE=r"""c=>{
  const visible=b=>b.left>=0&&b.top>=0&&b.right<r.width&&b.bottom<r.height&&[[b.left,b.top],[b.right,b.top],[b.left,b.bottom],[b.right,b.bottom],[(b.left+b.right)/2,(b.top+b.bottom)/2]].every(([x,y])=>document.elementFromPoint(r.left+x,r.top+y)===c);
  const rows=s.damagePopups.filter(p=>s.time-p.start>=-1e-9&&s.time-p.start<=.65+1e-9).map(p=>({p,base:positions(p)})).filter(({base})=>base.x>=-60&&base.x<=r.width+60&&base.y>=-30&&base.y<=r.height+30);
  if(rows.length!==trace.rows.length)throw Error(JSON.stringify({tick:s.tick,expected:rows,actual:trace.rows}));
+ // The rendered clock includes the native accumulator, while snapshot.time
+ // is the completed step. First rendered label cannot have been moved.
+ const residual=rows.length?trace.rows[0].y-rows[0].base.y:0;
+ if(rows.length&&(Math.abs(trace.rows[0].x-rows[0].base.x)>.05||residual>1e-6||residual<-(24/.65/30)-1e-6))throw Error(JSON.stringify({residual,first:rows[0],call:trace.rows[0]}));
+ const elapsed=-residual*.65/24,firstByGroup=new Set();
  const actual=rows.map((v,i)=>{
-  const {p,base}=v,t=trace.rows[i],dx=t.x-base.x,dy=t.y-base.y;
+  const {p}=v,t=trace.rows[i],base={x:v.base.x,y:v.base.y+residual},dx=t.x-base.x,dy=t.y-base.y;
+  const k=p.targetId+"/"+p.direction;
+  if(!firstByGroup.has(k)){firstByGroup.add(k);if(Math.hypot(dx,dy)>.05)throw Error(JSON.stringify({p,t,base,residual}));}
+  const progress=(s.time+elapsed-p.start)/.65,expectedAlpha=progress<.6?1:Math.max(0,(1-progress)/.4);
+  if(Math.abs(t.alpha-expectedAlpha)>1e-5)throw Error(JSON.stringify({p,t,residual,expectedAlpha}));
   if(t.label!==p.label||t.color!==(p.amount===0?'#b7e0ff':p.direction==='incoming'?'#ff8a8a':'#ffe6a0'))throw Error(JSON.stringify({p,t}));
   const original={left:t.left-dx,right:t.right-dx,top:t.top-dy,bottom:t.bottom-dy};
   return {p,base,actual:t,offset:[dx,dy],original,originalVisible:visible(original),actualVisible:visible(t)};
  });
- return {frame:trace.frame,tick:s.tick,time:s.time,player:s.player,order:s.order,camera:s.camera,timeScale:s.timeScale,visuals:s.visuals,rows:actual};
+ return {frame:trace.frame,tick:s.tick,time:s.time,renderResidual:residual,renderAccumulator:elapsed,player:s.player,order:s.order,camera:s.camera,timeScale:s.timeScale,visuals:s.visuals,rows:actual};
 }"""
 PERFORMANCE=r"""async()=>{
  const trace=window.__r122PopupTrace;trace.toggle(false);
@@ -52,10 +61,12 @@ MEASURE=r"""(c,pairs)=>{
  for(const pair of pairs){
   const pp=pair.map(key=>s.damagePopups.find(p=>p.targetId===key[0]&&p.start===key[1]&&p.direction===key[2]));
   if(pp.some(p=>!p))continue;
-  const base=pp.map(positions);
   const traceRows=s.damagePopups.filter(p=>s.time-p.start>=-1e-9&&s.time-p.start<=.65+1e-9).filter(p=>{const q=positions(p);return q.x>=-60&&q.x<=r.width+60&&q.y>=-30&&q.y<=r.height+30});
   const actualRows=window.__r122PopupTrace.rows;
   if(traceRows.length!==actualRows.length)throw Error(JSON.stringify({traceRows,actualRows}));
+  const firstBase=positions(traceRows[0]),residual=actualRows[0].y-firstBase.y;
+  if(Math.abs(actualRows[0].x-firstBase.x)>.05||residual>1e-6||residual<-(24/.65/30)-1e-6)throw Error(JSON.stringify({residual,firstBase,actual:actualRows[0]}));
+  const base=pp.map(p=>{const q=positions(p);return {x:q.x,y:q.y+residual}});
   const calls=pp.map(p=>actualRows[traceRows.findIndex(q=>q.targetId===p.targetId&&q.start===p.start&&q.direction===p.direction)]);
   if(calls.some((q,i)=>!q||q.label!==pp[i].label))throw Error(JSON.stringify({pp,calls}));
   const pos=calls.map(q=>({x:q.x,y:q.y}));
