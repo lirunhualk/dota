@@ -1,4 +1,4 @@
-name: R96 exact parent hybrid stale minimap attack gesture
+name: R96 exact candidate trusted hybrid stale gesture
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '0645313ccaf01a099c019c78c7475e6573a593e5'
+          ref: '4fba690cb313ad09346fd96308023960f9a3b85f'
           persist-credentials: false
           fetch-depth: 20
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '0645313ccaf01a099c019c78c7475e6573a593e5'
-          test "$(git rev-parse HEAD^{tree})" = '473900aac830cf22d63458a5800da48097e9c692'
-          test "$(git rev-parse HEAD^)" = '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
+          test "$(git rev-parse HEAD)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
+          test "$(git rev-parse HEAD^{tree})" = '7c9c4a04b9fa2f55ef481e38c56e3547123e78e6'
+          test "$(git rev-parse HEAD^)" = '0645313ccaf01a099c019c78c7475e6573a593e5'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -223,7 +223,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 360s python -u "$RUNNER_TEMP/r96-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 360s python -u "$RUNNER_TEMP/r96-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -231,14 +231,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '0645313ccaf01a099c019c78c7475e6573a593e5'
+          ref: '4fba690cb313ad09346fd96308023960f9a3b85f'
           persist-credentials: false
           fetch-depth: 20
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '0645313ccaf01a099c019c78c7475e6573a593e5'
-          test "$(git rev-parse HEAD^{tree})" = '473900aac830cf22d63458a5800da48097e9c692'
-          test "$(git rev-parse HEAD^)" = '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
+          test "$(git rev-parse HEAD)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
+          test "$(git rev-parse HEAD^{tree})" = '7c9c4a04b9fa2f55ef481e38c56e3547123e78e6'
+          test "$(git rev-parse HEAD^)" = '0645313ccaf01a099c019c78c7475e6573a593e5'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -441,4 +441,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 360s python -u "$RUNNER_TEMP/r96-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 360s python -u "$RUNNER_TEMP/r96-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth

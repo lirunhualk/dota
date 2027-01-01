@@ -900,6 +900,7 @@ export function MobaGame() {
     const state=stateRef.current,hero=getPlayer(state);
     if(!state||state.status!=="playing"||!hero?.alive){notify("当前无法下达攻击移动指令");return;}
     cancelBattleTouch();minimapDragRef.current=false;
+    if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
     aimingRef.current="attackMove";
     setAttackAim(previewAttackAimAtPoint(state,mouseWorldRef.current));
     setAiming("attackMove");
