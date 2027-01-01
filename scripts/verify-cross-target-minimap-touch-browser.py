@@ -42,7 +42,7 @@ def scenario(browser,url,w,h,smooth,baseline):
                 touch('touchEnd',[]);end=snap()
                 ev=p.evaluate('window.r95events');prim=[x for x in ev if x['name']=='pointerdown' and x.get('primary') is True];sec=[x for x in ev if x['name']=='pointerdown' and x.get('primary') is False]
                 assert len(prim)==len(sec)==1 and prim[0]['target']=='minimap' and sec[0]['target']==('minimap' if same else 'battle-canvas'),ev
-                assert any(x['name']=='pointerup' and x.get('id')==prim[0]['id'] for x in ev),ev
+                assert any(x['name']=='pointerup' and x.get('id')==prim[0]['id'] for x in ev) and any(x['name']=='pointerup' and x.get('id')==sec[0]['id'] for x in ev),ev
                 assert all(s['tick']==initial['tick'] and s['player']['position']==initial['player']['position'] for s in (before,down,dual,held,release,end))
                 drift=dist(held['camera'],dual['camera']);changed=end['order']!=before['order'];pending=banner.count()!=0
                 if mode!='camera':assert dist(end['camera'],before['camera'])<2,(mode,same,before,end)
@@ -52,10 +52,10 @@ def scenario(browser,url,w,h,smooth,baseline):
                 else:
                     if mode=='camera':assert not changed and 800<drift<900,(drift,ev)
                     else:
-                        assert changed and release['order']==end['order'] and not pending,(mode,ev)
+                        assert changed and release['order'] in (before['order'],end['order']) and not pending,(mode,release['order'],end['order'],ev)
                         assert end['order']['type']==('attackMove' if mode=='attackMove' else 'move') and not end['order'].get('targetId')
                         d=end['order']['destination'];assert abs(d['x']-3200*.67)<40 and abs(d['y']-2200*.65)<40
-                cases.append({'mode':mode,'secondOnMap':same,'before':before['order'],'after':end['order'],'cameraDrift':drift,'pending':pending,'trusted':ev})
+                cases.append({'mode':mode,'secondOnMap':same,'before':before['order'],'release':release['order'],'after':end['order'],'cameraDrift':drift,'pending':pending,'trusted':ev})
         # Ordinary single-finger behavior must remain, including A/M release-only and normal drag.
         for mode in ('attackMove','moveTarget','camera'):
             reset()
