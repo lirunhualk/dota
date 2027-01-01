@@ -2011,3 +2011,27 @@ button {
 .inspected-enemy-effect.shield { color:#b9e2ff; background:rgba(50,103,142,.18); }
 .inspected-enemy-effect.stun { color:#ffd0aa; background:rgba(149,85,39,.18); }
 @media (max-width:600px) { .inspected-enemy-effect { font-size:9px; padding:2px 3px; } }
+
+/* When a real target readout and pending aim coexist, keep both readable.
+   Neither is interactive: use only the free horizontal lane, leaving the
+   inspected target, danger warning and normal no-inspection layout intact. */
+@media (max-width:600px){
+  .game-stage:has(> .target-inspection) > .targeting-banner[data-testid="targeting-status"]{
+    left:5px;transform:none;
+    max-width:min(calc(100% - 190px),calc(100% - min(210px,60vw) - 16px));
+    overflow-wrap:anywhere;
+  }
+  .game-stage:has(> .target-inspection) > .targeting-banner .instant-ability-coverage{white-space:normal;}
+}
+@media (min-width:601px) and (max-width:1200px){
+  .game-stage:has(> .target-inspection) > .targeting-banner[data-testid="targeting-status"]{
+    top:126px;left:calc(26px + min(300px,32vw));right:calc(24px + min(248px,32vw));
+    width:auto;max-width:none;transform:none;overflow-wrap:anywhere;
+  }
+  .game-stage:has(> .target-inspection):has(> .tower-threat-alert) > .targeting-banner[data-testid="targeting-status"]{top:164px;}
+  .game-stage:has(> .target-inspection) > .targeting-banner .instant-ability-coverage{white-space:normal;}
+}
+
+@media (min-width:1201px){
+  .game-stage:has(> .target-inspection):has(> .pause-banner) > .targeting-banner[data-testid="targeting-status"]{top:126px;}
+}
