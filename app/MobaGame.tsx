@@ -1195,6 +1195,16 @@ export function MobaGame() {
       }
       // Another deliberate mouse command may take over an unfinished grab.
       if(event.isTrusted&&event.type==="mousedown"&&event.button!==1)middleDragRef.current=null;
+      // Right-click retracts a pending aim even over our battle HUD. It is
+      // never a new movement/attack order, and keeps native menu behavior.
+      if(event.isTrusted&&!isTouchGeneratedMouse(event)&&event.type==="mousedown"&&event.button===2&&
+         aimingRef.current&&!modalOpenRef.current&&stateRef.current?.status==="playing"&&!pointerLockPendingRef.current){
+        const nativeLocked=lockedNow();
+        if(nativeLocked===pointerLockedRef.current){
+          const target=nativeLocked?hitTarget()?.target:event.target;
+          if(target instanceof Element&&shellRef.current?.contains(target)&&target.closest(".hud-bottom"))cancelPendingAim();
+        }
+      }
       if(!event.isTrusted||!lockedNow())return;
       event.preventDefault();event.stopImmediatePropagation();
       if(pointerLockPendingRef.current||!pointerLockedRef.current)return;
@@ -1273,7 +1283,7 @@ export function MobaGame() {
       window.removeEventListener("blur",release);
       release();
     };
-  },[notify,cancelBattleTouch,armPointerEdge]);
+  },[notify,cancelBattleTouch,armPointerEdge,cancelPendingAim]);
 
   useEffect(()=>{
     if(screen==="menu"||(gameStatus&&gameStatus!=="playing")){
