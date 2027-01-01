@@ -540,12 +540,17 @@ const drawEffects = (
   camera: Camera,
   viewport: Viewport,
 ) => {
+  if(!state.scheduledEffects.length)return;
+  const playerTeam=state.heroes.find(hero=>hero.id===state.playerHeroId)?.team;
   for (const effect of state.scheduledEffects) {
     const screen = worldToScreen(effect.position, camera, viewport);
     const remaining = Math.max(0, effect.executeAt - state.time);
+    // A friendly already-cast meteor retains its team cue as its initial
+    // cast tracer fades. The original hostile warning stays unchanged.
+    const friendly=effect.sourceTeam===playerTeam;
     context.save();
-    context.strokeStyle = "rgba(255, 137, 82, .85)";
-    context.fillStyle = "rgba(255, 95, 62, .1)";
+    context.strokeStyle = friendly?"rgba(99, 211, 155, .85)":"rgba(255, 137, 82, .85)";
+    context.fillStyle = friendly?"rgba(99, 211, 155, .1)":"rgba(255, 95, 62, .1)";
     context.lineWidth = 2;
     context.setLineDash([7, 5]);
     context.beginPath();
@@ -553,7 +558,7 @@ const drawEffects = (
     context.fill();
     context.stroke();
     context.setLineDash([]);
-    context.fillStyle = "#ffd0b6";
+    context.fillStyle = friendly?"#b8f3cf":"#ffd0b6";
     context.font = "700 11px ui-monospace";
     context.textAlign = "center";
     context.fillText(remaining.toFixed(1), screen.x, screen.y + 4);
