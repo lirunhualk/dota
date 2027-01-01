@@ -2163,13 +2163,7 @@ export function MobaGame() {
               if(pointerLockedRef.current){
                 document.exitPointerLock();
                 restoreFocusAfterPointerControl(event);
-              }else{
-                requestMouseLock();
-                // A real pointer request may be rejected by the browser.
-                // Restore battlefield input even without pointerlockchange;
-                // keyboard activation keeps native sequential focus.
-                restoreFocusAfterPointerControl(event);
-              }
+              }else requestMouseLock();
             }}
           >{pointerLocked?"释放鼠标":"锁鼠标"}</button>
           <button
