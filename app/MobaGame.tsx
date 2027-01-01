@@ -2583,10 +2583,10 @@ export function MobaGame() {
                 </p>
               </div>}
               {shopStatus.status==="out-of-range"&&<div className="shop-return-row">
-                <button type="button" className="secondary-button" data-testid="return-to-shop" onClick={()=>{
+                <button type="button" className="secondary-button" data-testid="return-to-shop" onClick={(event)=>{
                   const liveState=stateRef.current;
                   if(!liveState)return;
-                  if(perform(returnPlayerToShop(liveState),"已下达返回泉水的普通移动指令"))setShopOpen(false);
+                  if(perform(returnPlayerToShop(liveState),"已下达返回泉水的普通移动指令")){restoreFocusAfterPointerClose(event);setShopOpen(false);}
                 }}>返回泉水</button>
                 <span>普通移动，可随时停止；不会自动购买</span>
               </div>}
