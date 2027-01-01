@@ -1,4 +1,4 @@
-name: R97 exact parent focused wide pause painted text audit
+name: R97 exact candidate actual combat cue painted text and tower status
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '4fba690cb313ad09346fd96308023960f9a3b85f'
+          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
           persist-credentials: false
           fetch-depth: 21
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
-          test "$(git rev-parse HEAD^{tree})" = '7c9c4a04b9fa2f55ef481e38c56e3547123e78e6'
-          test "$(git rev-parse HEAD^)" = '0645313ccaf01a099c019c78c7475e6573a593e5'
+          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
+          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -67,7 +67,7 @@ jobs:
           """Actual natural visible target readout and aiming-cue painted-text layout."""
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912)]
+          SIZES=[(1368,912),(1024,768),(684,650),(600,720),(390,844),(320,720),(320,500)]
           def geometry(p,panel,banner,baseline,w,h,rows,label,with_aim):
               expect(panel).to_be_visible()
               if with_aim:expect(banner).to_be_visible()
@@ -99,6 +99,7 @@ jobs:
               if baseline:
                   if with_aim and w<=684:assert g['area']>100,(label,g)
                   else:assert g['area']<.1,(label,g)
+                  if with_aim and w>1200:assert next(n for n in g['neighbors'] if n['id']=='pause')['textArea']>100,(label,g)
               else:
                   assert g['area']<.1 and g['panelBannerOverlap']<.1,(label,g)
                   if with_aim:
@@ -143,6 +144,10 @@ jobs:
                   mapclick(1460,1160,button='right',integer=True);o=snap()['order'];assert o['type']=='move' and abs(o['destination']['x']-1458.8235294117646)<1e-6 and abs(o['destination']['y']-1161.9718309859154)<1e-6
                   advance(45);p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(180)
                   assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
+                  noInspectionWideTop=None
+                  if w>1200:
+                      mapclick(1000,1800);empty=hover(1000,1800);expect(panel).to_have_count(0);aim('a','攻击移动 A');expect(panel).to_have_count(0)
+                      noInspectionWideTop=banner.bounding_box()['y'];assert abs(noInspectionWideTop-106)<.2,noInspectionWideTop;cancel(empty)
                   mapclick(2588,397);xy=hover(2588,397);target('tower-ember-top-t2-19');geometry(p,panel,banner,baseline,w,h,rows,'ordinary-hover',False)
                   aim('a','攻击移动 A');target('tower-ember-top-t2-19');geometry(p,panel,banner,baseline,w,h,rows,'A-hover',True);cancel(xy)
                   aim('w','霜冻领域');target('tower-ember-top-t2-19');geometry(p,panel,banner,baseline,w,h,rows,'W-ground-hover',True);cancel(xy)
@@ -156,7 +161,7 @@ jobs:
                   assert before['player']['mana']-after['player']['mana']==65 and before['order']==after['order'] and before['tick']==after['tick']
                   expect(banner).to_have_count(0);hits=[d for d in after['damagePopups'] if d['targetId']==v['targetId'] and d['direction']=='outgoing'];assert hits and hits[-1]['amount']>0
                   assert not errors,errors
-                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'cases':rows,'actualQMana':65,'actualDamage':hits[-1]['amount'],'pageErrors':errors}
+                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'cases':rows,'noInspectionWideTop':noInspectionWideTop,'actualQMana':65,'actualDamage':hits[-1]['amount'],'pageErrors':errors}
               finally:ctx.close()
           def tower_scenario(browser,url,w,h,smooth,baseline):
               ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2)
@@ -188,8 +193,14 @@ jobs:
                       cv.focus();p.keyboard.press(key);expect(banner).to_contain_text(label);p.wait_for_timeout(170);expect(panel).to_have_attribute('data-target-id',tower['id'])
                       expect(warning).to_contain_text('敌塔已锁定你');geometry(p,panel,banner,baseline,w,h,rows,'tower-'+key,True)
                       p.mouse.click(*xy,button='right');expect(banner).to_have_count(0);current=snap();assert all(current[k]==frozen[k] for k in ('tick','player','order','camera','timeScale'))
+                  activeWideTop=None
+                  if w>1200:
+                      cv.focus();p.keyboard.press('a');expect(banner).to_contain_text('攻击移动 A');expect(panel).to_have_attribute('data-target-id',tower['id'])
+                      p.keyboard.press('p');expect(p.locator('.pause-banner')).to_have_count(0);expect(panel).to_have_attribute('data-target-id',tower['id']);p.wait_for_timeout(100)
+                      activeWideTop=banner.bounding_box()['y'];assert abs(activeWideTop-106)<.2,activeWideTop
+                      p.keyboard.press('p');expect(p.locator('.pause-banner')).to_be_visible();p.mouse.click(*xy,button='right');expect(banner).to_have_count(0)
                   assert not errors,errors
-                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'towerCases':rows,'actualTower':tower['id'],'actualRmana':110,'nativeTick':frozen['tick'],'pageErrors':errors}
+                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'activeWideTop':activeWideTop,'towerCases':rows,'actualTower':tower['id'],'actualRmana':110,'nativeTick':frozen['tick'],'pageErrors':errors}
               finally:ctx.close()
           def main():
               p=argparse.ArgumentParser();p.add_argument('--url',required=True);p.add_argument('--chromium',required=True);p.add_argument('--baseline',action='store_true');p.add_argument('--smooth',action='store_true');p.add_argument('--tower-only',action='store_true');a=p.parse_args()
@@ -291,7 +302,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r97-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --tower-only
+          timeout 600s python -u "$RUNNER_TEMP/r97-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -299,14 +310,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '4fba690cb313ad09346fd96308023960f9a3b85f'
+          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
           persist-credentials: false
           fetch-depth: 21
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
-          test "$(git rev-parse HEAD^{tree})" = '7c9c4a04b9fa2f55ef481e38c56e3547123e78e6'
-          test "$(git rev-parse HEAD^)" = '0645313ccaf01a099c019c78c7475e6573a593e5'
+          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
+          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -353,7 +364,7 @@ jobs:
           """Actual natural visible target readout and aiming-cue painted-text layout."""
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912)]
+          SIZES=[(1368,912),(1024,768),(684,650),(600,720),(390,844),(320,720),(320,500)]
           def geometry(p,panel,banner,baseline,w,h,rows,label,with_aim):
               expect(panel).to_be_visible()
               if with_aim:expect(banner).to_be_visible()
@@ -385,6 +396,7 @@ jobs:
               if baseline:
                   if with_aim and w<=684:assert g['area']>100,(label,g)
                   else:assert g['area']<.1,(label,g)
+                  if with_aim and w>1200:assert next(n for n in g['neighbors'] if n['id']=='pause')['textArea']>100,(label,g)
               else:
                   assert g['area']<.1 and g['panelBannerOverlap']<.1,(label,g)
                   if with_aim:
@@ -429,6 +441,10 @@ jobs:
                   mapclick(1460,1160,button='right',integer=True);o=snap()['order'];assert o['type']=='move' and abs(o['destination']['x']-1458.8235294117646)<1e-6 and abs(o['destination']['y']-1161.9718309859154)<1e-6
                   advance(45);p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(180)
                   assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
+                  noInspectionWideTop=None
+                  if w>1200:
+                      mapclick(1000,1800);empty=hover(1000,1800);expect(panel).to_have_count(0);aim('a','攻击移动 A');expect(panel).to_have_count(0)
+                      noInspectionWideTop=banner.bounding_box()['y'];assert abs(noInspectionWideTop-106)<.2,noInspectionWideTop;cancel(empty)
                   mapclick(2588,397);xy=hover(2588,397);target('tower-ember-top-t2-19');geometry(p,panel,banner,baseline,w,h,rows,'ordinary-hover',False)
                   aim('a','攻击移动 A');target('tower-ember-top-t2-19');geometry(p,panel,banner,baseline,w,h,rows,'A-hover',True);cancel(xy)
                   aim('w','霜冻领域');target('tower-ember-top-t2-19');geometry(p,panel,banner,baseline,w,h,rows,'W-ground-hover',True);cancel(xy)
@@ -442,7 +458,7 @@ jobs:
                   assert before['player']['mana']-after['player']['mana']==65 and before['order']==after['order'] and before['tick']==after['tick']
                   expect(banner).to_have_count(0);hits=[d for d in after['damagePopups'] if d['targetId']==v['targetId'] and d['direction']=='outgoing'];assert hits and hits[-1]['amount']>0
                   assert not errors,errors
-                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'cases':rows,'actualQMana':65,'actualDamage':hits[-1]['amount'],'pageErrors':errors}
+                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'cases':rows,'noInspectionWideTop':noInspectionWideTop,'actualQMana':65,'actualDamage':hits[-1]['amount'],'pageErrors':errors}
               finally:ctx.close()
           def tower_scenario(browser,url,w,h,smooth,baseline):
               ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2)
@@ -474,8 +490,14 @@ jobs:
                       cv.focus();p.keyboard.press(key);expect(banner).to_contain_text(label);p.wait_for_timeout(170);expect(panel).to_have_attribute('data-target-id',tower['id'])
                       expect(warning).to_contain_text('敌塔已锁定你');geometry(p,panel,banner,baseline,w,h,rows,'tower-'+key,True)
                       p.mouse.click(*xy,button='right');expect(banner).to_have_count(0);current=snap();assert all(current[k]==frozen[k] for k in ('tick','player','order','camera','timeScale'))
+                  activeWideTop=None
+                  if w>1200:
+                      cv.focus();p.keyboard.press('a');expect(banner).to_contain_text('攻击移动 A');expect(panel).to_have_attribute('data-target-id',tower['id'])
+                      p.keyboard.press('p');expect(p.locator('.pause-banner')).to_have_count(0);expect(panel).to_have_attribute('data-target-id',tower['id']);p.wait_for_timeout(100)
+                      activeWideTop=banner.bounding_box()['y'];assert abs(activeWideTop-106)<.2,activeWideTop
+                      p.keyboard.press('p');expect(p.locator('.pause-banner')).to_be_visible();p.mouse.click(*xy,button='right');expect(banner).to_have_count(0)
                   assert not errors,errors
-                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'towerCases':rows,'actualTower':tower['id'],'actualRmana':110,'nativeTick':frozen['tick'],'pageErrors':errors}
+                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'activeWideTop':activeWideTop,'towerCases':rows,'actualTower':tower['id'],'actualRmana':110,'nativeTick':frozen['tick'],'pageErrors':errors}
               finally:ctx.close()
           def main():
               p=argparse.ArgumentParser();p.add_argument('--url',required=True);p.add_argument('--chromium',required=True);p.add_argument('--baseline',action='store_true');p.add_argument('--smooth',action='store_true');p.add_argument('--tower-only',action='store_true');a=p.parse_args()
@@ -577,4 +599,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r97-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --tower-only --smooth
+          timeout 600s python -u "$RUNNER_TEMP/r97-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
