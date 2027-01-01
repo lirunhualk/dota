@@ -1,4 +1,4 @@
-name: R103 parent bounded remaining real shrine-entry controls
+name: R104 actual rendered movement route parent audit
 on:
   push:
     branches:
@@ -149,120 +149,83 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r103-parent.py" <<'PY'
-          """Genuine moving hero reaches shrine while shop stays open; actual keyboard focus audit."""
-          import argparse,ctypes,json,math
+          cat > "$RUNNER_TEMP/r104-parent.py" <<'PY'
+          """Real battlefield canvas ordinary move / attack-move marker and route pixels."""
+          import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
-          HOME={"x":245,"y":1970}
-          class NativeMouse:
-              def __init__(self):
-                  self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
-                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
-                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
-                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
-                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
-                  self.d=self.x11.XOpenDisplay(None);assert self.d
-              def move(self,x,y):
-                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
-              def button(self,down):
-                  assert self.xtest.XTestFakeButtonEvent(self.d,1,int(down),0);self.x11.XFlush(self.d)
-              def close(self):
-                  self.button(False);self.x11.XCloseDisplay(self.d)
-          
-          
-          def scenario(b,mouse,url,w,h,smooth,mode):
-              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2)
+          def scenario(b,url,w,h,smooth):
+              ctx=b.new_context(viewport={"width":w,"height":h},device_scale_factor=2,has_touch=True)
               p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
-              def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-              def focus():return p.evaluate("""()=>{const e=document.activeElement;return {id:e?.dataset?.testid||e?.getAttribute('aria-label')||e?.tagName,inside:!!e?.closest('[data-testid=shop-dialog]'),text:e?.textContent?.trim().slice(0,80)||''}}""")
-              def click(loc):
-                  if mode=="touch":loc.tap()
-                  elif mode=="locked":
-                      box=loc.bounding_box();assert box
-                      x=box["x"]+box["width"]/2;y=box["y"]+box["height"]/2
-                      for _ in range(18):
-                          cur=snap()["cursor"];assert cur;dx=x-cur["x"];dy=y-cur["y"]
-                          if abs(dx)<=2 and abs(dy)<=2:break
-                          mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
-                      cur=snap()["cursor"];assert abs(x-cur["x"])<=4 and abs(y-cur["y"])<=4,(cur,x,y)
-                      assert loc.evaluate("(e,p)=>{const t=document.elementFromPoint(...p);return t===e||e.contains(t)}",[cur["x"],cur["y"]])
-                      mouse.button(True);p.wait_for_timeout(60);mouse.button(False);p.wait_for_timeout(120)
-                  else:loc.click()
-              def dist(s):return math.hypot(s["player"]["position"]["x"]-HOME["x"],s["player"]["position"]["y"]-HOME["y"])
               try:
-                  p.goto(url,wait_until="networkidle",timeout=20000)
+                  p.goto(url,wait_until="networkidle")
                   if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
                   p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");assert p.evaluate("document.pointerLockElement===null")
-                  pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续")
-                  move=p.get_by_test_id("move-target-toggle");banner=p.get_by_test_id("targeting-status");mm=p.get_by_test_id("minimap")
-                  opener=p.get_by_test_id("shop-toggle");dialog=p.get_by_test_id("shop-dialog");ret=p.get_by_test_id("return-to-shop");shop_status=p.get_by_test_id("shop-access-state");pot=p.get_by_test_id("buy-renewal_tonic")
-                  move.tap();expect(banner).to_contain_text("强制移动");box=mm.bounding_box();p.touchscreen.tap(box["x"]+box["width"]*1000/3200,box["y"]+box["height"]*1500/2200)
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='move'");p.evaluate("window.__TRILANE_TEST__.advanceSeconds(8)");p.wait_for_timeout(150);s=snap();assert s["player"]["alive"] and dist(s)>360,s["player"]
-                  if mode=="locked":p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot().pointerLocked")
-                  click(opener);expect(dialog).to_be_visible();expect(ret).to_be_visible();click(ret);expect(dialog).to_have_count(0)
-                  assert snap()["order"]=={"type":"move","destination":HOME}
-                  click(opener);expect(dialog).to_be_visible();expect(shop_status).to_have_attribute("data-status","out-of-range");expect(ret).to_be_visible();expect(pot).to_be_disabled()
-                  p.evaluate("""window.r103=[];for(const n of ['pointerdown','mousedown','mouseup','click','keydown','focusin','focusout'])window.addEventListener(n,e=>{const t=e.target?.closest?.('button')||e.target;window.r103.push({n,trusted:e.isTrusted,detail:e.detail??null,key:e.key??null,target:t?.dataset?.testid||t?.getAttribute?.('aria-label')||t?.tagName,t:performance.now()})},true)""")
-                  # Actual keyboard Tab, never programmatic focus; source starts from
-                  # the ordinary modal opener after real user activation.
-                  route=[]
-                  for _ in range(24):
-                      if focus()["id"]=="return-to-shop":break
-                      p.keyboard.press("Tab");route.append(focus())
-                  assert focus()["id"]=="return-to-shop",(focus(),route)
-                  before=snap();p.keyboard.press("Tab");next_before=focus();assert next_before["inside"];p.keyboard.press("Shift+Tab");assert focus()["id"]=="return-to-shop"
-                  # Native game steps while the modal remains open at exact original
-                  # movement destination. No setting position/health or synthetic order.
-                  last=before
-                  for _ in range(28):
-                      p.evaluate("window.__TRILANE_TEST__.advanceSeconds(.25)");p.wait_for_timeout(100)
-                      now=snap()
-                      if dist(now)<=360:break
-                      assert ret.is_visible() and focus()["id"]=="return-to-shop";last=now
-                  assert dist(last)>360 and dist(now)<=360 and now["player"]["alive"],(dist(last),dist(now))
-                  expect(shop_status).to_have_attribute("data-status","in-range");expect(ret).to_have_count(0);expect(pot).to_be_enabled();expect(dialog).to_be_visible()
-                  assert now["order"]==before["order"] and now["player"]["inventory"]==before["player"]["inventory"]
-                  entered=focus();steps=[]
-                  for k in ["Shift+Tab"]*8+["Tab"]*8:
-                      p.keyboard.press(k);steps.append({"key":k,**focus()})
-                  assert snap()["tick"]==now["tick"] and snap()["order"]==now["order"] and snap()["player"]==now["player"],"focus navigation changed game"
-                  expect(dialog).to_be_visible()
-                  # Actual purchase remains available by the native pointer route.
-                  # Do not activate a stray background control with Enter.
-                  print(json.dumps({"FOCUS_STAGE":{"viewport":[w,h],"smooth":smooth,"mode":mode,"entryFocus":entered,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps)}},ensure_ascii=False),flush=True)
-                  if mode=="locked":
-                      # Real keyboard navigation scrolls the actual modal; do not
-                      # attempt to move the relative cursor to an offscreen button.
-                      for _ in range(12):
-                          if focus()["id"]=="buy-renewal_tonic":break
-                          p.keyboard.press("Tab")
-                      assert focus()["id"]=="buy-renewal_tonic";box=pot.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
-                  before_buy=snap();click(pot);p.wait_for_timeout(140);after_buy=snap();assert before_buy["player"]["gold"]-after_buy["player"]["gold"]==125,(before_buy["player"],after_buy["player"])
-                  assert after_buy["tick"]==before_buy["tick"] and after_buy["order"]==before_buy["order"]
-                  expect(dialog).to_be_visible()
-                  close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True)
-                  if mode=="locked":
-                      for _ in range(12):
-                          if focus()["text"]=="关闭 B / Esc":break
-                          p.keyboard.press("Tab")
-                      assert focus()["text"]=="关闭 B / Esc";box=close.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
-                  click(close);expect(dialog).to_have_count(0);p.wait_for_timeout(120);after_close=focus();assert after_close["id"]=="battle-canvas",after_close
+                  p.get_by_test_id("pause-toggle").tap();expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
+                  c=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");banner=p.get_by_test_id("targeting-status")
+                  p.get_by_test_id("recenter-hero").tap();p.wait_for_timeout(180)
+                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
+                  c.focus();p.keyboard.press("s");base=snap()
+                  pos=base["player"]["position"];cam=base["camera"];r=c.bounding_box()
+                  start=[r["width"]/2+pos["x"]-cam["x"],r["height"]/2+pos["y"]-cam["y"]]
+                  # Fixed known empty ground direction, enough route separation at all
+                  # three actual widths; verify no target can be picked legitimately.
+                  target=[start[0]+100,start[1]-80]
+                  world={"x":pos["x"]+100,"y":pos["y"]-80}
+                  assert all(80<world[k]<m-80 for k,m in [("x",3200),("y",2200)])
+                  assert not any(q["alive"] and q["team"]=="ember" and math.hypot(q["position"]["x"]-world["x"],q["position"]["y"]-world["y"])<=q["radius"]+32 for k in ["aiTactics","towerTactics","creepTactics","coreTactics"] for q in base[k]),world
+                  for t in [.35,.55,.75,1]:
+                      pt=[start[0]+(target[0]-start[0])*t+r["x"],start[1]+(target[1]-start[1])*t+r["y"]]
+                      assert c.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",pt),(pt,start,target)
+                  xy=[r["x"]+target[0],r["y"]+target[1]];p.mouse.move(*xy);p.wait_for_timeout(200)
+                  def pixels():
+                      return c.evaluate("""(canvas,[a,z])=>{
+                        const r=canvas.getBoundingClientRect(),sx=canvas.width/r.width,sy=canvas.height/r.height;
+                        const l=Math.max(0,Math.floor((Math.min(a[0],z[0])-24)*sx)),t=Math.max(0,Math.floor((Math.min(a[1],z[1])-24)*sy));
+                        const right=Math.min(canvas.width,Math.ceil((Math.max(a[0],z[0])+26)*sx)),bottom=Math.min(canvas.height,Math.ceil((Math.max(a[1],z[1])+26)*sy));
+                        const image=canvas.getContext('2d').getImageData(l,t,right-l,bottom-t),v=[z[0]-a[0],z[1]-a[1]],n=Math.hypot(...v);
+                        const out={scale:sx,endpoint:{cyan:0,warm:0,orange:0},route:{cyan:0,warm:0,orange:0},routeSamples:0,endpointSamples:0};
+                        for(let py=0;py<image.height;py++)for(let px=0;px<image.width;px++){
+                          const x=(l+px+.5)/sx,y=(t+py+.5)/sy,dx=x-a[0],dy=y-a[1],proj=(dx*v[0]+dy*v[1])/(n*n),perp=Math.abs(dx*v[1]-dy*v[0])/n,rad=Math.hypot(x-z[0],y-z[1]);
+                          const region=proj>=.28&&proj<=.72&&perp<=3?'route':rad>=5&&rad<=20?'endpoint':null;
+                          if(!region)continue;out[region+'Samples']++;
+                          const i=(py*image.width+px)*4,[R,G,B]=[image.data[i],image.data[i+1],image.data[i+2]];
+                          if(R<145&&G>150&&B>145&&G-R>35&&B-R>30)out[region].cyan++;
+                          if(R>140&&G>105&&R-G>=7&&G-B>=24)out[region].warm++;
+                          if(R>200&&G>110&&G<215&&B<155)out[region].orange++;
+                        }
+                        return out
+                      }""",[start,target])
+                  def mini():
+                      return mm.evaluate("""(canvas,p)=>{const x=Math.round(canvas.width*p.x/3200),y=Math.round(canvas.height*p.y/2200),s=canvas.width/canvas.getBoundingClientRect().width,pad=Math.ceil(8*s);const data=canvas.getContext('2d').getImageData(x-pad,y-pad,2*pad+1,2*pad+1).data;let cyan=0,orange=0;for(let i=0;i<data.length;i+=4){const [R,G,B]=[data[i],data[i+1],data[i+2]];if(R<145&&G>175&&B>175)cyan++;if(R>210&&G>125&&G<215&&B<145)orange++}return {cyan,orange}}""",world)
+                  def actor():
+                      now=snap();assert all(now[k]==base[k] for k in ["tick","time","player","camera","timeScale"]),(now["camera"],base["camera"])
+                      return now
+                  def order(kind):
+                      now=actor();assert now["order"]["type"]==kind,now["order"]
+                      if kind!="idle":assert math.hypot(now["order"]["destination"]["x"]-world["x"],now["order"]["destination"]["y"]-world["y"])<2,now["order"]
+                  empty=pixels();mini_empty=mini()
+                  p.keyboard.press("m");expect(banner).to_contain_text("强制移动");p.wait_for_timeout(180);order("idle");preview=pixels()
+                  p.mouse.click(*xy);expect(banner).to_have_count(0);p.wait_for_timeout(200);order("move");committed=pixels();mini_move=mini()
+                  p.keyboard.press("s");p.wait_for_timeout(200);order("idle");stop=pixels()
+                  p.mouse.click(*xy,button="right");p.wait_for_timeout(200);order("move");ordinary=pixels()
+                  p.keyboard.press("s");p.wait_for_timeout(160);p.keyboard.press("a");expect(banner).to_contain_text("攻击移动");p.wait_for_timeout(180);order("idle");attack_preview=pixels()
+                  p.mouse.click(*xy);expect(banner).to_have_count(0);p.wait_for_timeout(200);order("attackMove");attack=pixels();mini_attack=mini()
+                  p.keyboard.press("s");p.wait_for_timeout(200);order("idle");clear=pixels();mini_clear=mini()
+                  assert mini_move["cyan"]>=mini_empty["cyan"]+8 and mini_attack["orange"]>=mini_empty["orange"]+8 and mini_clear==mini_empty,(mini_empty,mini_move,mini_attack,mini_clear)
+                  assert stop==empty and clear==empty,(stop,clear,empty)
+                  assert ordinary==committed,(ordinary,committed)
                   assert not errors,errors
-                  print(json.dumps({"viewport":[w,h],"smooth":smooth,"mode":mode,"beforeDistance":dist(last),"enteredDistance":dist(now),"entryFocus":entered,"priorNext":next_before,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps),"actualPurchaseCost":125,"returnOrder":now["order"],"closeFocus":after_close,"events":p.evaluate("window.r103"),"pageErrors":errors},ensure_ascii=False),flush=True)
-              finally:mouse.button(False);ctx.close()
+                  print(json.dumps({"viewport":[w,h],"smooth":smooth,"start":start,"target":target,"world":world,"empty":empty,"previewM":preview,"committedM":committed,"ordinaryRight":ordinary,"previewA":attack_preview,"attackMove":attack,"miniEmpty":mini_empty,"miniMove":mini_move,"miniAttack":mini_attack,"stopCleared":True,"actualOrderPreserved":True,"pageErrors":errors},ensure_ascii=False),flush=True)
+              finally:ctx.close()
           if __name__=="__main__":
               ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
-              mouse=NativeMouse()
-              try:
-                  with sync_playwright() as pl:
-                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-                      try:
-                          for w,h in [(1024,768),(390,844)]:
-                              for mode in (["locked"] if w==1024 else ["mouse","touch","locked"]):scenario(b,mouse,a.url,w,h,a.smooth,mode)
-                      finally:b.close()
-              finally:mouse.close()
+              with sync_playwright() as pl:
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+                  try:
+                      for w,h in [(1368,912),(1024,768),(390,844)]:scenario(b,a.url,w,h,a.smooth)
+                  finally:b.close()
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r103-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+          timeout 600s python -u "$RUNNER_TEMP/r104-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -406,117 +369,80 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r103-parent.py" <<'PY'
-          """Genuine moving hero reaches shrine while shop stays open; actual keyboard focus audit."""
-          import argparse,ctypes,json,math
+          cat > "$RUNNER_TEMP/r104-parent.py" <<'PY'
+          """Real battlefield canvas ordinary move / attack-move marker and route pixels."""
+          import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
-          HOME={"x":245,"y":1970}
-          class NativeMouse:
-              def __init__(self):
-                  self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
-                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
-                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
-                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
-                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
-                  self.d=self.x11.XOpenDisplay(None);assert self.d
-              def move(self,x,y):
-                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
-              def button(self,down):
-                  assert self.xtest.XTestFakeButtonEvent(self.d,1,int(down),0);self.x11.XFlush(self.d)
-              def close(self):
-                  self.button(False);self.x11.XCloseDisplay(self.d)
-          
-          
-          def scenario(b,mouse,url,w,h,smooth,mode):
-              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2)
+          def scenario(b,url,w,h,smooth):
+              ctx=b.new_context(viewport={"width":w,"height":h},device_scale_factor=2,has_touch=True)
               p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
-              def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-              def focus():return p.evaluate("""()=>{const e=document.activeElement;return {id:e?.dataset?.testid||e?.getAttribute('aria-label')||e?.tagName,inside:!!e?.closest('[data-testid=shop-dialog]'),text:e?.textContent?.trim().slice(0,80)||''}}""")
-              def click(loc):
-                  if mode=="touch":loc.tap()
-                  elif mode=="locked":
-                      box=loc.bounding_box();assert box
-                      x=box["x"]+box["width"]/2;y=box["y"]+box["height"]/2
-                      for _ in range(18):
-                          cur=snap()["cursor"];assert cur;dx=x-cur["x"];dy=y-cur["y"]
-                          if abs(dx)<=2 and abs(dy)<=2:break
-                          mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
-                      cur=snap()["cursor"];assert abs(x-cur["x"])<=4 and abs(y-cur["y"])<=4,(cur,x,y)
-                      assert loc.evaluate("(e,p)=>{const t=document.elementFromPoint(...p);return t===e||e.contains(t)}",[cur["x"],cur["y"]])
-                      mouse.button(True);p.wait_for_timeout(60);mouse.button(False);p.wait_for_timeout(120)
-                  else:loc.click()
-              def dist(s):return math.hypot(s["player"]["position"]["x"]-HOME["x"],s["player"]["position"]["y"]-HOME["y"])
               try:
-                  p.goto(url,wait_until="networkidle",timeout=20000)
+                  p.goto(url,wait_until="networkidle")
                   if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
                   p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");assert p.evaluate("document.pointerLockElement===null")
-                  pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续")
-                  move=p.get_by_test_id("move-target-toggle");banner=p.get_by_test_id("targeting-status");mm=p.get_by_test_id("minimap")
-                  opener=p.get_by_test_id("shop-toggle");dialog=p.get_by_test_id("shop-dialog");ret=p.get_by_test_id("return-to-shop");shop_status=p.get_by_test_id("shop-access-state");pot=p.get_by_test_id("buy-renewal_tonic")
-                  move.tap();expect(banner).to_contain_text("强制移动");box=mm.bounding_box();p.touchscreen.tap(box["x"]+box["width"]*1000/3200,box["y"]+box["height"]*1500/2200)
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='move'");p.evaluate("window.__TRILANE_TEST__.advanceSeconds(8)");p.wait_for_timeout(150);s=snap();assert s["player"]["alive"] and dist(s)>360,s["player"]
-                  if mode=="locked":p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot().pointerLocked")
-                  click(opener);expect(dialog).to_be_visible();expect(ret).to_be_visible();click(ret);expect(dialog).to_have_count(0)
-                  assert snap()["order"]=={"type":"move","destination":HOME}
-                  click(opener);expect(dialog).to_be_visible();expect(shop_status).to_have_attribute("data-status","out-of-range");expect(ret).to_be_visible();expect(pot).to_be_disabled()
-                  p.evaluate("""window.r103=[];for(const n of ['pointerdown','mousedown','mouseup','click','keydown','focusin','focusout'])window.addEventListener(n,e=>{const t=e.target?.closest?.('button')||e.target;window.r103.push({n,trusted:e.isTrusted,detail:e.detail??null,key:e.key??null,target:t?.dataset?.testid||t?.getAttribute?.('aria-label')||t?.tagName,t:performance.now()})},true)""")
-                  # Actual keyboard Tab, never programmatic focus; source starts from
-                  # the ordinary modal opener after real user activation.
-                  route=[]
-                  for _ in range(24):
-                      if focus()["id"]=="return-to-shop":break
-                      p.keyboard.press("Tab");route.append(focus())
-                  assert focus()["id"]=="return-to-shop",(focus(),route)
-                  before=snap();p.keyboard.press("Tab");next_before=focus();assert next_before["inside"];p.keyboard.press("Shift+Tab");assert focus()["id"]=="return-to-shop"
-                  # Native game steps while the modal remains open at exact original
-                  # movement destination. No setting position/health or synthetic order.
-                  last=before
-                  for _ in range(28):
-                      p.evaluate("window.__TRILANE_TEST__.advanceSeconds(.25)");p.wait_for_timeout(100)
-                      now=snap()
-                      if dist(now)<=360:break
-                      assert ret.is_visible() and focus()["id"]=="return-to-shop";last=now
-                  assert dist(last)>360 and dist(now)<=360 and now["player"]["alive"],(dist(last),dist(now))
-                  expect(shop_status).to_have_attribute("data-status","in-range");expect(ret).to_have_count(0);expect(pot).to_be_enabled();expect(dialog).to_be_visible()
-                  assert now["order"]==before["order"] and now["player"]["inventory"]==before["player"]["inventory"]
-                  entered=focus();steps=[]
-                  for k in ["Shift+Tab"]*8+["Tab"]*8:
-                      p.keyboard.press(k);steps.append({"key":k,**focus()})
-                  assert snap()["tick"]==now["tick"] and snap()["order"]==now["order"] and snap()["player"]==now["player"],"focus navigation changed game"
-                  expect(dialog).to_be_visible()
-                  # Actual purchase remains available by the native pointer route.
-                  # Do not activate a stray background control with Enter.
-                  print(json.dumps({"FOCUS_STAGE":{"viewport":[w,h],"smooth":smooth,"mode":mode,"entryFocus":entered,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps)}},ensure_ascii=False),flush=True)
-                  if mode=="locked":
-                      # Real keyboard navigation scrolls the actual modal; do not
-                      # attempt to move the relative cursor to an offscreen button.
-                      for _ in range(12):
-                          if focus()["id"]=="buy-renewal_tonic":break
-                          p.keyboard.press("Tab")
-                      assert focus()["id"]=="buy-renewal_tonic";box=pot.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
-                  before_buy=snap();click(pot);p.wait_for_timeout(140);after_buy=snap();assert before_buy["player"]["gold"]-after_buy["player"]["gold"]==125,(before_buy["player"],after_buy["player"])
-                  assert after_buy["tick"]==before_buy["tick"] and after_buy["order"]==before_buy["order"]
-                  expect(dialog).to_be_visible()
-                  close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True)
-                  if mode=="locked":
-                      for _ in range(12):
-                          if focus()["text"]=="关闭 B / Esc":break
-                          p.keyboard.press("Tab")
-                      assert focus()["text"]=="关闭 B / Esc";box=close.bounding_box();assert box["y"]>=0 and box["y"]+box["height"]<=h,box
-                  click(close);expect(dialog).to_have_count(0);p.wait_for_timeout(120);after_close=focus();assert after_close["id"]=="battle-canvas",after_close
+                  p.get_by_test_id("pause-toggle").tap();expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
+                  c=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");banner=p.get_by_test_id("targeting-status")
+                  p.get_by_test_id("recenter-hero").tap();p.wait_for_timeout(180)
+                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
+                  c.focus();p.keyboard.press("s");base=snap()
+                  pos=base["player"]["position"];cam=base["camera"];r=c.bounding_box()
+                  start=[r["width"]/2+pos["x"]-cam["x"],r["height"]/2+pos["y"]-cam["y"]]
+                  # Fixed known empty ground direction, enough route separation at all
+                  # three actual widths; verify no target can be picked legitimately.
+                  target=[start[0]+100,start[1]-80]
+                  world={"x":pos["x"]+100,"y":pos["y"]-80}
+                  assert all(80<world[k]<m-80 for k,m in [("x",3200),("y",2200)])
+                  assert not any(q["alive"] and q["team"]=="ember" and math.hypot(q["position"]["x"]-world["x"],q["position"]["y"]-world["y"])<=q["radius"]+32 for k in ["aiTactics","towerTactics","creepTactics","coreTactics"] for q in base[k]),world
+                  for t in [.35,.55,.75,1]:
+                      pt=[start[0]+(target[0]-start[0])*t+r["x"],start[1]+(target[1]-start[1])*t+r["y"]]
+                      assert c.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",pt),(pt,start,target)
+                  xy=[r["x"]+target[0],r["y"]+target[1]];p.mouse.move(*xy);p.wait_for_timeout(200)
+                  def pixels():
+                      return c.evaluate("""(canvas,[a,z])=>{
+                        const r=canvas.getBoundingClientRect(),sx=canvas.width/r.width,sy=canvas.height/r.height;
+                        const l=Math.max(0,Math.floor((Math.min(a[0],z[0])-24)*sx)),t=Math.max(0,Math.floor((Math.min(a[1],z[1])-24)*sy));
+                        const right=Math.min(canvas.width,Math.ceil((Math.max(a[0],z[0])+26)*sx)),bottom=Math.min(canvas.height,Math.ceil((Math.max(a[1],z[1])+26)*sy));
+                        const image=canvas.getContext('2d').getImageData(l,t,right-l,bottom-t),v=[z[0]-a[0],z[1]-a[1]],n=Math.hypot(...v);
+                        const out={scale:sx,endpoint:{cyan:0,warm:0,orange:0},route:{cyan:0,warm:0,orange:0},routeSamples:0,endpointSamples:0};
+                        for(let py=0;py<image.height;py++)for(let px=0;px<image.width;px++){
+                          const x=(l+px+.5)/sx,y=(t+py+.5)/sy,dx=x-a[0],dy=y-a[1],proj=(dx*v[0]+dy*v[1])/(n*n),perp=Math.abs(dx*v[1]-dy*v[0])/n,rad=Math.hypot(x-z[0],y-z[1]);
+                          const region=proj>=.28&&proj<=.72&&perp<=3?'route':rad>=5&&rad<=20?'endpoint':null;
+                          if(!region)continue;out[region+'Samples']++;
+                          const i=(py*image.width+px)*4,[R,G,B]=[image.data[i],image.data[i+1],image.data[i+2]];
+                          if(R<145&&G>150&&B>145&&G-R>35&&B-R>30)out[region].cyan++;
+                          if(R>140&&G>105&&R-G>=7&&G-B>=24)out[region].warm++;
+                          if(R>200&&G>110&&G<215&&B<155)out[region].orange++;
+                        }
+                        return out
+                      }""",[start,target])
+                  def mini():
+                      return mm.evaluate("""(canvas,p)=>{const x=Math.round(canvas.width*p.x/3200),y=Math.round(canvas.height*p.y/2200),s=canvas.width/canvas.getBoundingClientRect().width,pad=Math.ceil(8*s);const data=canvas.getContext('2d').getImageData(x-pad,y-pad,2*pad+1,2*pad+1).data;let cyan=0,orange=0;for(let i=0;i<data.length;i+=4){const [R,G,B]=[data[i],data[i+1],data[i+2]];if(R<145&&G>175&&B>175)cyan++;if(R>210&&G>125&&G<215&&B<145)orange++}return {cyan,orange}}""",world)
+                  def actor():
+                      now=snap();assert all(now[k]==base[k] for k in ["tick","time","player","camera","timeScale"]),(now["camera"],base["camera"])
+                      return now
+                  def order(kind):
+                      now=actor();assert now["order"]["type"]==kind,now["order"]
+                      if kind!="idle":assert math.hypot(now["order"]["destination"]["x"]-world["x"],now["order"]["destination"]["y"]-world["y"])<2,now["order"]
+                  empty=pixels();mini_empty=mini()
+                  p.keyboard.press("m");expect(banner).to_contain_text("强制移动");p.wait_for_timeout(180);order("idle");preview=pixels()
+                  p.mouse.click(*xy);expect(banner).to_have_count(0);p.wait_for_timeout(200);order("move");committed=pixels();mini_move=mini()
+                  p.keyboard.press("s");p.wait_for_timeout(200);order("idle");stop=pixels()
+                  p.mouse.click(*xy,button="right");p.wait_for_timeout(200);order("move");ordinary=pixels()
+                  p.keyboard.press("s");p.wait_for_timeout(160);p.keyboard.press("a");expect(banner).to_contain_text("攻击移动");p.wait_for_timeout(180);order("idle");attack_preview=pixels()
+                  p.mouse.click(*xy);expect(banner).to_have_count(0);p.wait_for_timeout(200);order("attackMove");attack=pixels();mini_attack=mini()
+                  p.keyboard.press("s");p.wait_for_timeout(200);order("idle");clear=pixels();mini_clear=mini()
+                  assert mini_move["cyan"]>=mini_empty["cyan"]+8 and mini_attack["orange"]>=mini_empty["orange"]+8 and mini_clear==mini_empty,(mini_empty,mini_move,mini_attack,mini_clear)
+                  assert stop==empty and clear==empty,(stop,clear,empty)
+                  assert ordinary==committed,(ordinary,committed)
                   assert not errors,errors
-                  print(json.dumps({"viewport":[w,h],"smooth":smooth,"mode":mode,"beforeDistance":dist(last),"enteredDistance":dist(now),"entryFocus":entered,"priorNext":next_before,"steps":steps,"escapedCount":sum(not x["inside"] for x in steps),"actualPurchaseCost":125,"returnOrder":now["order"],"closeFocus":after_close,"events":p.evaluate("window.r103"),"pageErrors":errors},ensure_ascii=False),flush=True)
-              finally:mouse.button(False);ctx.close()
+                  print(json.dumps({"viewport":[w,h],"smooth":smooth,"start":start,"target":target,"world":world,"empty":empty,"previewM":preview,"committedM":committed,"ordinaryRight":ordinary,"previewA":attack_preview,"attackMove":attack,"miniEmpty":mini_empty,"miniMove":mini_move,"miniAttack":mini_attack,"stopCleared":True,"actualOrderPreserved":True,"pageErrors":errors},ensure_ascii=False),flush=True)
+              finally:ctx.close()
           if __name__=="__main__":
               ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
-              mouse=NativeMouse()
-              try:
-                  with sync_playwright() as pl:
-                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-                      try:
-                          for w,h in [(1024,768),(390,844)]:
-                              for mode in (["locked"] if w==1024 else ["mouse","touch","locked"]):scenario(b,mouse,a.url,w,h,a.smooth,mode)
-                      finally:b.close()
-              finally:mouse.close()
+              with sync_playwright() as pl:
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+                  try:
+                      for w,h in [(1368,912),(1024,768),(390,844)]:scenario(b,a.url,w,h,a.smooth)
+                  finally:b.close()
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r103-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 600s python -u "$RUNNER_TEMP/r104-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
