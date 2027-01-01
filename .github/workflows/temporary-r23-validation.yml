@@ -1,4 +1,4 @@
-name: R109 bounded passive chronology in exact full history
+name: R110 exact actual browser-denied lock and keyboard focus audit
 on:
   push:
     branches:
@@ -6,21 +6,21 @@ on:
 permissions:
   contents: read
 jobs:
-  verify_history:
+  verify_crisp:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 15
     steps:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'f4e67b35d1f632cfb004661074f57b29d77d5f7d'
+          ref: 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
           persist-credentials: false
-          fetch-depth: 26
+          fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'f4e67b35d1f632cfb004661074f57b29d77d5f7d'
-          test "$(git rev-parse HEAD^{tree})" = '916e8e394fb07405ea46303f25c32e093ce442b3'
-          test "$(git rev-parse HEAD^)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
+          test "$(git rev-parse HEAD)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
+          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
+          test "$(git rev-parse HEAD^)" = '73802eb7049efef9a21a03b02030e6e69701de4e'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -39,7 +39,6 @@ jobs:
           "$CHROMIUM" --version
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
       - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
-        id: history_setup
         run: |
           command -v xvfb-run
           xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
@@ -60,26 +59,239 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Exact r108_parent source and bounded production build
-        id: r108_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
+      - name: Build exact published parent
+        run: npm run build
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
         run: |
           set -euo pipefail
-          cp scripts/verify-own-fountain-range-browser.py "$RUNNER_TEMP/r108-ui.py"
-          git checkout --detach 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
-          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
-          echo "HISTORY r108_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r108_parent build done"
-      - name: Exact released R106 parent actual own fountain range and A boundary pixel controls
-        id: r108_parent
-        if: always() && steps.r108_parent_build.outcome == 'success'
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "candidate own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "candidate own server failed TERM; kill isolated group and fail"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              timeout -k 5s 10s cat "$log" || true
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          cat > "$RUNNER_TEMP/r110-parent.py" <<'PY'
+          """Actual sandbox-denied pointer lock and keyboard focus continuity."""
+          import argparse,json,math
+          from playwright.sync_api import sync_playwright,expect
+          def scenario(b,url,w,h,smooth,mode,baseline):
+              ctx=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,has_touch=True);p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+              try:
+                  # Real browser-enforced sandbox policy, no JS API mock or synthetic events.
+                  p.set_content('<html><body style="margin:0;overflow:hidden"><iframe sandbox="allow-scripts allow-same-origin" src="'+url+'" style="width:100vw;height:100vh;border:0;display:block"></iframe></body></html>')
+                  fr=p.frame_locator('iframe');fr.get_by_test_id('start-game').wait_for();f=p.frames[-1]
+                  f.evaluate("""()=>{window.r110={errors:[],clicks:[]};document.addEventListener('pointerlockerror',e=>window.r110.errors.push({trusted:e.isTrusted,at:performance.now(),lock:!!document.pointerLockElement}));window.addEventListener('click',e=>{if(e.target?.closest?.('[data-testid=pointer-lock-toggle]'))window.r110.clicks.push({trusted:e.isTrusted,detail:e.detail,pointerType:e.pointerType??null,at:performance.now()})},true)}""")
+                  if smooth:fr.get_by_test_id('display-quality-menu').tap();expect(fr.get_by_test_id('display-quality-menu')).to_have_attribute('aria-pressed','true')
+                  fr.get_by_test_id('hero-ranger').tap();fr.get_by_test_id('start-game').tap();f.wait_for_function('window.__TRILANE_TEST__.snapshot()?.player')
+                  c=fr.get_by_test_id('battle-canvas');pause=fr.get_by_test_id('pause-toggle');mm=fr.get_by_test_id('minimap');lock=fr.get_by_test_id('pointer-lock-toggle');banner=fr.get_by_test_id('targeting-status')
+                  def snap():return f.evaluate('window.__TRILANE_TEST__.snapshot(true)')
+                  def active():return f.evaluate("document.activeElement?.getAttribute('data-testid')")
+                  def events():return f.evaluate('window.r110')
+                  def canvas_click():
+                      xy=[round(w*.5),round(h*.48)];assert c.evaluate('(e,p)=>document.elementFromPoint(...p)===e',xy),xy
+                      p.mouse.click(*xy);assert active()=='battle-canvas'
+                  def pause_state(paused):expect(pause).to_contain_text('继续' if paused else '暂停')
+                  pause.tap();pause_state(True)
+                  mm.click();mm.click(button='right');p.wait_for_timeout(180);initial=snap()
+                  assert initial['order']['type']=='move' and initial['timeScale']==.5 and not initial['pointerLocked'] and not f.evaluate('!!document.pointerLockElement')
+                  assert 1400<initial['camera']['x']<1800 and 900<initial['camera']['y']<1300,initial['camera']
+                  if mode=='mouse':lock.click()
+                  elif mode=='touch':lock.tap()
+                  else:
+                      canvas_click()
+                      for _ in range(22):
+                          if active()=='pointer-lock-toggle':break
+                          p.keyboard.press('Tab')
+                      assert active()=='pointer-lock-toggle',active();p.keyboard.press('Enter')
+                  f.wait_for_function('window.r110.errors.length>0',timeout=5000);expect(lock).to_have_attribute('aria-pressed','false');p.wait_for_timeout(180)
+                  ev=events();assert ev['errors'] and any(e['trusted'] and not e['lock'] for e in ev['errors']),ev
+                  click=ev['clicks'][-1];assert click['trusted'] and click['detail']==(0 if mode=='keyboard' else 1),click
+                  if mode in ('mouse','touch'):assert click['pointerType']==mode,click
+                  start=snap();assert start['order']==initial['order'] and not start['pointerLocked'] and start['timeScale']==.5
+                  focus=active()
+                  if mode=='keyboard' or (baseline and mode=='mouse'):assert focus=='pointer-lock-toggle',focus
+                  if not baseline and mode!='keyboard':assert focus=='battle-canvas',focus
+                  available=focus=='battle-canvas'
+                  # First actual P, then restore paused if it really worked.
+                  p.keyboard.press('p');p.wait_for_timeout(100);pauseWorks='暂停' in pause.inner_text()
+                  assert pauseWorks==available,(focus,pause.inner_text())
+                  if pauseWorks:p.keyboard.press('p');pause_state(True)
+                  observations={}
+                  for key,name in [('a','攻击移动'),('q','贯风箭'),('m','强制移动')]:
+                      before=snap();p.keyboard.press(key);p.wait_for_timeout(130);on=banner.count()>0
+                      assert on==available,(key,focus,on)
+                      if on:expect(banner).to_contain_text(name);p.keyboard.press('Escape');expect(banner).to_have_count(0)
+                      after=snap();assert after['player']['mana']==before['player']['mana'] and after['order']==before['order']
+                      observations[key]=on
+                  p.keyboard.press('h');p.wait_for_timeout(150);hold=snap()['order']['type'];assert hold==('hold' if available else 'move'),(hold,focus)
+                  p.keyboard.press('s');p.wait_for_timeout(150);stop=snap()['order']['type'];assert stop==('idle' if available else 'move'),(stop,focus)
+                  cam0=snap()['camera'];p.keyboard.down('ArrowRight');p.wait_for_timeout(260);p.keyboard.up('ArrowRight');p.wait_for_timeout(100);cam1=snap()['camera'];dx=cam1['x']-cam0['x'];assert (dx>30 if available else abs(dx)<1e-8),(dx,focus)
+                  if mode!='keyboard':
+                      beforeSpace=snap();p.keyboard.press('Space');p.wait_for_timeout(250);afterSpace=snap();player=afterSpace['player']['position']
+                      jump=math.hypot(afterSpace['camera']['x']-beforeSpace['camera']['x'],afterSpace['camera']['y']-beforeSpace['camera']['y']);assert (jump>500 if available else jump<1e-8),(jump,focus)
+                  else:
+                      # Keyboard focus remains accessible after native refusal.
+                      p.keyboard.press('Tab');assert active()=='recenter-hero',active();jump=None
+                  # Actual ordinary canvas click restores the original shortcuts (fallback).
+                  canvas_click();p.keyboard.press('a');expect(banner).to_contain_text('攻击移动');p.keyboard.press('Escape');expect(banner).to_have_count(0)
+                  p.keyboard.press('q');expect(banner).to_contain_text('贯风箭');p.keyboard.press('Escape');expect(banner).to_have_count(0)
+                  p.keyboard.press('h');p.wait_for_timeout(120);assert snap()['order']['type']=='hold'
+                  p.keyboard.press('s');p.wait_for_timeout(120);assert snap()['order']['type']=='idle'
+                  p.keyboard.press('p');pause_state(False);p.keyboard.press('p');pause_state(True)
+                  assert not errors,errors
+                  print(json.dumps({'viewport':[w,h],'smooth':smooth,'mode':mode,'baseline':baseline,'click':click,'actualBrowserDenial':ev['errors'],'focusAfterDeniedRequest':focus,'pauseWorked':pauseWorks,'aimWorked':observations,'holdOrder':hold,'stopOrder':stop,'arrowDx':dx,'spaceJump':jump,'actualFallbackCanvasRestored':True,'errors':errors},ensure_ascii=False),flush=True)
+              finally:ctx.close()
+          if __name__=='__main__':
+              ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--smooth',action='store_true');ap.add_argument('--baseline',action='store_true');a=ap.parse_args()
+              with sync_playwright() as pl:
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
+                  try:
+                      for w,h in [(1368,912),(1024,768),(390,844)]:
+                          for mode in ['mouse','touch','keyboard']:scenario(b,a.url,w,h,a.smooth,mode,a.baseline)
+                  finally:b.close()
+          PY
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r110-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+  verify_smooth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
+        with:
+          ref: 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
+          persist-credentials: false
+          fetch-depth: 22
+      - name: Verify source identity
         run: |
-          set -euo pipefail
           test "$(git rev-parse HEAD)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
           test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
-          log="$RUNNER_TEMP/r108-parent-server.log"
-          port=3191
+          test "$(git rev-parse HEAD^)" = '73802eb7049efef9a21a03b02030e6e69701de4e'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact dependency lock and standard browser
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROMIUM"
+          "$CHROMIUM" --version
+          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Build exact published parent
+        run: npm run build
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
           command -v ss
           echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
           test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
@@ -89,16 +301,16 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
-            echo "HISTORY r108_parent own server cleanup start pid=$server"
+            echo "candidate own server cleanup start pid=$server"
             if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
             for i in $(seq 1 30); do
               if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
             if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r108_parent own server failed to stop; killing its isolated process group"
+              echo "candidate own server failed TERM; kill isolated group and fail"
               if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
+              timeout -k 5s 10s cat "$log" || true
               exit 1
             fi
             wait "$server" 2>/dev/null || true
@@ -109,10 +321,10 @@ jobs:
             done
             remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
             if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
             fi
-            echo "HISTORY r108_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
             exit "$status"
           }
           trap cleanup EXIT
@@ -161,1582 +373,84 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          echo "HISTORY r108_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r108-ui.py" --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r108-ui.py" --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r108_parent actual browser done"
-          echo "HISTORY r108_parent exact R106 released A boundary start"
-          timeout -k 5s 600s python -u scripts/verify-attack-move-boundary-preview-browser.py --url http://127.0.0.1:3191/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s python -u scripts/verify-attack-move-boundary-preview-browser.py --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r108_parent exact R106 released A boundary done"
-      - name: Exact r106_parent source and bounded production build
-        id: r106_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-attack-move-boundary-preview-browser.py "$RUNNER_TEMP/r106-ui.py"
-          git checkout --detach '73802eb7049efef9a21a03b02030e6e69701de4e'
-          test "$(git rev-parse HEAD^{tree})" = 'b46b956d40b7094382b5891006d3182da8bd3e20'
-          echo "HISTORY r106_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r106_parent build done"
-      - name: Exact released R104 parent actual A boundary and ordinary route pixel controls
-        id: r106_parent
-        if: always() && steps.r106_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '73802eb7049efef9a21a03b02030e6e69701de4e'
-          test "$(git rev-parse HEAD^{tree})" = 'b46b956d40b7094382b5891006d3182da8bd3e20'
-          log="$RUNNER_TEMP/r106-parent-server.log"
-          port=3190
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r106_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r106_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r106_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r106_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r106-ui.py" --url http://127.0.0.1:3190/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r106-ui.py" --url http://127.0.0.1:3190/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r106_parent actual browser done"
-          echo "HISTORY r106_parent exact R104 released ordinary route start"
-          timeout -k 5s 600s python -u scripts/verify-battle-ordinary-route-browser.py --url http://127.0.0.1:3190/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s python -u scripts/verify-battle-ordinary-route-browser.py --url http://127.0.0.1:3190/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r106_parent exact R104 released ordinary route done"
-      - name: Exact r104_parent source and bounded production build
-        id: r104_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-battle-ordinary-route-browser.py "$RUNNER_TEMP/r104-ui.py"
-          git checkout --detach '53dd3c49d4d0f978dda76542640dc3236870dace'
-          test "$(git rev-parse HEAD^{tree})" = 'c00b616ebc2a7334f003b173add9fc82ee24de77'
-          echo "HISTORY r104_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r104_parent build done"
-      - name: Exact released R102 parent actual ordinary route and fountain return focus
-        id: r104_parent
-        if: always() && steps.r104_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '53dd3c49d4d0f978dda76542640dc3236870dace'
-          test "$(git rev-parse HEAD^{tree})" = 'c00b616ebc2a7334f003b173add9fc82ee24de77'
-          log="$RUNNER_TEMP/r104-parent-server.log"
-          port=3189
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r104_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r104_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r104_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r104_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r104-ui.py" --url http://127.0.0.1:3189/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r104-ui.py" --url http://127.0.0.1:3189/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r104_parent actual browser done"
-          echo "HISTORY r104_parent exact R102 released fountain return focus start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-shop-return-focus-browser.py --url http://127.0.0.1:3189/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-shop-return-focus-browser.py --url http://127.0.0.1:3189/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r104_parent exact R102 released fountain return focus done"
-      - name: Exact r102_parent source and bounded production build
-        id: r102_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-shop-return-focus-browser.py "$RUNNER_TEMP/r102-ui.py"
-          git checkout --detach 'fb67615751a933a788ba86c5788c2938723828f3'
-          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
-          echo "HISTORY r102_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r102_parent build done"
-      - name: Exact released R97 parent actual fountain return focus and combat cue controls
-        id: r102_parent
-        if: always() && steps.r102_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
-          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
-          log="$RUNNER_TEMP/r102-parent-server.log"
-          port=3188
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r102_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r102_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r102_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r102_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r102-ui.py" --url http://127.0.0.1:3188/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r102-ui.py" --url http://127.0.0.1:3188/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r102_parent actual browser done"
-          echo "HISTORY r102_parent exact R97 released combat cue start"
-          timeout -k 5s 600s python -u scripts/verify-target-aim-readout-layout-browser.py --url http://127.0.0.1:3188/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s python -u scripts/verify-target-aim-readout-layout-browser.py --url http://127.0.0.1:3188/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r102_parent exact R97 released combat cue done"
-      - name: Exact r97_parent source and bounded production build
-        id: r97_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-target-aim-readout-layout-browser.py "$RUNNER_TEMP/r97-ui.py"
-          git checkout --detach '4fba690cb313ad09346fd96308023960f9a3b85f'
-          test "$(git rev-parse HEAD^{tree})" = '7c9c4a04b9fa2f55ef481e38c56e3547123e78e6'
-          echo "HISTORY r97_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r97_parent build done"
-      - name: Exact released R96 parent combat cue text overlap and hybrid touch controls
-        id: r97_parent
-        if: always() && steps.r97_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
-          test "$(git rev-parse HEAD^{tree})" = '7c9c4a04b9fa2f55ef481e38c56e3547123e78e6'
-          log="$RUNNER_TEMP/r97-parent-server.log"
-          port=3187
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r97_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r97_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r97_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r97_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r97-ui.py" --url http://127.0.0.1:3187/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r97-ui.py" --url http://127.0.0.1:3187/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r97_parent actual browser done"
-          echo "HISTORY r97_parent exact R96 released hybrid touch start"
-          timeout -k 5s 360s python -u scripts/verify-hybrid-minimap-rearm-browser.py --url http://127.0.0.1:3187/ --chromium "$CHROMIUM"
-          timeout -k 5s 360s python -u scripts/verify-hybrid-minimap-rearm-browser.py --url http://127.0.0.1:3187/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r97_parent exact R96 released hybrid touch done"
-      - name: Exact r96_parent source and bounded production build
-        id: r96_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-hybrid-minimap-rearm-browser.py "$RUNNER_TEMP/r96-ui.py"
-          git checkout --detach '0645313ccaf01a099c019c78c7475e6573a593e5'
-          test "$(git rev-parse HEAD^{tree})" = '473900aac830cf22d63458a5800da48097e9c692'
-          echo "HISTORY r96_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r96_parent build done"
-      - name: Exact released R95 parent hybrid held minimap rearm failure and cross-target touch controls
-        id: r96_parent
-        if: always() && steps.r96_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '0645313ccaf01a099c019c78c7475e6573a593e5'
-          test "$(git rev-parse HEAD^{tree})" = '473900aac830cf22d63458a5800da48097e9c692'
-          log="$RUNNER_TEMP/r96-parent-server.log"
-          port=3186
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r96_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r96_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r96_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r96_parent actual browser start"
-          timeout -k 5s 360s python -u "$RUNNER_TEMP/r96-ui.py" --url http://127.0.0.1:3186/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 360s python -u "$RUNNER_TEMP/r96-ui.py" --url http://127.0.0.1:3186/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r96_parent actual browser done"
-          echo "HISTORY r96_parent exact R95 released cross-target touch start"
-          timeout -k 5s 360s python -u scripts/verify-cross-target-minimap-touch-browser.py --url http://127.0.0.1:3186/ --chromium "$CHROMIUM"
-          timeout -k 5s 360s python -u scripts/verify-cross-target-minimap-touch-browser.py --url http://127.0.0.1:3186/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r96_parent exact R95 released cross-target touch done"
-      - name: Exact r95_parent source and bounded production build
-        id: r95_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-cross-target-minimap-touch-browser.py "$RUNNER_TEMP/r95-ui.py"
-          git checkout --detach '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
-          test "$(git rev-parse HEAD^{tree})" = 'c577c51dcd56bb08296992d26514e546b7d5e0da'
-          echo "HISTORY r95_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r95_parent build done"
-      - name: Exact released R94 parent cross-target touch failure and native status layout
-        id: r95_parent
-        if: always() && steps.r95_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '0e26af73099d81417d1ce60bfeee5f1e5f4b6fa0'
-          test "$(git rev-parse HEAD^{tree})" = 'c577c51dcd56bb08296992d26514e546b7d5e0da'
-          log="$RUNNER_TEMP/r95-parent-server.log"
-          port=3185
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r95_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r95_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r95_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r95_parent actual browser start"
-          timeout -k 5s 360s python -u "$RUNNER_TEMP/r95-ui.py" --url http://127.0.0.1:3185/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 360s python -u "$RUNNER_TEMP/r95-ui.py" --url http://127.0.0.1:3185/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r95_parent actual browser done"
-          echo "HISTORY r95_parent exact R94 released status layout start"
-          timeout -k 5s 600s python -u scripts/verify-combat-status-warning-layout-browser.py --url http://127.0.0.1:3185/ --chromium "$CHROMIUM" --quality crisp
-          timeout -k 5s 600s python -u scripts/verify-combat-status-warning-layout-browser.py --url http://127.0.0.1:3185/ --chromium "$CHROMIUM" --quality crisp --prelock-shield
-          timeout -k 5s 600s python -u scripts/verify-combat-status-warning-layout-browser.py --url http://127.0.0.1:3185/ --chromium "$CHROMIUM" --quality smooth
-          timeout -k 5s 600s python -u scripts/verify-combat-status-warning-layout-browser.py --url http://127.0.0.1:3185/ --chromium "$CHROMIUM" --quality smooth --prelock-shield
-          echo "HISTORY r95_parent exact R94 released status layout done"
-      - name: Exact r94_parent source and bounded production build
-        id: r94_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-combat-status-warning-layout-browser.py "$RUNNER_TEMP/r94-ui.py"
-          git checkout --detach 'f37a8d19ded85868ffde7d2814c433dda2c04802'
-          test "$(git rev-parse HEAD^{tree})" = '8c0717230ad71ea9793cf5b7d537ddaef40b75e1'
-          echo "HISTORY r94_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r94_parent build done"
-      - name: Exact released R93 parent exact two actual native combat-status timings and released extreme HUD
-        id: r94_parent
-        if: always() && steps.r94_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'f37a8d19ded85868ffde7d2814c433dda2c04802'
-          test "$(git rev-parse HEAD^{tree})" = '8c0717230ad71ea9793cf5b7d537ddaef40b75e1'
-          log="$RUNNER_TEMP/r94-parent-server.log"
-          port=3184
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r94_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r94_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r94_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r94_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r94-ui.py" --url http://127.0.0.1:3184/ --chromium "$CHROMIUM" --baseline --quality crisp
-          echo "HISTORY r94_parent actual browser done"
-          echo "HISTORY r94_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r94-ui.py" --url http://127.0.0.1:3184/ --chromium "$CHROMIUM" --baseline --quality crisp --prelock-shield
-          echo "HISTORY r94_parent actual browser done"
-          echo "HISTORY r94_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r94-ui.py" --url http://127.0.0.1:3184/ --chromium "$CHROMIUM" --baseline --quality smooth
-          echo "HISTORY r94_parent actual browser done"
-          echo "HISTORY r94_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r94-ui.py" --url http://127.0.0.1:3184/ --chromium "$CHROMIUM" --baseline --quality smooth --prelock-shield
-          echo "HISTORY r94_parent actual browser done"
-          echo "HISTORY r94_parent exact R93 released touch HUD start"
-          timeout -k 5s 600s python -u scripts/verify-extreme-touch-hud-browser.py --url http://127.0.0.1:3184/ --chromium "$CHROMIUM" --quality crisp
-          timeout -k 5s 600s python -u scripts/verify-extreme-touch-hud-browser.py --url http://127.0.0.1:3184/ --chromium "$CHROMIUM" --quality smooth
-          echo "HISTORY r94_parent exact R93 released touch HUD done"
-      - name: Exact r93_parent source and bounded production build
-        id: r93_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-extreme-touch-hud-browser.py "$RUNNER_TEMP/r93-ui.py"
-          git checkout --detach 'e80e05b932f81d5ef3d3eaa24bb942f4ef38eea5'
-          test "$(git rev-parse HEAD^{tree})" = '530afd1461c0aa0e3a909ecd62be977b58853000'
-          echo "HISTORY r93_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r93_parent build done"
-      - name: Exact released R92 parent actual extreme touch HUD baseline and exact R92 warning
-        id: r93_parent
-        if: always() && steps.r93_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'e80e05b932f81d5ef3d3eaa24bb942f4ef38eea5'
-          test "$(git rev-parse HEAD^{tree})" = '530afd1461c0aa0e3a909ecd62be977b58853000'
-          log="$RUNNER_TEMP/r93-parent-server.log"
-          port=3183
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r93_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r93_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r93_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r93_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r93-ui.py" --url http://127.0.0.1:3183/ --chromium "$CHROMIUM" --baseline --quality crisp
-          echo "HISTORY r93_parent actual browser done"
-          echo "HISTORY r93_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r93-ui.py" --url http://127.0.0.1:3183/ --chromium "$CHROMIUM" --baseline --quality smooth
-          echo "HISTORY r93_parent actual browser done"
-          echo "HISTORY r93_parent exact R92 released tower-warning control start"
-          timeout -k 5s 420s python -u scripts/verify-tower-aim-layout-browser.py --url http://127.0.0.1:3183/ --chromium "$CHROMIUM" --quality crisp
-          timeout -k 5s 420s python -u scripts/verify-tower-aim-layout-browser.py --url http://127.0.0.1:3183/ --chromium "$CHROMIUM" --quality smooth
-          echo "HISTORY r93_parent exact R92 released tower-warning control done"
-      - name: Exact r92_parent source and bounded production build
-        id: r92_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-tower-aim-layout-browser.py "$RUNNER_TEMP/r92-ui.py"
-          git checkout --detach '54d5aa644d2b1982b5928691774ebeac3fbb79b3'
-          test "$(git rev-parse HEAD^{tree})" = 'e4de4d76078044192a4e0f01573529b9330163f7'
-          echo "HISTORY r92_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r92_parent build done"
-      - name: Exact released R91 parent actual tower warning and aiming baseline
-        id: r92_parent
-        if: always() && steps.r92_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '54d5aa644d2b1982b5928691774ebeac3fbb79b3'
-          test "$(git rev-parse HEAD^{tree})" = 'e4de4d76078044192a4e0f01573529b9330163f7'
-          log="$RUNNER_TEMP/r92-parent-server.log"
-          port=3182
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r92_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r92_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r92_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r92_parent actual browser start"
-          timeout -k 5s 420s python -u "$RUNNER_TEMP/r92-ui.py" --url http://127.0.0.1:3182/ --chromium "$CHROMIUM" --baseline --quality crisp
-          echo "HISTORY r92_parent actual browser done"
-          echo "HISTORY r92_parent actual browser start"
-          timeout -k 5s 420s python -u "$RUNNER_TEMP/r92-ui.py" --url http://127.0.0.1:3182/ --chromium "$CHROMIUM" --baseline --quality smooth
-          echo "HISTORY r92_parent actual browser done"
-      - name: Exact r91_parent source and bounded production build
-        id: r91_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-friendly-hero-inspection-browser.py "$RUNNER_TEMP/r91-ui.py"
-          git checkout --detach '62b39f78445342521cfbf43b6412a1732c09842f'
-          test "$(git rev-parse HEAD^{tree})" = 'e90579db88dfc553203e2208a9654d7fe998b3ae'
-          echo "HISTORY r91_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r91_parent build done"
-      - name: Exact released R90 parent actual friendly hero inspection baseline
-        id: r91_parent
-        if: always() && steps.r91_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '62b39f78445342521cfbf43b6412a1732c09842f'
-          test "$(git rev-parse HEAD^{tree})" = 'e90579db88dfc553203e2208a9654d7fe998b3ae'
-          log="$RUNNER_TEMP/r91-parent-server.log"
-          port=3181
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r91_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r91_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r91_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r91_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r91-ui.py" --url http://127.0.0.1:3181/ --chromium "$CHROMIUM" --baseline
-          echo "HISTORY r91_parent actual browser done"
-          echo "HISTORY r91_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r91-ui.py" --url http://127.0.0.1:3181/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r91_parent actual browser done"
-      - name: Exact r90_parent source and bounded production build
-        id: r90_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-toast-input-browser.py "$RUNNER_TEMP/r90-ui.py"
-          test "$(git hash-object "$RUNNER_TEMP/r90-ui.py")" = '3f603999ffacb434ef012b48196785b8d084fc7b'
-          cp "$RUNNER_TEMP/r90-ui.py" "$RUNNER_TEMP/r90-ui.original.py"
-          cat > "$RUNNER_TEMP/r90-ui.py" <<'PY'
-          """Real native success/rejection toast must never consume battlefield input."""
-          import argparse,ctypes,json,math,traceback
+          cat > "$RUNNER_TEMP/r110-parent.py" <<'PY'
+          """Actual sandbox-denied pointer lock and keyboard focus continuity."""
+          import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
-          
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          MODES=["mouse","touch","locked"]
-          
-          class NativeMouse:
-              def __init__(self):
-                  self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
-                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
-                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
-                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
-                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
-                  self.d=self.x11.XOpenDisplay(None);assert self.d
-              def move(self,x,y):
-                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
-              def click(self,button):
-                  b=3 if button=="right" else 1
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,1,0);self.x11.XFlush(self.d)
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,0,0);self.x11.XFlush(self.d)
-              def close(self):self.x11.XCloseDisplay(self.d)
-          
-          def scenario(browser,mouse,url,size,smooth,baseline,mode):
-              w,h=size;touch=mode=="touch";locked=mode=="locked"
-              ctx=browser.new_context(viewport={"width":w,"height":h},has_touch=touch,device_scale_factor=2 if smooth else 1)
-              p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
-              observe_stop=False;stop_seq=0;last_stop=None
-              def snap():
-                  nonlocal observe_stop,stop_seq,last_stop
-                  if not observe_stop:return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-                  observe_stop=False;stop_seq+=1
-                  # Preserve the original immediate authoritative snapshot. Event data
-                  # are read atomically in the same JS task, not a later poll or wait.
-                  pack=p.evaluate("""()=>{const start=performance.now(),state=window.__TRILANE_TEST__.snapshot(true),end=performance.now();return {state,observation:{start,end,order:state.order,tick:state.tick,time:state.time,cursor:state.cursor,cachedLocked:state.pointerLocked,physicalLock:!!document.pointerLockElement,focused:document.hasFocus(),events:window.r109Trace.slice(-30)}}}""")
-                  last_stop=pack["observation"]
-                  print(json.dumps({"R109_ORIGINAL_IMMEDIATE_STOP":{"viewport":[w,h],"smooth":smooth,"mode":mode,"baseline":baseline,"sequence":stop_seq,**last_stop}},ensure_ascii=False),flush=True)
-                  return pack["state"]
-              def same_actor(a,b):
-                  assert all(a[k]==b[k] for k in ["tick","player","timeScale","camera","pointerLocked"]),[k for k in ["tick","player","timeScale","camera","pointerLocked"] if a[k]!=b[k]]
-                  assert a["timeScale"]==.5
-              def real_relative(x,y):
-                  for _ in range(18):
-                      c=snap()["cursor"];assert c
-                      dx=x-c["x"];dy=y-c["y"]
-                      if abs(dx)<=2 and abs(dy)<=2:break
-                      mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
-                  c=snap()["cursor"];assert abs(c["x"]-x)<=3 and abs(c["y"]-y)<=3,(c,x,y)
-                  return (c["x"],c["y"])
-              def point(x,y):
-                  if locked:return real_relative(x,y)
-                  if not touch:p.mouse.move(x,y)
-                  return (x,y)
-              def click_xy(x,y,button="left"):
-                  pos=point(x,y)
-                  if locked:mouse.click(button)
-                  elif touch:
-                      assert button=="left";p.touchscreen.tap(x,y)
-                  else:p.mouse.click(x,y,button=button)
-                  return pos
-              def control(locator):
-                  nonlocal observe_stop
-                  if touch:locator.tap()
-                  elif locked:
-                      b=locator.bounding_box();assert b;click_xy(round(b["x"]+b["width"]/2),round(b["y"]+b["height"]/2))
-                      # Mark in Python only AFTER the unchanged XTest flush. No pre-click
-                      # or between-click IPC, sleep, synchronization or corrective input.
-                      if locator is stop:observe_stop=True
-                  else:locator.click()
-              def events():return p.evaluate("window.r90Inputs")
-              def reset():p.evaluate("window.r90Inputs=[]")
-              def native_click_seen():
-                  e=events();assert any(x["trusted"] and x["n"] in ("mousedown","pointerdown","touchstart") for x in e),e
-                  if locked:assert any(x["trusted"] and x["locked"] and x["n"]=="mousedown" for x in e),e
+          def scenario(b,url,w,h,smooth,mode,baseline):
+              ctx=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,has_touch=True);p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
               try:
-                  print(json.dumps({"R90_STAGE":"start","viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode}),flush=True)
-                  p.goto(url,wait_until="networkidle",timeout=20000)
-                  entry=lambda e:e.tap() if touch else e.click()
-                  if smooth:
-                      entry(p.get_by_test_id("display-quality-menu"));expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  entry(p.get_by_test_id("hero-ranger"));entry(p.get_by_test_id("start-game"))
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  canvas=p.get_by_test_id("battle-canvas");pause=p.get_by_test_id("pause-toggle");mm=p.get_by_test_id("minimap")
-                  toast=p.locator(".toast");banner=p.get_by_test_id("targeting-status");move=p.get_by_test_id("move-target-toggle");stop=p.get_by_test_id("stop-command")
-                  if touch:
-                      assert p.evaluate("document.pointerLockElement===null");entry(mm);entry(pause)
+                  # Real browser-enforced sandbox policy, no JS API mock or synthetic events.
+                  p.set_content('<html><body style="margin:0;overflow:hidden"><iframe sandbox="allow-scripts allow-same-origin" src="'+url+'" style="width:100vw;height:100vh;border:0;display:block"></iframe></body></html>')
+                  fr=p.frame_locator('iframe');fr.get_by_test_id('start-game').wait_for();f=p.frames[-1]
+                  f.evaluate("""()=>{window.r110={errors:[],clicks:[]};document.addEventListener('pointerlockerror',e=>window.r110.errors.push({trusted:e.isTrusted,at:performance.now(),lock:!!document.pointerLockElement}));window.addEventListener('click',e=>{if(e.target?.closest?.('[data-testid=pointer-lock-toggle]'))window.r110.clicks.push({trusted:e.isTrusted,detail:e.detail,pointerType:e.pointerType??null,at:performance.now()})},true)}""")
+                  if smooth:fr.get_by_test_id('display-quality-menu').tap();expect(fr.get_by_test_id('display-quality-menu')).to_have_attribute('aria-pressed','true')
+                  fr.get_by_test_id('hero-ranger').tap();fr.get_by_test_id('start-game').tap();f.wait_for_function('window.__TRILANE_TEST__.snapshot()?.player')
+                  c=fr.get_by_test_id('battle-canvas');pause=fr.get_by_test_id('pause-toggle');mm=fr.get_by_test_id('minimap');lock=fr.get_by_test_id('pointer-lock-toggle');banner=fr.get_by_test_id('targeting-status')
+                  def snap():return f.evaluate('window.__TRILANE_TEST__.snapshot(true)')
+                  def active():return f.evaluate("document.activeElement?.getAttribute('data-testid')")
+                  def events():return f.evaluate('window.r110')
+                  def canvas_click():
+                      xy=[round(w*.5),round(h*.48)];assert c.evaluate('(e,p)=>document.elementFromPoint(...p)===e',xy),xy
+                      p.mouse.click(*xy);assert active()=='battle-canvas'
+                  def pause_state(paused):expect(pause).to_contain_text('继续' if paused else '暂停')
+                  pause.tap();pause_state(True)
+                  mm.click();mm.click(button='right');p.wait_for_timeout(180);initial=snap()
+                  assert initial['order']['type']=='move' and initial['timeScale']==.5 and not initial['pointerLocked'] and not f.evaluate('!!document.pointerLockElement')
+                  assert 1400<initial['camera']['x']<1800 and 900<initial['camera']['y']<1300,initial['camera']
+                  if mode=='mouse':lock.click()
+                  elif mode=='touch':lock.tap()
                   else:
-                      p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      p.keyboard.press("p");p.keyboard.press("Escape");p.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      entry(mm)
-                      if locked:
-                          p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                  expect(pause).to_contain_text("继续")
-                  canvas.focus();p.wait_for_timeout(130)
-                  assert snap()["pointerLocked"]==locked and snap()["order"]=={"type":"idle"}
-                  assert 1400<snap()["camera"]["x"]<1800 and 900<snap()["camera"]["y"]<1300,snap()["camera"]
-                  assert canvas.evaluate("(e,s)=>Math.abs(e.width-Math.round(e.getBoundingClientRect().width*s))<=1",1.35 if smooth else 1)
-                  p.evaluate("""window.r90Inputs=[];for(const n of ['mousedown','mouseup','pointerdown','touchstart','click'])window.addEventListener(n,e=>window.r90Inputs.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,button:e.button??null,target:e.target?.getAttribute?.('data-testid')??e.target?.className??e.target?.tagName??null}),true)""")
-                  if locked:
-                      # Additional passive in-memory observer only. Window capture is
-                      # upstream of the game's document capture; relay click is an
-                      # existing application-generated untrusted DOM event. No dispatch,
-                      # preventDefault, override, wait, mutation to game/input code.
-                      p.evaluate(r"""()=>{
-                        window.r109Trace=[];
-                        const name=e=>e?.getAttribute?.('data-testid')??e?.className??e?.tagName??null;
-                        const clock=()=>performance.now();
-                        for(const stage of ['capture','bubble'])for(const n of ['mousedown','mouseup','click']){
-                          window.addEventListener(n,e=>{
-                            const now=clock(),vc=document.querySelector('[data-testid=virtual-cursor]'),cv=document.querySelector('[data-testid=battle-canvas]');
-                            const match=vc?.style.transform.match(/translate\\(([-.\\d]+)px,\\s*([-.\\d]+)px\\)/);
-                            const v=match?[Number(match[1]),Number(match[2])]:null;
-                            const rect=cv?.getBoundingClientRect(),hit=v&&rect?document.elementFromPoint(rect.left+v[0],rect.top+v[1]):null;
-                            const btn=e.target?.closest?.('button');
-                            const row={stage,n,now,eventStamp:e.timeStamp,trusted:e.isTrusted,target:name(e.target),buttonTarget:name(btn),button:e.button,buttons:e.buttons,detail:e.detail,client:[e.clientX,e.clientY],virtual:v,hit:name(hit),hitButton:name(hit?.closest?.('button')),physicalLock:!!document.pointerLockElement,lockElement:name(document.pointerLockElement),focused:document.hasFocus(),active:name(document.activeElement),defaultPrevented:e.defaultPrevented,cancelBubble:e.cancelBubble};
-                            // Native order reads bracket the real forwarded Stop click.
-                            // Time of internal order write is bounded, not instrumented.
-                            if(n==='click'&&btn?.dataset.testid==='stop-command'&&!e.isTrusted){
-                              const before=clock(),state=window.__TRILANE_TEST__?.snapshot();
-                              row.native={before,after:clock(),order:state?.order,tick:state?.tick,time:state?.time,cachedLocked:state?.pointerLocked};
-                            }
-                            window.r109Trace.push(row);
-                            if(window.r109Trace.length>64)window.r109Trace.shift();
-                          },{capture:stage==='capture',passive:true});
-                        }
-                      }""")
-                  def world(pos,state):return {"x":state["camera"]["x"]+pos[0]-w/2,"y":state["camera"]["y"]+pos[1]-h/2}
-                  def empty_ground(pos,state):
-                      pt=world(pos,state)
-                      return 80<pt["x"]<3120 and 80<pt["y"]<2120 and not any(u["alive"] and u["team"]=="ember" and math.hypot(u["position"]["x"]-pt["x"],u["position"]["y"]-pt["y"])<=u["radius"]+38 for k in ["aiTactics","towerTactics","creepTactics","coreTactics"] for u in state[k])
-                  def toast_point(text):
-                      expect(toast).to_contain_text(text);b=toast.bounding_box();assert b
-                      assert b["width"]>35 and b["height"]>15 and b["x"]>=0 and b["x"]+b["width"]<=w+1 and b["y"]>=0 and b["y"]+b["height"]<=h+1,b
-                      state=snap()
-                      options=[(round(b["x"]+b["width"]*xx),round(b["y"]+b["height"]*.5)) for xx in [.5,.3,.7]]
-                      pos=next((q for q in options if empty_ground(q,state)),None);assert pos,(state["camera"],b)
-                      actual=point(*pos)
-                      expect(toast).to_contain_text(text)
-                      record=p.evaluate("""([x,y])=>{const t=document.querySelector('.toast'),c=document.querySelector('[data-testid=battle-canvas]'),list=document.elementsFromPoint(x,y);return {pointerEvents:getComputedStyle(t).pointerEvents,topIsToast:list[0]===t,topIsCanvas:list[0]===c,canvasBelow:list.includes(c),text:t.textContent}}""",actual)
-                      assert record["canvasBelow"],(actual,b,record)
-                      if baseline:assert record["pointerEvents"]!="none" and record["topIsToast"],record
-                      else:assert record["pointerEvents"]=="none" and record["topIsCanvas"],record
-                      assert empty_ground(actual,snap()),actual
-                      return actual,record
-                  def assert_move(before,pos):
-                      after=snap();same_actor(before,after)
-                      assert after["order"]["type"]=="move",after["order"]
-                      d=after["order"]["destination"];expected=world(pos,before)
-                      assert math.hypot(d["x"]-expected["x"],d["y"]-expected["y"])<=3,(d,expected)
-                      expect(banner).to_have_count(0)
-                      return after["order"]
-                  def verify_move_to_toast(text):
-                      if touch:control(move);expect(banner).to_contain_text("强制移动")
-                      pos,record=toast_point(text);before=snap();assert before["order"]=={"type":"idle"}
-                      reset();actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(120);native_click_seen()
-                      if baseline:
-                          same_actor(before,snap());assert snap()["order"]==before["order"]
-                          if touch:expect(banner).to_contain_text("强制移动")
-                          expect(toast).to_contain_text(text);expect(toast).to_have_count(0,timeout=3300)
-                          actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                          after=assert_move(before,actual);recovered=True
-                      else:
-                          after=assert_move(before,actual);recovered=False
-                          if not touch:expect(toast).to_contain_text(text)
-                          else:expect(toast).to_contain_text("强制移动")
-                      return {"hit":record,"moveWhileToast":not baseline,"samePointAfterExpiry":recovered,"actualDestination":after["destination"]}
-                  initial=snap()
-                  if touch:control(p.get_by_test_id("ability-R"))
-                  else:p.keyboard.press("r")
-                  expect(toast).to_contain_text("施放 猎手专注")
-                  spent=snap();assert spent["tick"]==initial["tick"] and abs(initial["player"]["mana"]-spent["player"]["mana"]-110)<1e-8
-                  assert any(s["type"]=="attack-speed" and s["remaining"]>0 for s in spent["player"]["statuses"])
-                  expect(p.get_by_test_id("ability-R")).to_have_attribute("data-readiness","cooldown")
-                  success=verify_move_to_toast("施放 猎手专注")
-                  control(stop);assert snap()["order"]=={"type":"idle"}
-                  def reject():
-                      if touch:control(p.get_by_test_id("ability-E"))
-                      else:p.keyboard.press("e")
-                      expect(banner).to_contain_text("疾影翻滚")
-                      q=(round(w*.52),round(h*.43));preposition=snap();q=point(*q);p.wait_for_timeout(130)
-                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
-                      before=snap();print(json.dumps({"R90_E_POSITION":{"mode":mode,"viewport":[w,h],"smooth":smooth,"preCamera":preposition["camera"],"readyCamera":before["camera"],"cursor":q}},ensure_ascii=False),flush=True)
-                      assert all(preposition[k]==before[k] for k in ["tick","player","order","timeScale","pointerLocked"])
-                      assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
-                      click_xy(*q);expect(toast).to_contain_text("目标位置超出施法距离");expect(banner).to_contain_text("疾影翻滚")
-                      same_actor(before,snap());assert snap()["order"]==before["order"]
-                  reject()
-                  if touch:
-                      rejection=verify_move_to_toast("目标位置超出施法距离")
+                      canvas_click()
+                      for _ in range(22):
+                          if active()=='pointer-lock-toggle':break
+                          p.keyboard.press('Tab')
+                      assert active()=='pointer-lock-toggle',active();p.keyboard.press('Enter')
+                  f.wait_for_function('window.r110.errors.length>0',timeout=5000);expect(lock).to_have_attribute('aria-pressed','false');p.wait_for_timeout(180)
+                  ev=events();assert ev['errors'] and any(e['trusted'] and not e['lock'] for e in ev['errors']),ev
+                  click=ev['clicks'][-1];assert click['trusted'] and click['detail']==(0 if mode=='keyboard' else 1),click
+                  if mode in ('mouse','touch'):assert click['pointerType']==mode,click
+                  start=snap();assert start['order']==initial['order'] and not start['pointerLocked'] and start['timeScale']==.5
+                  focus=active()
+                  if mode=='keyboard' or (baseline and mode=='mouse'):assert focus=='pointer-lock-toggle',focus
+                  if not baseline and mode!='keyboard':assert focus=='battle-canvas',focus
+                  available=focus=='battle-canvas'
+                  # First actual P, then restore paused if it really worked.
+                  p.keyboard.press('p');p.wait_for_timeout(100);pauseWorks='暂停' in pause.inner_text()
+                  assert pauseWorks==available,(focus,pause.inner_text())
+                  if pauseWorks:p.keyboard.press('p');pause_state(True)
+                  observations={}
+                  for key,name in [('a','攻击移动'),('q','贯风箭'),('m','强制移动')]:
+                      before=snap();p.keyboard.press(key);p.wait_for_timeout(130);on=banner.count()>0
+                      assert on==available,(key,focus,on)
+                      if on:expect(banner).to_contain_text(name);p.keyboard.press('Escape');expect(banner).to_have_count(0)
+                      after=snap();assert after['player']['mana']==before['player']['mana'] and after['order']==before['order']
+                      observations[key]=on
+                  p.keyboard.press('h');p.wait_for_timeout(150);hold=snap()['order']['type'];assert hold==('hold' if available else 'move'),(hold,focus)
+                  p.keyboard.press('s');p.wait_for_timeout(150);stop=snap()['order']['type'];assert stop==('idle' if available else 'move'),(stop,focus)
+                  cam0=snap()['camera'];p.keyboard.down('ArrowRight');p.wait_for_timeout(260);p.keyboard.up('ArrowRight');p.wait_for_timeout(100);cam1=snap()['camera'];dx=cam1['x']-cam0['x'];assert (dx>30 if available else abs(dx)<1e-8),(dx,focus)
+                  if mode!='keyboard':
+                      beforeSpace=snap();p.keyboard.press('Space');p.wait_for_timeout(250);afterSpace=snap();player=afterSpace['player']['position']
+                      jump=math.hypot(afterSpace['camera']['x']-beforeSpace['camera']['x'],afterSpace['camera']['y']-beforeSpace['camera']['y']);assert (jump>500 if available else jump<1e-8),(jump,focus)
                   else:
-                      pos,record=toast_point("目标位置超出施法距离");before=snap();reset()
-                      click_xy(*pos,button="right");p.wait_for_timeout(100);native_click_seen();same_actor(before,snap())
-                      assert snap()["order"]==before["order"]=={"type":"idle"}
-                      if baseline:
-                          expect(banner).to_contain_text("疾影翻滚");expect(toast).to_contain_text("目标位置超出施法距离")
-                          expect(toast).to_have_count(0,timeout=3300);click_xy(*pos,button="right")
-                      expect(banner).to_have_count(0)
-                      actual=click_xy(*pos,button="right");p.wait_for_timeout(100)
-                      after=assert_move(before,actual)
-                      rejection={"hit":record,"cancelWhileToast":not baseline,"samePointAfterExpiry":baseline,"actualDestination":after["destination"]}
-                  control(stop);assert snap()["order"]=={"type":"idle"}
-                  # A genuinely modal overlay must still own the same hit point even
-                  # with a real new rejection toast behind it.
-                  reject();pos,_=toast_point("目标位置超出施法距离")
-                  if touch:control(p.get_by_test_id("scoreboard-toggle"))
-                  else:p.keyboard.press("t")
-                  dialog=p.get_by_test_id("scoreboard-dialog");expect(dialog).to_be_visible()
-                  expect(toast).to_be_visible()
-                  assert p.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.overlay')",pos)
-                  before=snap();click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                  expect(dialog).to_be_visible();same_actor(before,snap());assert snap()["order"]==before["order"]
-                  if touch:control(p.get_by_test_id("scoreboard-close"))
-                  else:p.keyboard.press("t")
-                  expect(dialog).to_have_count(0);assert not errors,errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode,"success":success,"rejection":rejection,"modalStillBlocks":True,"nativeRActual":True,"invalidENoSpend":True,"pageErrors":errors}
-              except AssertionError:
-                  # The assertion above is still authoritative and must fail. One
-                  # immediate passive post-failure read for chronology only; no sleep,
-                  # extra click, retry, or substitute assertion.
-                  if locked and last_stop and last_stop["order"]!={"type":"idle"}:
-                      post=p.evaluate("""()=>{const start=performance.now(),state=window.__TRILANE_TEST__.snapshot(true),end=performance.now();return {start,end,order:state.order,tick:state.tick,time:state.time,cursor:state.cursor,cachedLocked:state.pointerLocked,physicalLock:!!document.pointerLockElement,events:window.r109Trace.slice(-30)}}""")
-                      print(json.dumps({"R109_AFTER_FAILED_ORIGINAL_ASSERTION":{"viewport":[w,h],"smooth":smooth,"mode":mode,"sequence":stop_seq,**post}},ensure_ascii=False),flush=True)
-                  raise
+                      # Keyboard focus remains accessible after native refusal.
+                      p.keyboard.press('Tab');assert active()=='recenter-hero',active();jump=None
+                  # Actual ordinary canvas click restores the original shortcuts (fallback).
+                  canvas_click();p.keyboard.press('a');expect(banner).to_contain_text('攻击移动');p.keyboard.press('Escape');expect(banner).to_have_count(0)
+                  p.keyboard.press('q');expect(banner).to_contain_text('贯风箭');p.keyboard.press('Escape');expect(banner).to_have_count(0)
+                  p.keyboard.press('h');p.wait_for_timeout(120);assert snap()['order']['type']=='hold'
+                  p.keyboard.press('s');p.wait_for_timeout(120);assert snap()['order']['type']=='idle'
+                  p.keyboard.press('p');pause_state(False);p.keyboard.press('p');pause_state(True)
+                  assert not errors,errors
+                  print(json.dumps({'viewport':[w,h],'smooth':smooth,'mode':mode,'baseline':baseline,'click':click,'actualBrowserDenial':ev['errors'],'focusAfterDeniedRequest':focus,'pauseWorked':pauseWorks,'aimWorked':observations,'holdOrder':hold,'stopOrder':stop,'arrowDx':dx,'spaceJump':jump,'actualFallbackCanvasRestored':True,'errors':errors},ensure_ascii=False),flush=True)
               finally:ctx.close()
-          
-          def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");p.add_argument("--mode",choices=MODES);a=p.parse_args()
-              mouse=NativeMouse()
-              try:
-                  with sync_playwright() as pl:
-                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
-                      failures=[]
-                      try:
-                          for size in SIZES:
-                              for mode in ([a.mode] if a.mode else MODES):
-                                  try:print(json.dumps(scenario(b,mouse,a.url,size,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
-                                  except Exception as e:traceback.print_exc();failures.append([size,mode,str(e)])
-                          assert not failures,failures
-                      finally:b.close()
-              finally:mouse.close()
-          if __name__=="__main__":main()
+          if __name__=='__main__':
+              ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--smooth',action='store_true');ap.add_argument('--baseline',action='store_true');a=ap.parse_args()
+              with sync_playwright() as pl:
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
+                  try:
+                      for w,h in [(1368,912),(1024,768),(390,844)]:
+                          for mode in ['mouse','touch','keyboard']:scenario(b,a.url,w,h,a.smooth,mode,a.baseline)
+                  finally:b.close()
           PY
-          python -m py_compile "$RUNNER_TEMP/r90-ui.py"
-          echo "R109 passive diagnostic temporary copy; exact original product remains unchanged"
-          git checkout --detach 'fd27026de809f3d9930ccda143f94fad9e98c762'
-          test "$(git rev-parse HEAD^{tree})" = 'a734edf3b817a5bbdb35ad4113dd4d6e81047005'
-          echo "HISTORY r90_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r90_parent build done"
-      - name: Exact released R89 parent actual toast input baseline
-        id: r90_parent
-        if: always() && steps.r90_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'fd27026de809f3d9930ccda143f94fad9e98c762'
-          test "$(git rev-parse HEAD^{tree})" = 'a734edf3b817a5bbdb35ad4113dd4d6e81047005'
-          log="$RUNNER_TEMP/r90-parent-server.log"
-          port=3180
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r90_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r90_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r90_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r90_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r90-ui.py" --url http://127.0.0.1:3180/ --chromium "$CHROMIUM" --baseline
-          echo "HISTORY r90_parent actual browser done"
-          echo "HISTORY r90_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r90-ui.py" --url http://127.0.0.1:3180/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r90_parent actual browser done"
-      - name: Exact r89_parent source and bounded production build
-        id: r89_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-resize-edge-browser.py "$RUNNER_TEMP/r89-ui.py"
-          git checkout --detach 'b2812cfe6750cbd31ace0868c29d5add25db3572'
-          test "$(git rev-parse HEAD^{tree})" = 'fbd34e83b77dcbe2e1f6ef6950a7c6b844ad8d6f'
-          echo "HISTORY r89_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r89_parent build done"
-      - name: Exact released R88 parent actual resize-only camera baseline
-        id: r89_parent
-        if: always() && steps.r89_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'b2812cfe6750cbd31ace0868c29d5add25db3572'
-          test "$(git rev-parse HEAD^{tree})" = 'fbd34e83b77dcbe2e1f6ef6950a7c6b844ad8d6f'
-          log="$RUNNER_TEMP/r89-parent-server.log"
-          port=3179
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r89_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r89_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r89_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r89_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r89-ui.py" --url http://127.0.0.1:3179/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r89-ui.py" --url http://127.0.0.1:3179/ --chromium "$CHROMIUM" --baseline --headless
-          echo "HISTORY r89_parent actual browser done"
-          echo "HISTORY r89_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r89-ui.py" --url http://127.0.0.1:3179/ --chromium "$CHROMIUM" --baseline --smooth
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r89-ui.py" --url http://127.0.0.1:3179/ --chromium "$CHROMIUM" --baseline --smooth --headless
-          echo "HISTORY r89_parent actual browser done"
-      - name: Require every exact historical browser baseline success
-        if: always()
-        env:
-          BUILD_OUTCOMES: '${{ steps.r108_parent_build.outcome }} ${{ steps.r106_parent_build.outcome }} ${{ steps.r104_parent_build.outcome }} ${{ steps.r102_parent_build.outcome }} ${{ steps.r97_parent_build.outcome }} ${{ steps.r96_parent_build.outcome }} ${{ steps.r95_parent_build.outcome }} ${{ steps.r94_parent_build.outcome }} ${{ steps.r93_parent_build.outcome }} ${{ steps.r92_parent_build.outcome }} ${{ steps.r91_parent_build.outcome }} ${{ steps.r90_parent_build.outcome }} ${{ steps.r89_parent_build.outcome }}'
-          HISTORY_OUTCOMES: '${{ steps.r108_parent.outcome }} ${{ steps.r106_parent.outcome }} ${{ steps.r104_parent.outcome }} ${{ steps.r102_parent.outcome }} ${{ steps.r97_parent.outcome }} ${{ steps.r96_parent.outcome }} ${{ steps.r95_parent.outcome }} ${{ steps.r94_parent.outcome }} ${{ steps.r93_parent.outcome }} ${{ steps.r92_parent.outcome }} ${{ steps.r91_parent.outcome }} ${{ steps.r90_parent.outcome }} ${{ steps.r89_parent.outcome }}'
-        run: |
-          echo "BUILD_OUTCOMES: $BUILD_OUTCOMES"
-          test "$BUILD_OUTCOMES" = 'success success success success success success success success success success success success success'
-          echo "HISTORY_OUTCOMES: $HISTORY_OUTCOMES"
-          test "$HISTORY_OUTCOMES" = 'success success success success success success success success success success success success success'
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r110-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
