@@ -32,7 +32,7 @@ def scenario(browser,mouse,url,w,h,smooth,baseline):
         p.get_by_test_id('hero-ranger').click();p.get_by_test_id('start-game').click()
         p.wait_for_function('document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked');p.keyboard.press('p');expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
         cv=p.get_by_test_id('battle-canvas');assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
-        p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
+        p.evaluate("""window.r98wheel=[];window.r98Moves=[];window.addEventListener('mousemove',e=>{if(e.isTrusted)window.r98Moves.push({x:e.clientX,y:e.clientY,dx:e.movementX,dy:e.movementY,locked:!!document.pointerLockElement})},true);window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
         def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot()')
         def stable(a,b):assert all(a[k]==b[k] for k in ('tick','time','player','order','camera','timeScale','pointerLocked')),[k for k in ('tick','time','player','order','camera','timeScale','pointerLocked') if a[k]!=b[k]]
         def virtual(x,y):
@@ -44,15 +44,21 @@ def scenario(browser,mouse,url,w,h,smooth,baseline):
             cur=snap()['cursor'];assert abs(cur['x']-x)<=3 and abs(cur['y']-y)<=3,(cur,x,y);return cur['x'],cur['y']
         def point(x,y,locked):
             if locked:return virtual(x,y)
-            p.mouse.move(x,y);p.wait_for_timeout(80);return x,y
+            p.mouse.move(x,y);p.wait_for_timeout(80)
+            # Both exact parent and candidate had a post-unlock CDP wheel
+            # with no scroll event. Reacquire the actual physical pointer
+            # and verify trusted movement before ordinary unlocked input.
+            p.evaluate('window.r98Moves=[]');mouse.move(5,4);p.wait_for_timeout(100)
+            xy=virtual(x,y);moves=p.evaluate('window.r98Moves');assert any(not e['locked'] and (e['dx'] or e['dy']) for e in moves),moves
+            return xy
         def click(loc,locked):
             if locked:
                 r=loc.bounding_box();assert r;xy=virtual(r['x']+r['width']/2,r['y']+r['height']/2);assert loc.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
                 mouse.click()
             else:loc.click()
-        def scroll(d,down,locked,amount=3):
+        def scroll(d,down,locked,amount=3,physical=False):
             before=d.evaluate('e=>e.scrollTop');p.evaluate('window.r98wheel=[]')
-            if locked:mouse.wheel(down,amount)
+            if locked or physical:mouse.wheel(down,amount)
             else:p.mouse.wheel(0,(1 if down else -1)*120*amount)
             p.wait_for_timeout(450);after=d.evaluate('e=>e.scrollTop');events=p.evaluate('window.r98wheel')
             assert events and any(e['dy']>0 if down else e['dy']<0 for e in events) and all(e['locked']==locked for e in events),events
@@ -62,13 +68,13 @@ def scenario(browser,mouse,url,w,h,smooth,baseline):
             assert all(e['mode']==0 and e['cancelable'] and e['prevented'] and e['dx']==0 and not e['ctrl'] for e in events),events
             delta=sum(e['dy'] for e in events) if inside else 0
             assert abs(actual-max(0,min(limit,initial+delta)))<1.5,(initial,actual,delta,limit,events)
-        def meridian(d,locked,limit,down,inside=True):
+        def meridian(d,locked,limit,down,inside=True,physical=False):
             goal=limit if down else 0;log=[]
             for _ in range(40):
                 before=d.evaluate('e=>e.scrollTop')
                 if abs(before-goal)<2:return before,log
                 count=min(12,max(1,math.ceil(abs(before-goal)/60)+1))
-                a,b,ev=scroll(d,down,locked,count)
+                a,b,ev=scroll(d,down,locked,count,physical)
                 if locked and not baseline:exact_locked(d,a,b,ev,limit,inside)
                 log.append({'before':a,'after':b,'delivered':sum(e['dy'] for e in ev)})
                 if abs(b-a)<.1:break
@@ -101,12 +107,28 @@ def scenario(browser,mouse,url,w,h,smooth,baseline):
                 if up1>2:
                     restored,restore_log=meridian(d,locked,limit,False)
                     assert restored<2,(name,restored,restore_log)
+                physicalCheck=None
+                if not locked:
+                    # Independent physical wheel, not a replacement for the
+                    # original CDP positive assertion above.
+                    p0,p1,pe=scroll(d,True,False,physical=True);p2,p3,pe2=scroll(d,False,False,physical=True)
+                    if limit>20:assert p1>20 and p2-p3>0,(name,limit,p0,p1,p2,p3,pe,pe2)
+                    elif limit<=2:assert abs(p1-p0)<2 and abs(p3-p2)<2
+                    for _ in range(20):
+                        if p3<2:break
+                        _,p3,_=scroll(d,False,False,physical=True)
+                    assert p3<2,(name,p3)
+                    physicalCheck={'down':p1-p0,'restoredTop':p3,'events':pe,'upEvents':pe2}
+                    stable(frozen,snap())
                 # Outside overlay never selects an unrelated modal scroll.
                 outside=point(2,h*.52,locked);assert d.evaluate('(e,p)=>!e.contains(document.elementFromPoint(...p))',outside),outside
                 out0,out1,out_events=scroll(d,True,locked)
                 print(json.dumps({'R98_OBSERVATION':name,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','locked':locked,'virtualInside':xy,'virtualOutside':outside,'limit':limit,'insideDown':down1-down0,'insideUp':up0-up1,'outsideDown':out1-out0,'insideEvents':events,'outsideEvents':out_events}),flush=True)
                 if not (baseline and locked):assert abs(out1-out0)<2,(name,out0,out1,out_events)
                 if locked and not baseline:exact_locked(d,out0,out1,out_events,limit,False)
+                if not locked:
+                    px0,px1,pxe=scroll(d,True,False,physical=True);assert abs(px1-px0)<2,(name,px0,px1,pxe)
+                    physicalCheck['outside']=px1-px0;physicalCheck['outsideEvents']=pxe
                 stable(frozen,snap())
                 if out1>2:
                     restored,restore_log=meridian(d,locked,limit,False,False);assert restored<2,(name,restored,restore_log)
@@ -114,11 +136,15 @@ def scenario(browser,mouse,url,w,h,smooth,baseline):
                     point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
                     bottom,down_log=meridian(d,locked,limit,True);assert abs(bottom-limit)<2,(name,limit,bottom,down_log)
                     top,up_log=meridian(d,locked,limit,False);assert top<2,(name,top,up_log)
+                    if not locked:
+                        physical_bottom,pdown=meridian(d,False,limit,True,physical=True);assert abs(physical_bottom-limit)<2,(name,physical_bottom,limit,pdown)
+                        physical_top,pup=meridian(d,False,limit,False,physical=True);assert physical_top<2,(name,physical_top,pup)
+                        physicalCheck['bottom']=physical_bottom;physicalCheck['top']=physical_top;physicalCheck['boundaryDown']=pdown;physicalCheck['boundaryUp']=pup
                     stable(frozen,snap())
                 else:bottom=None;down_log=[];up_log=[]
                 # Actual header close remains accessible and native focus returns.
                 click(close,locked);expect(d).to_have_count(0);assert snap()['pointerLocked']==locked
-                rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'boundaryDown':down_log,'boundaryUp':up_log,'events':events,'upEvents':up_events,'outsideEvents':out_events})
+                rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'physicalUnlocked':physicalCheck,'boundaryDown':down_log,'boundaryUp':up_log,'events':events,'upEvents':up_events,'outsideEvents':out_events})
             if locked:
                 point(w*.51,h*.43,True);state=snap();p.evaluate('window.r98wheel=[]');mouse.wheel(True);p.wait_for_timeout(450);stable(state,snap());assert p.evaluate('window.r98wheel.length')>0
         assert not errors,errors
