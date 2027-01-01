@@ -225,7 +225,7 @@ function HeroAbilityGuide({heroClass,location,state}:{heroClass:HeroClass;locati
           <strong><kbd>{slot}</kbd> {ability.name}</strong>
           <p>{ability.description}</p>
           <small>{ability.manaCost} 法力 · {ability.cooldown} 游戏秒冷却 · {targeting}{ability.targetMode!=="self"?` · 基础距离 ${ability.range}`:""}</small>
-          {live&&<small className="ability-guide-live">当前：{live.ready?"资源与冷却就绪（目标仍需合法）":live.status==="cooldown"?`冷却剩余 ${displayPositiveCooldown(live.cooldown)} 游戏秒`:live.status==="mana"?`法力不足 · 缺 ${live.manaShortage.toFixed(2)}`:live.reason??"不可用"}</small>}
+          {live&&<small className="ability-guide-live">当前：{live.ready?"资源与冷却就绪（目标仍需合法）":live.status==="cooldown"?`冷却剩余 ${live.cooldown.toFixed(1)} 游戏秒`:live.status==="mana"?`法力不足 · 缺 ${live.manaShortage.toFixed(2)}`:live.reason??"不可用"}</small>}
         </article>;
       })}
     </div>}
@@ -433,19 +433,13 @@ function ShopItemEffect({itemId,effect}:{itemId:ShopItemId;effect:PlayerItemEffe
   </div>;
 }
 
-// Native readiness owns the actual cooldown. A positive remainder should
-// never look fully expired just because the display uses one decimal place.
-function displayPositiveCooldown(remaining:number):string {
-  return Math.max(0.1,remaining).toFixed(1);
-}
-
 function readinessLabel(view:PlayerAbilityReadiness):string{
   switch(view.status){
     case "mana": return `缺${Math.ceil(view.manaShortage)}蓝`;
     case "stunned": return "眩晕";
     case "dead": return "阵亡";
     case "ended": return "已结束";
-    case "cooldown": return displayPositiveCooldown(view.cooldown);
+    case "cooldown": return view.cooldown.toFixed(1);
     case "unavailable": return "不可用";
     default:return "";
   }
@@ -1025,7 +1019,7 @@ export function MobaGame() {
       if(!readiness.ready){
         if(readiness.status==="dead")notify(`等待复活：${currentPlayer.respawnRemaining.toFixed(1)} 秒`);
         else if(readiness.status==="stunned")notify(`英雄正在被控制 · 眩晕 ${effectSeconds(readiness.stunRemaining)} 秒`);
-        else if(readiness.status==="cooldown")notify(`${ability.name}还有 ${displayPositiveCooldown(readiness.cooldown)} 秒`);
+        else if(readiness.status==="cooldown")notify(`${ability.name}还有 ${readiness.cooldown.toFixed(1)} 秒`);
         else notify(readiness.reason??"当前不可施放");
         return;
       }
@@ -2405,7 +2399,7 @@ export function MobaGame() {
                 // operable; it cannot cast while the native rule rejects it.
                 const disabled=unavailable&&!activeTargetAim;
                 const detail=readiness.status==="mana"?`法力不足 · 缺 ${readiness.manaShortage.toFixed(2)} 法力`:
-                  readiness.status==="cooldown"?`技能尚未冷却 · ${displayPositiveCooldown(readiness.cooldown)} 秒`:
+                  readiness.status==="cooldown"?`技能尚未冷却 · ${readiness.cooldown.toFixed(1)} 秒`:
                   readiness.reason??"资源与冷却就绪（目标仍需合法）";
                 return (
                   <button
