@@ -2333,7 +2333,7 @@ export function MobaGame() {
                   }}
                 />
                 <b>
-                  {Math.ceil(player.mana)} / {Math.round(player.stats.maxMana)}
+                  {Math.floor(player.mana)} / {Math.round(player.stats.maxMana)}
                 </b>
               </div>
               <div className="stat-line">
