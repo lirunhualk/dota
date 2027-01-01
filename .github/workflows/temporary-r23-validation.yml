@@ -208,9 +208,9 @@ jobs:
                           expect(button(k)).to_have_attribute("data-readiness","cooldown")
                           expect(cost(k)).to_have_text(str(COST[k]));expect(cost(k)).to_be_visible()
                       return after
-                  mana_bar=page.locator(".status-bar.mana")
+                  mana_bar=page.locator(".hero-status .status-bar.mana")
                   mana_text=mana_bar.locator("b")
-                  hp_text=page.locator(".status-bar").first.locator("b")
+                  hp_text=page.locator(".hero-status .status-bar:not(.mana) b")
                   def read_mana():
                       s=snap();raw=s["player"]["mana"];maximum=round(s["player"]["stats"]["maxMana"])
                       expected=math.ceil(raw) if baseline else math.floor(raw)
@@ -480,9 +480,9 @@ jobs:
                           expect(button(k)).to_have_attribute("data-readiness","cooldown")
                           expect(cost(k)).to_have_text(str(COST[k]));expect(cost(k)).to_be_visible()
                       return after
-                  mana_bar=page.locator(".status-bar.mana")
+                  mana_bar=page.locator(".hero-status .status-bar.mana")
                   mana_text=mana_bar.locator("b")
-                  hp_text=page.locator(".status-bar").first.locator("b")
+                  hp_text=page.locator(".hero-status .status-bar:not(.mana) b")
                   def read_mana():
                       s=snap();raw=s["player"]["mana"];maximum=round(s["player"]["stats"]["maxMana"])
                       expected=math.ceil(raw) if baseline else math.floor(raw)
