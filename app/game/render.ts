@@ -665,12 +665,17 @@ const drawIntent = (
   const destinationMarker=(target:Vec2,attackMove:boolean,preview=false)=>{
     const screen=worldToScreen(target,camera,viewport);
     context.save();
-    context.strokeStyle=attackMove?"rgba(255,184,95,.9)":"rgba(240,214,139,.7)";
-    context.lineWidth=attackMove?2:1;
+    context.strokeStyle=attackMove?"rgba(255,184,95,.9)":"rgba(121,231,240,.82)";
+    context.lineWidth=attackMove?2:1.5;
     if(attackMove){
       context.setLineDash([6,6]);
       context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);context.lineTo(screen.x,screen.y);context.stroke();
       context.setLineDash([]);
+    }else{
+      // The same cyan solid destination intent as the minimap. This is
+      // the player’s current order, not a prediction of a path.
+      context.setLineDash([]);
+      context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);context.lineTo(screen.x,screen.y);context.stroke();
     }
     context.beginPath();context.arc(screen.x,screen.y,attackMove?12:9,0,Math.PI*2);
     for(let i=0;i<4;i++){
