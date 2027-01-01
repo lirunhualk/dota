@@ -1215,6 +1215,23 @@ export function MobaGame() {
         pressedTarget=null;
       }
     };
+    // Native locked wheel coordinates can stay at the physical lock point,
+    // even when the visible virtual cursor is outside the active dialog.
+    // Cancel that default; scroll only the actual visible virtual hit.
+    const onLockedModalWheel=(event:WheelEvent)=>{
+      if(!event.isTrusted||!lockedNow()||!pointerLockedRef.current||pointerLockPendingRef.current||
+         !modalOpenRef.current||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.deltaX!==0||
+         !Number.isFinite(event.deltaY)||event.deltaY===0||!event.cancelable)return;
+      const dialog=scoreboardDialogRef.current??helpDialogRef.current??shopDialogRef.current;
+      if(!dialog||!dialog.isConnected||!dialog.getClientRects().length||!shellRef.current?.contains(dialog))return;
+      event.preventDefault();
+      const hit=hitTarget();
+      if(!hit||!dialog.contains(hit.target))return;
+      const style=getComputedStyle(dialog);
+      const line=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2||16;
+      const unit=event.deltaMode===WheelEvent.DOM_DELTA_LINE?line:event.deltaMode===WheelEvent.DOM_DELTA_PAGE?dialog.clientHeight:1;
+      dialog.scrollTop=Math.max(0,Math.min(dialog.scrollHeight-dialog.clientHeight,dialog.scrollTop+event.deltaY*unit));
+    };
     const stopLockedClick=(event:MouseEvent)=>{
       if(suppressBattleTouchMouseRef.current&&event.target===canvasRef.current&&isTouchGeneratedMouse(event)){event.preventDefault();event.stopImmediatePropagation();return;}
       if(event.isTrusted&&lockedNow()&&event.target===shellRef.current){
@@ -1249,6 +1266,7 @@ export function MobaGame() {
     document.addEventListener("pointerlockchange",onLockChange);
     document.addEventListener("pointerlockerror",onLockError);
     document.addEventListener("mousemove",onMove,true);
+    document.addEventListener("wheel",onLockedModalWheel,{capture:true,passive:false});
     document.addEventListener("mousedown",onButton,true);
     document.addEventListener("mouseup",onButton,true);
     document.addEventListener("click",stopLockedClick,true);
@@ -1262,6 +1280,7 @@ export function MobaGame() {
       document.removeEventListener("pointerlockchange",onLockChange);
       document.removeEventListener("pointerlockerror",onLockError);
       document.removeEventListener("mousemove",onMove,true);
+      document.removeEventListener("wheel",onLockedModalWheel,true);
       document.removeEventListener("mousedown",onButton,true);
       document.removeEventListener("mouseup",onButton,true);
       document.removeEventListener("click",stopLockedClick,true);
