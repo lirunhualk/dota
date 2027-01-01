@@ -1,4 +1,4 @@
-name: R115 actual hero status label readability audit
+name: R115 frozen native first-two label audit correction
 on:
   push:
     branches:
@@ -217,13 +217,15 @@ jobs:
                       results.append(read(s["player"]["position"],types,True))
                   else:
                       p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(160)
-                      for n,kind,count in [(441,"stun",2),(450,"stun",2),(478,"stun",0),(486,"shield",1),(546,"shield",0)]:
-                          ev=tick(n);s=snap();hero=next(h for h in s["aiTactics"] if h["id"]=="hero-ember-4-9");assert hero["alive"];pos=hero["position"];pan(pos);xy=screen(pos);box=c.bounding_box();xy=[xy[0]+box["x"],xy[1]+box["y"]]
+                      for n,kind,count,first2,x,y,hp in [(441,"stun",2,["slow","stun"],2350.6072858656685,1763.116294949857,431.9686666666678),(450,"stun",2,["slow","stun"],2350.6072858656685,1763.116294949857,432.56866666666775),(478,"stun",0,["slow"],2346.5149373625445,1764.2126654043225,368.8103333333343),(486,"shield",1,["slow","shield"],2317.868497840677,1771.8872585855802,321.2186666666676),(546,"shield",0,[],2314.160768434534,1773.9371578746352,312.5936666666674)]:
+                          ev=tick(n);s=snap();hero=next(h for h in s["aiTactics"] if h["id"]=="hero-ember-4-9");assert hero["alive"] and abs(hero["health"]-hp)<1e-7 and abs(hero["position"]["x"]-x)<1e-7 and abs(hero["position"]["y"]-y)<1e-7,hero
+                          pos=hero["position"];pan(pos);xy=screen(pos);box=c.bounding_box();xy=[xy[0]+box["x"],xy[1]+box["y"]]
                           assert c.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
-                          if count:
-                              # A nearby visible hero already has a world label before hover;
-                              # the detailed Chinese inspection is only visible when pointed at.
-                              results.append(read(pos,[kind]*count))
+                          if first2:
+                              # Actual unfiltered native ordered first two separately frozen
+                              # against original deterministic state, not summary counts.
+                              results.append({"tick":n,**read(pos,first2)})
+                          else:assert not rows(pos),rows(pos)
                           p.mouse.move(*xy);p.wait_for_timeout(140)
                           v=snap()["inspection"];assert v["id"]==hero["id"]
                           status=next((x for x in v.get("visibleEffects",[]) if x["type"]==kind),None)
@@ -234,6 +236,7 @@ jobs:
                               assert not status
                               assert not any((LABELS[kind] if baseline else CN[kind]) in x["text"] for x in rows(pos))
                       ev=tick(706);assert any(e["type"]=="death" and e["entityId"]=="hero-ember-4-9" for e in ev)
+                      d=next(h for h in snap()["aiTactics"] if h["id"]=="hero-ember-4-9");assert not d["alive"];pan(d["position"]);p.wait_for_timeout(180);assert not rows(d["position"]),rows(d["position"])
                   assert not errors,errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"which":which,"actualDraws":results}
               finally:p.close()
@@ -459,13 +462,15 @@ jobs:
                       results.append(read(s["player"]["position"],types,True))
                   else:
                       p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(160)
-                      for n,kind,count in [(441,"stun",2),(450,"stun",2),(478,"stun",0),(486,"shield",1),(546,"shield",0)]:
-                          ev=tick(n);s=snap();hero=next(h for h in s["aiTactics"] if h["id"]=="hero-ember-4-9");assert hero["alive"];pos=hero["position"];pan(pos);xy=screen(pos);box=c.bounding_box();xy=[xy[0]+box["x"],xy[1]+box["y"]]
+                      for n,kind,count,first2,x,y,hp in [(441,"stun",2,["slow","stun"],2350.6072858656685,1763.116294949857,431.9686666666678),(450,"stun",2,["slow","stun"],2350.6072858656685,1763.116294949857,432.56866666666775),(478,"stun",0,["slow"],2346.5149373625445,1764.2126654043225,368.8103333333343),(486,"shield",1,["slow","shield"],2317.868497840677,1771.8872585855802,321.2186666666676),(546,"shield",0,[],2314.160768434534,1773.9371578746352,312.5936666666674)]:
+                          ev=tick(n);s=snap();hero=next(h for h in s["aiTactics"] if h["id"]=="hero-ember-4-9");assert hero["alive"] and abs(hero["health"]-hp)<1e-7 and abs(hero["position"]["x"]-x)<1e-7 and abs(hero["position"]["y"]-y)<1e-7,hero
+                          pos=hero["position"];pan(pos);xy=screen(pos);box=c.bounding_box();xy=[xy[0]+box["x"],xy[1]+box["y"]]
                           assert c.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
-                          if count:
-                              # A nearby visible hero already has a world label before hover;
-                              # the detailed Chinese inspection is only visible when pointed at.
-                              results.append(read(pos,[kind]*count))
+                          if first2:
+                              # Actual unfiltered native ordered first two separately frozen
+                              # against original deterministic state, not summary counts.
+                              results.append({"tick":n,**read(pos,first2)})
+                          else:assert not rows(pos),rows(pos)
                           p.mouse.move(*xy);p.wait_for_timeout(140)
                           v=snap()["inspection"];assert v["id"]==hero["id"]
                           status=next((x for x in v.get("visibleEffects",[]) if x["type"]==kind),None)
@@ -476,6 +481,7 @@ jobs:
                               assert not status
                               assert not any((LABELS[kind] if baseline else CN[kind]) in x["text"] for x in rows(pos))
                       ev=tick(706);assert any(e["type"]=="death" and e["entityId"]=="hero-ember-4-9" for e in ev)
+                      d=next(h for h in snap()["aiTactics"] if h["id"]=="hero-ember-4-9");assert not d["alive"];pan(d["position"]);p.wait_for_timeout(180);assert not rows(d["position"]),rows(d["position"])
                   assert not errors,errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"which":which,"actualDraws":results}
               finally:p.close()
