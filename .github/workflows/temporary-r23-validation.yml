@@ -1,4 +1,4 @@
-name: R101 bounded exact actual Stop event order diagnostic
+name: R102 actual parent fountain return and focus audit
 on:
   push:
     branches:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  verify_r97:
+  verify_crisp:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -149,14 +149,11 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/atomic-stop.py" <<'PY'
-          """Real native success/rejection toast must never consume battlefield input."""
-          import argparse,ctypes,json,math,traceback
+          cat > "$RUNNER_TEMP/r102-parent.py" <<'PY'
+          """Actual ordinary return to fountain and keyboard resume, not injected events."""
+          import argparse,ctypes,json,math
           from playwright.sync_api import sync_playwright,expect
-          
-          SIZES=[(390,844)]
-          MODES=["locked"]
-          
+          HOME={"x":245,"y":1970}
           class NativeMouse:
               def __init__(self):
                   self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
@@ -167,206 +164,117 @@ jobs:
                   self.d=self.x11.XOpenDisplay(None);assert self.d
               def move(self,x,y):
                   assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
-              def click(self,button):
-                  b=3 if button=="right" else 1
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,1,0);self.x11.XFlush(self.d)
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,0,0);self.x11.XFlush(self.d)
-              def close(self):self.x11.XCloseDisplay(self.d)
+              def button(self,down):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,int(down),0);self.x11.XFlush(self.d)
+              def close(self):
+                  self.button(False);self.x11.XCloseDisplay(self.d)
           
-          def scenario(browser,mouse,url,size,smooth,baseline,mode):
-              w,h=size;touch=mode=="touch";locked=mode=="locked"
-              ctx=browser.new_context(viewport={"width":w,"height":h},has_touch=touch,device_scale_factor=2 if smooth else 1)
+          
+          def scenario(b,mouse,url,w,h,smooth,mode):
+              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2)
               p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
               def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-              def same_actor(a,b):
-                  assert all(a[k]==b[k] for k in ["tick","player","timeScale","camera","pointerLocked"]),[k for k in ["tick","player","timeScale","camera","pointerLocked"] if a[k]!=b[k]]
-                  assert a["timeScale"]==.5
-              def real_relative(x,y):
-                  for _ in range(18):
-                      c=snap()["cursor"];assert c
-                      dx=x-c["x"];dy=y-c["y"]
-                      if abs(dx)<=2 and abs(dy)<=2:break
-                      mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
-                  c=snap()["cursor"];assert abs(c["x"]-x)<=3 and abs(c["y"]-y)<=3,(c,x,y)
-                  return (c["x"],c["y"])
-              def point(x,y):
-                  if locked:return real_relative(x,y)
-                  if not touch:p.mouse.move(x,y)
-                  return (x,y)
-              def click_xy(x,y,button="left"):
-                  pos=point(x,y)
-                  if locked:mouse.click(button)
-                  elif touch:
-                      assert button=="left";p.touchscreen.tap(x,y)
-                  else:p.mouse.click(x,y,button=button)
-                  return pos
-              def control(locator):
-                  if touch:locator.tap()
-                  elif locked:
-                      b=locator.bounding_box();assert b;click_xy(round(b["x"]+b["width"]/2),round(b["y"]+b["height"]/2))
-                  else:locator.click()
-              def events():return p.evaluate("window.r90Inputs")
-              def reset():p.evaluate("window.r90Inputs=[]")
-              def native_click_seen():
-                  e=events();assert any(x["trusted"] and x["n"] in ("mousedown","pointerdown","touchstart") for x in e),e
-                  if locked:assert any(x["trusted"] and x["locked"] and x["n"]=="mousedown" for x in e),e
+              def focus():return p.evaluate("document.activeElement?.dataset?.testid||document.activeElement?.getAttribute('aria-label')||document.activeElement?.tagName")
+              def physical(loc):
+                  if mode=="touch":loc.tap()
+                  elif mode=="locked":
+                      box=loc.bounding_box();assert box
+                      x=box["x"]+box["width"]/2;y=box["y"]+box["height"]/2
+                      for _ in range(18):
+                          cur=snap()["cursor"];assert cur;dx=x-cur["x"];dy=y-cur["y"]
+                          if abs(dx)<=2 and abs(dy)<=2:break
+                          mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
+                      cur=snap()["cursor"];assert abs(x-cur["x"])<=4 and abs(y-cur["y"])<=4,(cur,x,y)
+                      assert loc.evaluate("(e,p)=>{const t=document.elementFromPoint(...p);return t===e||e.contains(t)}",[cur["x"],cur["y"]])
+                      mouse.button(True);p.wait_for_timeout(60);mouse.button(False);p.wait_for_timeout(120)
+                  else:loc.click()
               try:
-                  print(json.dumps({"R90_STAGE":"start","viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode}),flush=True)
                   p.goto(url,wait_until="networkidle",timeout=20000)
-                  entry=lambda e:e.tap() if touch else e.click()
-                  if smooth:
-                      entry(p.get_by_test_id("display-quality-menu"));expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  entry(p.get_by_test_id("hero-ranger"));entry(p.get_by_test_id("start-game"))
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  canvas=p.get_by_test_id("battle-canvas");pause=p.get_by_test_id("pause-toggle");mm=p.get_by_test_id("minimap")
-                  toast=p.locator(".toast");banner=p.get_by_test_id("targeting-status");move=p.get_by_test_id("move-target-toggle");stop=p.get_by_test_id("stop-command")
-                  if touch:
-                      assert p.evaluate("document.pointerLockElement===null");entry(mm);entry(pause)
+                  if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
+                  p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");assert p.evaluate("document.pointerLockElement===null")
+                  pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续")
+                  c=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");move=p.get_by_test_id("move-target-toggle");banner=p.get_by_test_id("targeting-status")
+                  opener=p.get_by_test_id("shop-toggle");dialog=p.get_by_test_id("shop-dialog");ret=p.get_by_test_id("return-to-shop");close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True)
+                  move.tap();expect(banner).to_contain_text("强制移动");box=mm.bounding_box();p.touchscreen.tap(box["x"]+box["width"]*1000/3200,box["y"]+box["height"]*1500/2200)
+                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='move'")
+                  p.evaluate("window.__TRILANE_TEST__.advanceSeconds(8)");p.wait_for_timeout(150);s=snap()
+                  assert s["player"]["alive"] and math.hypot(s["player"]["position"]["x"]-HOME["x"],s["player"]["position"]["y"]-HOME["y"])>360,s["player"]
+                  if mode=="locked":p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  p.evaluate("""window.r102=[];for(const n of ['mousedown','mouseup','click','keydown','focusin'])window.addEventListener(n,e=>{const t=e.target?.closest?.('button')||e.target;window.r102.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,detail:e.detail??null,key:e.key??null,target:t?.dataset?.testid||t?.getAttribute?.('aria-label')||t?.textContent?.trim()||t?.tagName,focus:document.activeElement?.dataset?.testid||document.activeElement?.tagName})},true)""")
+                  def open_shop():
+                      if mode=="locked":
+                          c.focus()
+                          for _ in range(50):
+                              if focus()=="shop-toggle":break
+                              p.keyboard.press("Tab")
+                          assert focus()=="shop-toggle",focus()
+                      physical(opener);expect(dialog).to_be_visible();expect(p.get_by_test_id("shop-access-state")).to_have_attribute("data-status","out-of-range");expect(ret).to_be_visible()
+                  # Normal pointer close exact negative control; retain same underlying state.
+                  open_shop();before=snap()
+                  if mode=="keyboard":p.keyboard.press("Enter")
+                  else:physical(close)
+                  expect(dialog).to_have_count(0);p.wait_for_timeout(120);normalFocus=focus()
+                  assert normalFocus==("shop-toggle" if mode=="keyboard" else "battle-canvas"),(mode,normalFocus)
+                  after=snap();assert all(after[k]==before[k] for k in ("tick","player","order","timeScale"))
+                  open_shop();before=snap();p.evaluate("window.r102=[]")
+                  if mode=="keyboard":
+                      for _ in range(20):
+                          if focus()=="return-to-shop":break
+                          p.keyboard.press("Tab")
+                      assert focus()=="return-to-shop",focus()
+                      p.keyboard.press("Enter")
+                  else:physical(ret)
+                  expect(dialog).to_have_count(0);p.wait_for_timeout(120);returned=snap();afterFocus=focus();events=p.evaluate("window.r102")
+                  assert returned["order"]=={"type":"move","destination":HOME},returned["order"]
+                  assert all(returned[k]==before[k] for k in ("tick","player","timeScale"))
+                  assert math.hypot(returned["camera"]["x"]-before["camera"]["x"],returned["camera"]["y"]-before["camera"]["y"])<2,(returned["camera"],before["camera"])
+                  assert returned["pointerLocked"]==(mode=="locked")
+                  assert any(e["n"]=="click" and e["target"]=="return-to-shop" and e["detail"]==(0 if mode=="keyboard" else 1) and (mode=="locked" or e["trusted"]) for e in events),events
+                  if mode=="locked":assert any(e["n"]=="mousedown" and e["trusted"] and e["locked"] for e in events),events
+                  if mode=="keyboard":
+                      assert afterFocus=="shop-toggle",afterFocus;p.keyboard.press("Tab");assert focus()!="shop-toggle"
+                      works=None
                   else:
-                      p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      p.keyboard.press("p");p.keyboard.press("Escape");p.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      entry(mm)
-                      if locked:
-                          p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                  expect(pause).to_contain_text("继续")
-                  canvas.focus();p.wait_for_timeout(130)
-                  assert snap()["pointerLocked"]==locked and snap()["order"]=={"type":"idle"}
-                  assert 1400<snap()["camera"]["x"]<1800 and 900<snap()["camera"]["y"]<1300,snap()["camera"]
-                  assert canvas.evaluate("(e,s)=>Math.abs(e.width-Math.round(e.getBoundingClientRect().width*s))<=1",1.35 if smooth else 1)
-                  p.evaluate("""window.r90Inputs=[];for(const n of ['mousedown','mouseup','pointerdown','touchstart','click'])window.addEventListener(n,e=>window.r90Inputs.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,button:e.button??null,ts:performance.now(),target:e.target?.getAttribute?.('data-testid')??e.target?.className??e.target?.tagName??null}),true)""")
-                  def world(pos,state):return {"x":state["camera"]["x"]+pos[0]-w/2,"y":state["camera"]["y"]+pos[1]-h/2}
-                  def empty_ground(pos,state):
-                      pt=world(pos,state)
-                      return 80<pt["x"]<3120 and 80<pt["y"]<2120 and not any(u["alive"] and u["team"]=="ember" and math.hypot(u["position"]["x"]-pt["x"],u["position"]["y"]-pt["y"])<=u["radius"]+38 for k in ["aiTactics","towerTactics","creepTactics","coreTactics"] for u in state[k])
-                  def toast_point(text):
-                      expect(toast).to_contain_text(text);b=toast.bounding_box();assert b
-                      assert b["width"]>35 and b["height"]>15 and b["x"]>=0 and b["x"]+b["width"]<=w+1 and b["y"]>=0 and b["y"]+b["height"]<=h+1,b
-                      state=snap()
-                      options=[(round(b["x"]+b["width"]*xx),round(b["y"]+b["height"]*.5)) for xx in [.5,.3,.7]]
-                      pos=next((q for q in options if empty_ground(q,state)),None);assert pos,(state["camera"],b)
-                      actual=point(*pos)
-                      expect(toast).to_contain_text(text)
-                      record=p.evaluate("""([x,y])=>{const t=document.querySelector('.toast'),c=document.querySelector('[data-testid=battle-canvas]'),list=document.elementsFromPoint(x,y);return {pointerEvents:getComputedStyle(t).pointerEvents,topIsToast:list[0]===t,topIsCanvas:list[0]===c,canvasBelow:list.includes(c),text:t.textContent}}""",actual)
-                      assert record["canvasBelow"],(actual,b,record)
-                      if baseline:assert record["pointerEvents"]!="none" and record["topIsToast"],record
-                      else:assert record["pointerEvents"]=="none" and record["topIsCanvas"],record
-                      assert empty_ground(actual,snap()),actual
-                      return actual,record
-                  def assert_move(before,pos):
-                      after=snap();same_actor(before,after)
-                      assert after["order"]["type"]=="move",after["order"]
-                      d=after["order"]["destination"];expected=world(pos,before)
-                      assert math.hypot(d["x"]-expected["x"],d["y"]-expected["y"])<=3,(d,expected)
-                      expect(banner).to_have_count(0)
-                      return after["order"]
-                  def verify_move_to_toast(text):
-                      if touch:control(move);expect(banner).to_contain_text("强制移动")
-                      pos,record=toast_point(text);before=snap();assert before["order"]=={"type":"idle"}
-                      reset();actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(120);native_click_seen()
-                      if baseline:
-                          same_actor(before,snap());assert snap()["order"]==before["order"]
-                          if touch:expect(banner).to_contain_text("强制移动")
-                          expect(toast).to_contain_text(text);expect(toast).to_have_count(0,timeout=3300)
-                          actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                          after=assert_move(before,actual);recovered=True
-                      else:
-                          after=assert_move(before,actual);recovered=False
-                          if not touch:expect(toast).to_contain_text(text)
-                          else:expect(toast).to_contain_text("强制移动")
-                      return {"hit":record,"moveWhileToast":not baseline,"samePointAfterExpiry":recovered,"actualDestination":after["destination"]}
-                  def verify_stop_atomic():
-                      control(stop)
-                      sample=p.evaluate("""()=>{const now=performance.now(),s=window.__TRILANE_TEST__.snapshot(true);return {now,order:s.order,cursor:s.cursor,events:window.r90Inputs.slice(-40)}}""")
-                      later=sample
-                      if sample["order"]!={"type":"idle"}:
-                          p.wait_for_timeout(250)
-                          later=p.evaluate("""()=>{const now=performance.now(),s=window.__TRILANE_TEST__.snapshot(true);return {now,order:s.order,cursor:s.cursor,events:window.r90Inputs.slice(-40)}}""")
-                      print(json.dumps({"ATOMIC_STOP":{"first":sample,"later":later,"sameFrameRelay":any(e["n"]=="click" and not e["trusted"] and e["target"]=="stop-command" for e in sample["events"])}},ensure_ascii=False),flush=True)
-                      assert sample["order"]=={"type":"idle"},sample
-                  initial=snap()
-                  if touch:control(p.get_by_test_id("ability-R"))
-                  else:p.keyboard.press("r")
-                  expect(toast).to_contain_text("施放 猎手专注")
-                  spent=snap();assert spent["tick"]==initial["tick"] and abs(initial["player"]["mana"]-spent["player"]["mana"]-110)<1e-8
-                  assert any(s["type"]=="attack-speed" and s["remaining"]>0 for s in spent["player"]["statuses"])
-                  expect(p.get_by_test_id("ability-R")).to_have_attribute("data-readiness","cooldown")
-                  success=verify_move_to_toast("施放 猎手专注")
-                  verify_stop_atomic()
-                  def reject():
-                      if touch:control(p.get_by_test_id("ability-E"))
-                      else:p.keyboard.press("e")
-                      expect(banner).to_contain_text("疾影翻滚")
-                      q=(round(w*.52),round(h*.43));preposition=snap();q=point(*q);p.wait_for_timeout(130)
-                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
-                      before=snap();print(json.dumps({"R90_E_POSITION":{"mode":mode,"viewport":[w,h],"smooth":smooth,"preCamera":preposition["camera"],"readyCamera":before["camera"],"cursor":q}},ensure_ascii=False),flush=True)
-                      assert all(preposition[k]==before[k] for k in ["tick","player","order","timeScale","pointerLocked"])
-                      assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
-                      click_xy(*q);expect(toast).to_contain_text("目标位置超出施法距离");expect(banner).to_contain_text("疾影翻滚")
-                      same_actor(before,snap());assert snap()["order"]==before["order"]
-                  reject()
-                  if touch:
-                      rejection=verify_move_to_toast("目标位置超出施法距离")
-                  else:
-                      pos,record=toast_point("目标位置超出施法距离");before=snap();reset()
-                      click_xy(*pos,button="right");p.wait_for_timeout(100);native_click_seen();same_actor(before,snap())
-                      assert snap()["order"]==before["order"]=={"type":"idle"}
-                      if baseline:
-                          expect(banner).to_contain_text("疾影翻滚");expect(toast).to_contain_text("目标位置超出施法距离")
-                          expect(toast).to_have_count(0,timeout=3300);click_xy(*pos,button="right")
-                      expect(banner).to_have_count(0)
-                      actual=click_xy(*pos,button="right");p.wait_for_timeout(100)
-                      after=assert_move(before,actual)
-                      rejection={"hit":record,"cancelWhileToast":not baseline,"samePointAfterExpiry":baseline,"actualDestination":after["destination"]}
-                  verify_stop_atomic()
-                  # A genuinely modal overlay must still own the same hit point even
-                  # with a real new rejection toast behind it.
-                  reject();pos,_=toast_point("目标位置超出施法距离")
-                  if touch:control(p.get_by_test_id("scoreboard-toggle"))
-                  else:p.keyboard.press("t")
-                  dialog=p.get_by_test_id("scoreboard-dialog");expect(dialog).to_be_visible()
-                  expect(toast).to_be_visible()
-                  assert p.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.overlay')",pos)
-                  before=snap();click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                  expect(dialog).to_be_visible();same_actor(before,snap());assert snap()["order"]==before["order"]
-                  if touch:control(p.get_by_test_id("scoreboard-close"))
-                  else:p.keyboard.press("t")
-                  expect(dialog).to_have_count(0);assert not errors,errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode,"success":success,"rejection":rejection,"modalStillBlocks":True,"nativeRActual":True,"invalidENoSpend":True,"pageErrors":errors}
-              finally:ctx.close()
-          
-          def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");p.add_argument("--mode",choices=MODES);a=p.parse_args()
+                      # No artificial canvas focus or click before the actual key.
+                      p.keyboard.press("s");p.wait_for_timeout(110);stop=snap()["order"]=={"type":"idle"}
+                      p.keyboard.press("a");p.wait_for_timeout(100);a=banner.is_visible() and "攻击移动" in banner.inner_text()
+                      if a:physical(p.get_by_test_id("attack-move-toggle"));expect(banner).to_have_count(0)
+                      p.keyboard.press("m");p.wait_for_timeout(100);m=banner.is_visible() and "强制移动" in banner.inner_text()
+                      if m:physical(move);expect(banner).to_have_count(0)
+                      p.keyboard.press("p");p.wait_for_timeout(120);pw="暂停" in pause.inner_text()
+                      if pw:p.keyboard.press("p");expect(pause).to_contain_text("继续")
+                      works=[stop,a,m,pw]
+                  print(json.dumps({"viewport":[w,h],"smooth":smooth,"mode":mode,"normalCloseFocus":normalFocus,"returnFocus":afterFocus,"nativeReturn":returned["order"],"keysS_A_M_P":works,"actualDistance":math.hypot(before["player"]["position"]["x"]-HOME["x"],before["player"]["position"]["y"]-HOME["y"]),"nativeFrozen":True,"trustedInputs":events,"pageErrors":errors},ensure_ascii=False),flush=True)
+                  assert not errors,errors
+              finally:mouse.button(False);ctx.close()
+          if __name__=="__main__":
+              ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
               mouse=NativeMouse()
               try:
                   with sync_playwright() as pl:
-                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
-                      failures=[]
+                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
                       try:
-                          for size in SIZES*3:
-                              for mode in ([a.mode] if a.mode else MODES):
-                                  try:print(json.dumps(scenario(b,mouse,a.url,size,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
-                                  except Exception as e:traceback.print_exc();failures.append([size,mode,str(e)])
-                          assert not failures,failures
+                          for w,h in [(1368,912),(1024,768),(390,844)]:
+                              for mode in ["mouse","touch","locked","keyboard"]:scenario(b,mouse,a.url,w,h,a.smooth,mode)
                       finally:b.close()
               finally:mouse.close()
-          if __name__=="__main__":main()
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/atomic-stop.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --mode locked
-  verify_r101:
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r102-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+  verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '134d512201f0369700879731f2f6f9f08115f468'
+          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '134d512201f0369700879731f2f6f9f08115f468'
-          test "$(git rev-parse HEAD^{tree})" = 'fa2c0ae4dddbae5fbbc64be1b4b197501e6a8567'
-          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
+          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -495,14 +403,11 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/atomic-stop.py" <<'PY'
-          """Real native success/rejection toast must never consume battlefield input."""
-          import argparse,ctypes,json,math,traceback
+          cat > "$RUNNER_TEMP/r102-parent.py" <<'PY'
+          """Actual ordinary return to fountain and keyboard resume, not injected events."""
+          import argparse,ctypes,json,math
           from playwright.sync_api import sync_playwright,expect
-          
-          SIZES=[(390,844)]
-          MODES=["locked"]
-          
+          HOME={"x":245,"y":1970}
           class NativeMouse:
               def __init__(self):
                   self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
@@ -513,534 +418,99 @@ jobs:
                   self.d=self.x11.XOpenDisplay(None);assert self.d
               def move(self,x,y):
                   assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
-              def click(self,button):
-                  b=3 if button=="right" else 1
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,1,0);self.x11.XFlush(self.d)
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,0,0);self.x11.XFlush(self.d)
-              def close(self):self.x11.XCloseDisplay(self.d)
+              def button(self,down):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,int(down),0);self.x11.XFlush(self.d)
+              def close(self):
+                  self.button(False);self.x11.XCloseDisplay(self.d)
           
-          def scenario(browser,mouse,url,size,smooth,baseline,mode):
-              w,h=size;touch=mode=="touch";locked=mode=="locked"
-              ctx=browser.new_context(viewport={"width":w,"height":h},has_touch=touch,device_scale_factor=2 if smooth else 1)
+          
+          def scenario(b,mouse,url,w,h,smooth,mode):
+              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2)
               p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
               def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-              def same_actor(a,b):
-                  assert all(a[k]==b[k] for k in ["tick","player","timeScale","camera","pointerLocked"]),[k for k in ["tick","player","timeScale","camera","pointerLocked"] if a[k]!=b[k]]
-                  assert a["timeScale"]==.5
-              def real_relative(x,y):
-                  for _ in range(18):
-                      c=snap()["cursor"];assert c
-                      dx=x-c["x"];dy=y-c["y"]
-                      if abs(dx)<=2 and abs(dy)<=2:break
-                      mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
-                  c=snap()["cursor"];assert abs(c["x"]-x)<=3 and abs(c["y"]-y)<=3,(c,x,y)
-                  return (c["x"],c["y"])
-              def point(x,y):
-                  if locked:return real_relative(x,y)
-                  if not touch:p.mouse.move(x,y)
-                  return (x,y)
-              def click_xy(x,y,button="left"):
-                  pos=point(x,y)
-                  if locked:mouse.click(button)
-                  elif touch:
-                      assert button=="left";p.touchscreen.tap(x,y)
-                  else:p.mouse.click(x,y,button=button)
-                  return pos
-              def control(locator):
-                  if touch:locator.tap()
-                  elif locked:
-                      b=locator.bounding_box();assert b;click_xy(round(b["x"]+b["width"]/2),round(b["y"]+b["height"]/2))
-                  else:locator.click()
-              def events():return p.evaluate("window.r90Inputs")
-              def reset():p.evaluate("window.r90Inputs=[]")
-              def native_click_seen():
-                  e=events();assert any(x["trusted"] and x["n"] in ("mousedown","pointerdown","touchstart") for x in e),e
-                  if locked:assert any(x["trusted"] and x["locked"] and x["n"]=="mousedown" for x in e),e
+              def focus():return p.evaluate("document.activeElement?.dataset?.testid||document.activeElement?.getAttribute('aria-label')||document.activeElement?.tagName")
+              def physical(loc):
+                  if mode=="touch":loc.tap()
+                  elif mode=="locked":
+                      box=loc.bounding_box();assert box
+                      x=box["x"]+box["width"]/2;y=box["y"]+box["height"]/2
+                      for _ in range(18):
+                          cur=snap()["cursor"];assert cur;dx=x-cur["x"];dy=y-cur["y"]
+                          if abs(dx)<=2 and abs(dy)<=2:break
+                          mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
+                      cur=snap()["cursor"];assert abs(x-cur["x"])<=4 and abs(y-cur["y"])<=4,(cur,x,y)
+                      assert loc.evaluate("(e,p)=>{const t=document.elementFromPoint(...p);return t===e||e.contains(t)}",[cur["x"],cur["y"]])
+                      mouse.button(True);p.wait_for_timeout(60);mouse.button(False);p.wait_for_timeout(120)
+                  else:loc.click()
               try:
-                  print(json.dumps({"R90_STAGE":"start","viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode}),flush=True)
                   p.goto(url,wait_until="networkidle",timeout=20000)
-                  entry=lambda e:e.tap() if touch else e.click()
-                  if smooth:
-                      entry(p.get_by_test_id("display-quality-menu"));expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  entry(p.get_by_test_id("hero-ranger"));entry(p.get_by_test_id("start-game"))
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  canvas=p.get_by_test_id("battle-canvas");pause=p.get_by_test_id("pause-toggle");mm=p.get_by_test_id("minimap")
-                  toast=p.locator(".toast");banner=p.get_by_test_id("targeting-status");move=p.get_by_test_id("move-target-toggle");stop=p.get_by_test_id("stop-command")
-                  if touch:
-                      assert p.evaluate("document.pointerLockElement===null");entry(mm);entry(pause)
+                  if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
+                  p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");assert p.evaluate("document.pointerLockElement===null")
+                  pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续")
+                  c=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");move=p.get_by_test_id("move-target-toggle");banner=p.get_by_test_id("targeting-status")
+                  opener=p.get_by_test_id("shop-toggle");dialog=p.get_by_test_id("shop-dialog");ret=p.get_by_test_id("return-to-shop");close=dialog.get_by_role("button",name="关闭 B / Esc",exact=True)
+                  move.tap();expect(banner).to_contain_text("强制移动");box=mm.bounding_box();p.touchscreen.tap(box["x"]+box["width"]*1000/3200,box["y"]+box["height"]*1500/2200)
+                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().order.type==='move'")
+                  p.evaluate("window.__TRILANE_TEST__.advanceSeconds(8)");p.wait_for_timeout(150);s=snap()
+                  assert s["player"]["alive"] and math.hypot(s["player"]["position"]["x"]-HOME["x"],s["player"]["position"]["y"]-HOME["y"])>360,s["player"]
+                  if mode=="locked":p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  p.evaluate("""window.r102=[];for(const n of ['mousedown','mouseup','click','keydown','focusin'])window.addEventListener(n,e=>{const t=e.target?.closest?.('button')||e.target;window.r102.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,detail:e.detail??null,key:e.key??null,target:t?.dataset?.testid||t?.getAttribute?.('aria-label')||t?.textContent?.trim()||t?.tagName,focus:document.activeElement?.dataset?.testid||document.activeElement?.tagName})},true)""")
+                  def open_shop():
+                      if mode=="locked":
+                          c.focus()
+                          for _ in range(50):
+                              if focus()=="shop-toggle":break
+                              p.keyboard.press("Tab")
+                          assert focus()=="shop-toggle",focus()
+                      physical(opener);expect(dialog).to_be_visible();expect(p.get_by_test_id("shop-access-state")).to_have_attribute("data-status","out-of-range");expect(ret).to_be_visible()
+                  # Normal pointer close exact negative control; retain same underlying state.
+                  open_shop();before=snap()
+                  if mode=="keyboard":p.keyboard.press("Enter")
+                  else:physical(close)
+                  expect(dialog).to_have_count(0);p.wait_for_timeout(120);normalFocus=focus()
+                  assert normalFocus==("shop-toggle" if mode=="keyboard" else "battle-canvas"),(mode,normalFocus)
+                  after=snap();assert all(after[k]==before[k] for k in ("tick","player","order","timeScale"))
+                  open_shop();before=snap();p.evaluate("window.r102=[]")
+                  if mode=="keyboard":
+                      for _ in range(20):
+                          if focus()=="return-to-shop":break
+                          p.keyboard.press("Tab")
+                      assert focus()=="return-to-shop",focus()
+                      p.keyboard.press("Enter")
+                  else:physical(ret)
+                  expect(dialog).to_have_count(0);p.wait_for_timeout(120);returned=snap();afterFocus=focus();events=p.evaluate("window.r102")
+                  assert returned["order"]=={"type":"move","destination":HOME},returned["order"]
+                  assert all(returned[k]==before[k] for k in ("tick","player","timeScale"))
+                  assert math.hypot(returned["camera"]["x"]-before["camera"]["x"],returned["camera"]["y"]-before["camera"]["y"])<2,(returned["camera"],before["camera"])
+                  assert returned["pointerLocked"]==(mode=="locked")
+                  assert any(e["n"]=="click" and e["target"]=="return-to-shop" and e["detail"]==(0 if mode=="keyboard" else 1) and (mode=="locked" or e["trusted"]) for e in events),events
+                  if mode=="locked":assert any(e["n"]=="mousedown" and e["trusted"] and e["locked"] for e in events),events
+                  if mode=="keyboard":
+                      assert afterFocus=="shop-toggle",afterFocus;p.keyboard.press("Tab");assert focus()!="shop-toggle"
+                      works=None
                   else:
-                      p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      p.keyboard.press("p");p.keyboard.press("Escape");p.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      entry(mm)
-                      if locked:
-                          p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                  expect(pause).to_contain_text("继续")
-                  canvas.focus();p.wait_for_timeout(130)
-                  assert snap()["pointerLocked"]==locked and snap()["order"]=={"type":"idle"}
-                  assert 1400<snap()["camera"]["x"]<1800 and 900<snap()["camera"]["y"]<1300,snap()["camera"]
-                  assert canvas.evaluate("(e,s)=>Math.abs(e.width-Math.round(e.getBoundingClientRect().width*s))<=1",1.35 if smooth else 1)
-                  p.evaluate("""window.r90Inputs=[];for(const n of ['mousedown','mouseup','pointerdown','touchstart','click'])window.addEventListener(n,e=>window.r90Inputs.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,button:e.button??null,ts:performance.now(),target:e.target?.getAttribute?.('data-testid')??e.target?.className??e.target?.tagName??null}),true)""")
-                  def world(pos,state):return {"x":state["camera"]["x"]+pos[0]-w/2,"y":state["camera"]["y"]+pos[1]-h/2}
-                  def empty_ground(pos,state):
-                      pt=world(pos,state)
-                      return 80<pt["x"]<3120 and 80<pt["y"]<2120 and not any(u["alive"] and u["team"]=="ember" and math.hypot(u["position"]["x"]-pt["x"],u["position"]["y"]-pt["y"])<=u["radius"]+38 for k in ["aiTactics","towerTactics","creepTactics","coreTactics"] for u in state[k])
-                  def toast_point(text):
-                      expect(toast).to_contain_text(text);b=toast.bounding_box();assert b
-                      assert b["width"]>35 and b["height"]>15 and b["x"]>=0 and b["x"]+b["width"]<=w+1 and b["y"]>=0 and b["y"]+b["height"]<=h+1,b
-                      state=snap()
-                      options=[(round(b["x"]+b["width"]*xx),round(b["y"]+b["height"]*.5)) for xx in [.5,.3,.7]]
-                      pos=next((q for q in options if empty_ground(q,state)),None);assert pos,(state["camera"],b)
-                      actual=point(*pos)
-                      expect(toast).to_contain_text(text)
-                      record=p.evaluate("""([x,y])=>{const t=document.querySelector('.toast'),c=document.querySelector('[data-testid=battle-canvas]'),list=document.elementsFromPoint(x,y);return {pointerEvents:getComputedStyle(t).pointerEvents,topIsToast:list[0]===t,topIsCanvas:list[0]===c,canvasBelow:list.includes(c),text:t.textContent}}""",actual)
-                      assert record["canvasBelow"],(actual,b,record)
-                      if baseline:assert record["pointerEvents"]!="none" and record["topIsToast"],record
-                      else:assert record["pointerEvents"]=="none" and record["topIsCanvas"],record
-                      assert empty_ground(actual,snap()),actual
-                      return actual,record
-                  def assert_move(before,pos):
-                      after=snap();same_actor(before,after)
-                      assert after["order"]["type"]=="move",after["order"]
-                      d=after["order"]["destination"];expected=world(pos,before)
-                      assert math.hypot(d["x"]-expected["x"],d["y"]-expected["y"])<=3,(d,expected)
-                      expect(banner).to_have_count(0)
-                      return after["order"]
-                  def verify_move_to_toast(text):
-                      if touch:control(move);expect(banner).to_contain_text("强制移动")
-                      pos,record=toast_point(text);before=snap();assert before["order"]=={"type":"idle"}
-                      reset();actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(120);native_click_seen()
-                      if baseline:
-                          same_actor(before,snap());assert snap()["order"]==before["order"]
-                          if touch:expect(banner).to_contain_text("强制移动")
-                          expect(toast).to_contain_text(text);expect(toast).to_have_count(0,timeout=3300)
-                          actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                          after=assert_move(before,actual);recovered=True
-                      else:
-                          after=assert_move(before,actual);recovered=False
-                          if not touch:expect(toast).to_contain_text(text)
-                          else:expect(toast).to_contain_text("强制移动")
-                      return {"hit":record,"moveWhileToast":not baseline,"samePointAfterExpiry":recovered,"actualDestination":after["destination"]}
-                  def verify_stop_atomic():
-                      control(stop)
-                      sample=p.evaluate("""()=>{const now=performance.now(),s=window.__TRILANE_TEST__.snapshot(true);return {now,order:s.order,cursor:s.cursor,events:window.r90Inputs.slice(-40)}}""")
-                      later=sample
-                      if sample["order"]!={"type":"idle"}:
-                          p.wait_for_timeout(250)
-                          later=p.evaluate("""()=>{const now=performance.now(),s=window.__TRILANE_TEST__.snapshot(true);return {now,order:s.order,cursor:s.cursor,events:window.r90Inputs.slice(-40)}}""")
-                      print(json.dumps({"ATOMIC_STOP":{"first":sample,"later":later,"sameFrameRelay":any(e["n"]=="click" and not e["trusted"] and e["target"]=="stop-command" for e in sample["events"])}},ensure_ascii=False),flush=True)
-                      assert sample["order"]=={"type":"idle"},sample
-                  initial=snap()
-                  if touch:control(p.get_by_test_id("ability-R"))
-                  else:p.keyboard.press("r")
-                  expect(toast).to_contain_text("施放 猎手专注")
-                  spent=snap();assert spent["tick"]==initial["tick"] and abs(initial["player"]["mana"]-spent["player"]["mana"]-110)<1e-8
-                  assert any(s["type"]=="attack-speed" and s["remaining"]>0 for s in spent["player"]["statuses"])
-                  expect(p.get_by_test_id("ability-R")).to_have_attribute("data-readiness","cooldown")
-                  success=verify_move_to_toast("施放 猎手专注")
-                  verify_stop_atomic()
-                  def reject():
-                      if touch:control(p.get_by_test_id("ability-E"))
-                      else:p.keyboard.press("e")
-                      expect(banner).to_contain_text("疾影翻滚")
-                      q=(round(w*.52),round(h*.43));preposition=snap();q=point(*q);p.wait_for_timeout(130)
-                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
-                      before=snap();print(json.dumps({"R90_E_POSITION":{"mode":mode,"viewport":[w,h],"smooth":smooth,"preCamera":preposition["camera"],"readyCamera":before["camera"],"cursor":q}},ensure_ascii=False),flush=True)
-                      assert all(preposition[k]==before[k] for k in ["tick","player","order","timeScale","pointerLocked"])
-                      assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
-                      click_xy(*q);expect(toast).to_contain_text("目标位置超出施法距离");expect(banner).to_contain_text("疾影翻滚")
-                      same_actor(before,snap());assert snap()["order"]==before["order"]
-                  reject()
-                  if touch:
-                      rejection=verify_move_to_toast("目标位置超出施法距离")
-                  else:
-                      pos,record=toast_point("目标位置超出施法距离");before=snap();reset()
-                      click_xy(*pos,button="right");p.wait_for_timeout(100);native_click_seen();same_actor(before,snap())
-                      assert snap()["order"]==before["order"]=={"type":"idle"}
-                      if baseline:
-                          expect(banner).to_contain_text("疾影翻滚");expect(toast).to_contain_text("目标位置超出施法距离")
-                          expect(toast).to_have_count(0,timeout=3300);click_xy(*pos,button="right")
-                      expect(banner).to_have_count(0)
-                      actual=click_xy(*pos,button="right");p.wait_for_timeout(100)
-                      after=assert_move(before,actual)
-                      rejection={"hit":record,"cancelWhileToast":not baseline,"samePointAfterExpiry":baseline,"actualDestination":after["destination"]}
-                  verify_stop_atomic()
-                  # A genuinely modal overlay must still own the same hit point even
-                  # with a real new rejection toast behind it.
-                  reject();pos,_=toast_point("目标位置超出施法距离")
-                  if touch:control(p.get_by_test_id("scoreboard-toggle"))
-                  else:p.keyboard.press("t")
-                  dialog=p.get_by_test_id("scoreboard-dialog");expect(dialog).to_be_visible()
-                  expect(toast).to_be_visible()
-                  assert p.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.overlay')",pos)
-                  before=snap();click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                  expect(dialog).to_be_visible();same_actor(before,snap());assert snap()["order"]==before["order"]
-                  if touch:control(p.get_by_test_id("scoreboard-close"))
-                  else:p.keyboard.press("t")
-                  expect(dialog).to_have_count(0);assert not errors,errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode,"success":success,"rejection":rejection,"modalStillBlocks":True,"nativeRActual":True,"invalidENoSpend":True,"pageErrors":errors}
-              finally:ctx.close()
-          
-          def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");p.add_argument("--mode",choices=MODES);a=p.parse_args()
+                      # No artificial canvas focus or click before the actual key.
+                      p.keyboard.press("s");p.wait_for_timeout(110);stop=snap()["order"]=={"type":"idle"}
+                      p.keyboard.press("a");p.wait_for_timeout(100);a=banner.is_visible() and "攻击移动" in banner.inner_text()
+                      if a:physical(p.get_by_test_id("attack-move-toggle"));expect(banner).to_have_count(0)
+                      p.keyboard.press("m");p.wait_for_timeout(100);m=banner.is_visible() and "强制移动" in banner.inner_text()
+                      if m:physical(move);expect(banner).to_have_count(0)
+                      p.keyboard.press("p");p.wait_for_timeout(120);pw="暂停" in pause.inner_text()
+                      if pw:p.keyboard.press("p");expect(pause).to_contain_text("继续")
+                      works=[stop,a,m,pw]
+                  print(json.dumps({"viewport":[w,h],"smooth":smooth,"mode":mode,"normalCloseFocus":normalFocus,"returnFocus":afterFocus,"nativeReturn":returned["order"],"keysS_A_M_P":works,"actualDistance":math.hypot(before["player"]["position"]["x"]-HOME["x"],before["player"]["position"]["y"]-HOME["y"]),"nativeFrozen":True,"trustedInputs":events,"pageErrors":errors},ensure_ascii=False),flush=True)
+                  assert not errors,errors
+              finally:mouse.button(False);ctx.close()
+          if __name__=="__main__":
+              ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
               mouse=NativeMouse()
               try:
                   with sync_playwright() as pl:
-                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
-                      failures=[]
+                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
                       try:
-                          for size in SIZES*3:
-                              for mode in ([a.mode] if a.mode else MODES):
-                                  try:print(json.dumps(scenario(b,mouse,a.url,size,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
-                                  except Exception as e:traceback.print_exc();failures.append([size,mode,str(e)])
-                          assert not failures,failures
+                          for w,h in [(1368,912),(1024,768),(390,844)]:
+                              for mode in ["mouse","touch","locked","keyboard"]:scenario(b,mouse,a.url,w,h,a.smooth,mode)
                       finally:b.close()
               finally:mouse.close()
-          if __name__=="__main__":main()
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/atomic-stop.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --mode locked
-  verify_r89:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout exact candidate (no workflow changes)
-        uses: actions/checkout@v4
-        with:
-          ref: 'fd27026de809f3d9930ccda143f94fad9e98c762'
-          persist-credentials: false
-          fetch-depth: 22
-      - name: Verify source identity
-        run: |
-          test "$(git rev-parse HEAD)" = 'fd27026de809f3d9930ccda143f94fad9e98c762'
-          test "$(git rev-parse HEAD^{tree})" = 'a734edf3b817a5bbdb35ad4113dd4d6e81047005'
-          test "$(git rev-parse HEAD^)" = 'b2812cfe6750cbd31ace0868c29d5add25db3572'
-          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
-          test -z "$(git status --porcelain)"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install exact dependency lock and standard browser
-        run: |
-          npm ci --no-audit --no-fund
-          python -m pip install playwright==1.62.0
-          python -m playwright install --with-deps chromium
-          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-          test -x "$CHROMIUM"
-          "$CHROMIUM" --version
-          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
-        run: |
-          command -v xvfb-run
-          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
-          import os
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-              ctx=browser.new_context(viewport={"width":1368,"height":912})
-              a=ctx.new_page()
-              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
-              b=ctx.new_page()
-              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
-              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              ctx.close();browser.close()
-          PY
-      - name: Build exact published parent
-        run: npm run build
-      - name: Original both-viewport browser regression and targeted actual cues
-        id: candidate_browser
-        continue-on-error: false
-        run: |
-          set -euo pipefail
-          log="$RUNNER_TEMP/r49-candidate-server.log"
-          port=3165
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "candidate own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "candidate own server failed TERM; kill isolated group and fail"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              timeout -k 5s 10s cat "$log" || true
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
-            fi
-            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
-            echo "candidate own server cleanup done"
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          cat > "$RUNNER_TEMP/atomic-stop.py" <<'PY'
-          """Real native success/rejection toast must never consume battlefield input."""
-          import argparse,ctypes,json,math,traceback
-          from playwright.sync_api import sync_playwright,expect
-          
-          SIZES=[(1024,768)]
-          MODES=["locked"]
-          
-          class NativeMouse:
-              def __init__(self):
-                  self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
-                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
-                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
-                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
-                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
-                  self.d=self.x11.XOpenDisplay(None);assert self.d
-              def move(self,x,y):
-                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
-              def click(self,button):
-                  b=3 if button=="right" else 1
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,1,0);self.x11.XFlush(self.d)
-                  assert self.xtest.XTestFakeButtonEvent(self.d,b,0,0);self.x11.XFlush(self.d)
-              def close(self):self.x11.XCloseDisplay(self.d)
-          
-          def scenario(browser,mouse,url,size,smooth,baseline,mode):
-              w,h=size;touch=mode=="touch";locked=mode=="locked"
-              ctx=browser.new_context(viewport={"width":w,"height":h},has_touch=touch,device_scale_factor=2 if smooth else 1)
-              p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
-              def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-              def same_actor(a,b):
-                  assert all(a[k]==b[k] for k in ["tick","player","timeScale","camera","pointerLocked"]),[k for k in ["tick","player","timeScale","camera","pointerLocked"] if a[k]!=b[k]]
-                  assert a["timeScale"]==.5
-              def real_relative(x,y):
-                  for _ in range(18):
-                      c=snap()["cursor"];assert c
-                      dx=x-c["x"];dy=y-c["y"]
-                      if abs(dx)<=2 and abs(dy)<=2:break
-                      mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
-                  c=snap()["cursor"];assert abs(c["x"]-x)<=3 and abs(c["y"]-y)<=3,(c,x,y)
-                  return (c["x"],c["y"])
-              def point(x,y):
-                  if locked:return real_relative(x,y)
-                  if not touch:p.mouse.move(x,y)
-                  return (x,y)
-              def click_xy(x,y,button="left"):
-                  pos=point(x,y)
-                  if locked:mouse.click(button)
-                  elif touch:
-                      assert button=="left";p.touchscreen.tap(x,y)
-                  else:p.mouse.click(x,y,button=button)
-                  return pos
-              def control(locator):
-                  if touch:locator.tap()
-                  elif locked:
-                      b=locator.bounding_box();assert b;click_xy(round(b["x"]+b["width"]/2),round(b["y"]+b["height"]/2))
-                  else:locator.click()
-              def events():return p.evaluate("window.r90Inputs")
-              def reset():p.evaluate("window.r90Inputs=[]")
-              def native_click_seen():
-                  e=events();assert any(x["trusted"] and x["n"] in ("mousedown","pointerdown","touchstart") for x in e),e
-                  if locked:assert any(x["trusted"] and x["locked"] and x["n"]=="mousedown" for x in e),e
-              try:
-                  print(json.dumps({"R90_STAGE":"start","viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode}),flush=True)
-                  p.goto(url,wait_until="networkidle",timeout=20000)
-                  entry=lambda e:e.tap() if touch else e.click()
-                  if smooth:
-                      entry(p.get_by_test_id("display-quality-menu"));expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  entry(p.get_by_test_id("hero-ranger"));entry(p.get_by_test_id("start-game"))
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  canvas=p.get_by_test_id("battle-canvas");pause=p.get_by_test_id("pause-toggle");mm=p.get_by_test_id("minimap")
-                  toast=p.locator(".toast");banner=p.get_by_test_id("targeting-status");move=p.get_by_test_id("move-target-toggle");stop=p.get_by_test_id("stop-command")
-                  if touch:
-                      assert p.evaluate("document.pointerLockElement===null");entry(mm);entry(pause)
-                  else:
-                      p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      p.keyboard.press("p");p.keyboard.press("Escape");p.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-                      entry(mm)
-                      if locked:
-                          p.get_by_test_id("pointer-lock-toggle").click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-                  expect(pause).to_contain_text("继续")
-                  canvas.focus();p.wait_for_timeout(130)
-                  assert snap()["pointerLocked"]==locked and snap()["order"]=={"type":"idle"}
-                  assert 1400<snap()["camera"]["x"]<1800 and 900<snap()["camera"]["y"]<1300,snap()["camera"]
-                  assert canvas.evaluate("(e,s)=>Math.abs(e.width-Math.round(e.getBoundingClientRect().width*s))<=1",1.35 if smooth else 1)
-                  p.evaluate("""window.r90Inputs=[];for(const n of ['mousedown','mouseup','pointerdown','touchstart','click'])window.addEventListener(n,e=>window.r90Inputs.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,button:e.button??null,ts:performance.now(),target:e.target?.getAttribute?.('data-testid')??e.target?.className??e.target?.tagName??null}),true)""")
-                  def world(pos,state):return {"x":state["camera"]["x"]+pos[0]-w/2,"y":state["camera"]["y"]+pos[1]-h/2}
-                  def empty_ground(pos,state):
-                      pt=world(pos,state)
-                      return 80<pt["x"]<3120 and 80<pt["y"]<2120 and not any(u["alive"] and u["team"]=="ember" and math.hypot(u["position"]["x"]-pt["x"],u["position"]["y"]-pt["y"])<=u["radius"]+38 for k in ["aiTactics","towerTactics","creepTactics","coreTactics"] for u in state[k])
-                  def toast_point(text):
-                      expect(toast).to_contain_text(text);b=toast.bounding_box();assert b
-                      assert b["width"]>35 and b["height"]>15 and b["x"]>=0 and b["x"]+b["width"]<=w+1 and b["y"]>=0 and b["y"]+b["height"]<=h+1,b
-                      state=snap()
-                      options=[(round(b["x"]+b["width"]*xx),round(b["y"]+b["height"]*.5)) for xx in [.5,.3,.7]]
-                      pos=next((q for q in options if empty_ground(q,state)),None);assert pos,(state["camera"],b)
-                      actual=point(*pos)
-                      expect(toast).to_contain_text(text)
-                      record=p.evaluate("""([x,y])=>{const t=document.querySelector('.toast'),c=document.querySelector('[data-testid=battle-canvas]'),list=document.elementsFromPoint(x,y);return {pointerEvents:getComputedStyle(t).pointerEvents,topIsToast:list[0]===t,topIsCanvas:list[0]===c,canvasBelow:list.includes(c),text:t.textContent}}""",actual)
-                      assert record["canvasBelow"],(actual,b,record)
-                      if baseline:assert record["pointerEvents"]!="none" and record["topIsToast"],record
-                      else:assert record["pointerEvents"]=="none" and record["topIsCanvas"],record
-                      assert empty_ground(actual,snap()),actual
-                      return actual,record
-                  def assert_move(before,pos):
-                      after=snap();same_actor(before,after)
-                      assert after["order"]["type"]=="move",after["order"]
-                      d=after["order"]["destination"];expected=world(pos,before)
-                      assert math.hypot(d["x"]-expected["x"],d["y"]-expected["y"])<=3,(d,expected)
-                      expect(banner).to_have_count(0)
-                      return after["order"]
-                  def verify_move_to_toast(text):
-                      if touch:control(move);expect(banner).to_contain_text("强制移动")
-                      pos,record=toast_point(text);before=snap();assert before["order"]=={"type":"idle"}
-                      reset();actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(120);native_click_seen()
-                      if baseline:
-                          same_actor(before,snap());assert snap()["order"]==before["order"]
-                          if touch:expect(banner).to_contain_text("强制移动")
-                          expect(toast).to_contain_text(text);expect(toast).to_have_count(0,timeout=3300)
-                          actual=click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                          after=assert_move(before,actual);recovered=True
-                      else:
-                          after=assert_move(before,actual);recovered=False
-                          if not touch:expect(toast).to_contain_text(text)
-                          else:expect(toast).to_contain_text("强制移动")
-                      return {"hit":record,"moveWhileToast":not baseline,"samePointAfterExpiry":recovered,"actualDestination":after["destination"]}
-                  def verify_stop_atomic():
-                      control(stop)
-                      sample=p.evaluate("""()=>{const now=performance.now(),s=window.__TRILANE_TEST__.snapshot(true);return {now,order:s.order,cursor:s.cursor,events:window.r90Inputs.slice(-40)}}""")
-                      later=sample
-                      if sample["order"]!={"type":"idle"}:
-                          p.wait_for_timeout(250)
-                          later=p.evaluate("""()=>{const now=performance.now(),s=window.__TRILANE_TEST__.snapshot(true);return {now,order:s.order,cursor:s.cursor,events:window.r90Inputs.slice(-40)}}""")
-                      print(json.dumps({"ATOMIC_STOP":{"first":sample,"later":later,"sameFrameRelay":any(e["n"]=="click" and not e["trusted"] and e["target"]=="stop-command" for e in sample["events"])}},ensure_ascii=False),flush=True)
-                      assert sample["order"]=={"type":"idle"},sample
-                  initial=snap()
-                  if touch:control(p.get_by_test_id("ability-R"))
-                  else:p.keyboard.press("r")
-                  expect(toast).to_contain_text("施放 猎手专注")
-                  spent=snap();assert spent["tick"]==initial["tick"] and abs(initial["player"]["mana"]-spent["player"]["mana"]-110)<1e-8
-                  assert any(s["type"]=="attack-speed" and s["remaining"]>0 for s in spent["player"]["statuses"])
-                  expect(p.get_by_test_id("ability-R")).to_have_attribute("data-readiness","cooldown")
-                  success=verify_move_to_toast("施放 猎手专注")
-                  verify_stop_atomic()
-                  def reject():
-                      if touch:control(p.get_by_test_id("ability-E"))
-                      else:p.keyboard.press("e")
-                      expect(banner).to_contain_text("疾影翻滚")
-                      q=(round(w*.52),round(h*.43));preposition=snap();q=point(*q);p.wait_for_timeout(130)
-                      assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",q)
-                      before=snap();print(json.dumps({"R90_E_POSITION":{"mode":mode,"viewport":[w,h],"smooth":smooth,"preCamera":preposition["camera"],"readyCamera":before["camera"],"cursor":q}},ensure_ascii=False),flush=True)
-                      assert all(preposition[k]==before[k] for k in ["tick","player","order","timeScale","pointerLocked"])
-                      assert math.hypot(world(q,before)["x"]-before["player"]["position"]["x"],world(q,before)["y"]-before["player"]["position"]["y"])>330
-                      click_xy(*q);expect(toast).to_contain_text("目标位置超出施法距离");expect(banner).to_contain_text("疾影翻滚")
-                      same_actor(before,snap());assert snap()["order"]==before["order"]
-                  reject()
-                  if touch:
-                      rejection=verify_move_to_toast("目标位置超出施法距离")
-                  else:
-                      pos,record=toast_point("目标位置超出施法距离");before=snap();reset()
-                      click_xy(*pos,button="right");p.wait_for_timeout(100);native_click_seen();same_actor(before,snap())
-                      assert snap()["order"]==before["order"]=={"type":"idle"}
-                      if baseline:
-                          expect(banner).to_contain_text("疾影翻滚");expect(toast).to_contain_text("目标位置超出施法距离")
-                          expect(toast).to_have_count(0,timeout=3300);click_xy(*pos,button="right")
-                      expect(banner).to_have_count(0)
-                      actual=click_xy(*pos,button="right");p.wait_for_timeout(100)
-                      after=assert_move(before,actual)
-                      rejection={"hit":record,"cancelWhileToast":not baseline,"samePointAfterExpiry":baseline,"actualDestination":after["destination"]}
-                  verify_stop_atomic()
-                  # A genuinely modal overlay must still own the same hit point even
-                  # with a real new rejection toast behind it.
-                  reject();pos,_=toast_point("目标位置超出施法距离")
-                  if touch:control(p.get_by_test_id("scoreboard-toggle"))
-                  else:p.keyboard.press("t")
-                  dialog=p.get_by_test_id("scoreboard-dialog");expect(dialog).to_be_visible()
-                  expect(toast).to_be_visible()
-                  assert p.evaluate("([x,y])=>!!document.elementFromPoint(x,y)?.closest('.overlay')",pos)
-                  before=snap();click_xy(*pos,button="left" if touch else "right");p.wait_for_timeout(100)
-                  expect(dialog).to_be_visible();same_actor(before,snap());assert snap()["order"]==before["order"]
-                  if touch:control(p.get_by_test_id("scoreboard-close"))
-                  else:p.keyboard.press("t")
-                  expect(dialog).to_have_count(0);assert not errors,errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"mode":mode,"success":success,"rejection":rejection,"modalStillBlocks":True,"nativeRActual":True,"invalidENoSpend":True,"pageErrors":errors}
-              finally:ctx.close()
-          
-          def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");p.add_argument("--mode",choices=MODES);a=p.parse_args()
-              mouse=NativeMouse()
-              try:
-                  with sync_playwright() as pl:
-                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
-                      failures=[]
-                      try:
-                          for size in SIZES*3:
-                              for mode in ([a.mode] if a.mode else MODES):
-                                  try:print(json.dumps(scenario(b,mouse,a.url,size,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
-                                  except Exception as e:traceback.print_exc();failures.append([size,mode,str(e)])
-                          assert not failures,failures
-                      finally:b.close()
-              finally:mouse.close()
-          if __name__=="__main__":main()
-          PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/atomic-stop.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --mode locked --baseline
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r102-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth

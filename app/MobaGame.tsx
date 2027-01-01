@@ -896,7 +896,7 @@ export function MobaGame() {
     [notify],
   );
 
-  const beginAttackMove=useCallback((focusCanvas=true)=>{
+  const beginAttackMove=useCallback(()=>{
     const state=stateRef.current,hero=getPlayer(state);
     if(!state||state.status!=="playing"||!hero?.alive){notify("当前无法下达攻击移动指令");return;}
     cancelBattleTouch();minimapDragRef.current=false;
@@ -904,17 +904,17 @@ export function MobaGame() {
     aimingRef.current="attackMove";
     setAttackAim(previewAttackAimAtPoint(state,mouseWorldRef.current));
     setAiming("attackMove");
-    if(focusCanvas)canvasRef.current?.focus({preventScroll:true});
+    canvasRef.current?.focus({preventScroll:true});
   },[notify,cancelBattleTouch]);
 
-  const beginMoveTarget=useCallback((focusCanvas=true)=>{
+  const beginMoveTarget=useCallback(()=>{
     const state=stateRef.current,hero=getPlayer(state);
     if(!state||state.status!=="playing"||!hero?.alive){notify("当前无法下达移动指令");return;}
     cancelBattleTouch();minimapDragRef.current=false;
     if(minimapGestureRef.current)minimapGestureRef.current="cancelled";
     aimingRef.current="moveTarget";setAiming("moveTarget");
     setAttackAim(null);setAbilityAim(null);setInspection(null);
-    if(focusCanvas)canvasRef.current?.focus({preventScroll:true});
+    canvasRef.current?.focus({preventScroll:true});
   },[notify,cancelBattleTouch]);
 
   // Cancelling a pending selection is not a native Stop order. A pointer
@@ -925,25 +925,25 @@ export function MobaGame() {
     minimapDragRef.current=false;
   },[]);
 
-  const toggleMoveTarget=useCallback((focusCanvas=true)=>{
-    if(aimingRef.current!=="moveTarget"){beginMoveTarget(focusCanvas);return;}
+  const toggleMoveTarget=useCallback(()=>{
+    if(aimingRef.current!=="moveTarget"){beginMoveTarget();return;}
     cancelPendingAim();
-    if(focusCanvas)canvasRef.current?.focus({preventScroll:true});
+    canvasRef.current?.focus({preventScroll:true});
   },[beginMoveTarget,cancelPendingAim]);
 
-  const toggleAttackMove=useCallback((focusCanvas=true)=>{
-    if(aimingRef.current!=="attackMove"){beginAttackMove(focusCanvas);return;}
+  const toggleAttackMove=useCallback(()=>{
+    if(aimingRef.current!=="attackMove"){beginAttackMove();return;}
     cancelPendingAim();
-    if(focusCanvas)canvasRef.current?.focus({preventScroll:true});
+    canvasRef.current?.focus({preventScroll:true});
   },[beginAttackMove,cancelPendingAim]);
 
-  const beginHold=useCallback((focusCanvas=true)=>{
+  const beginHold=useCallback(()=>{
     const state=stateRef.current;
     if(!state)return;
     cancelBattleTouch();aimingRef.current=null;
     setAiming(null);
     perform(holdPosition(state), "原地防守：只攻击射程内敌人，不追击");
-    if(focusCanvas)canvasRef.current?.focus({preventScroll:true});
+    canvasRef.current?.focus({preventScroll:true});
   },[perform,cancelBattleTouch]);
 
   // A one-shot camera recenter uses the same world point as Space.
@@ -999,12 +999,12 @@ export function MobaGame() {
 
   // Stop is a momentary command, distinct from persistent H/hold. Both
   // keyboard and single-touch activation use the original native S order.
-  const beginStop=useCallback((focusCanvas=true)=>{
+  const beginStop=useCallback(()=>{
     const state=stateRef.current;
     if(!state)return;
     cancelBattleTouch();aimingRef.current=null;setAiming(null);setAttackAim(null);setAbilityAim(null);
     perform(stopHero(state),"已停止当前指令");
-    if(focusCanvas)canvasRef.current?.focus({preventScroll:true});
+    canvasRef.current?.focus({preventScroll:true});
   },[perform,cancelBattleTouch]);
 
   const beginAbility = useCallback(
@@ -2440,24 +2440,24 @@ export function MobaGame() {
                 <button type="button" className={`command-attack-move${aiming==="attackMove"?" active":""}`}
                   data-testid="attack-move-toggle" aria-pressed={aiming==="attackMove"}
                   title="A 后左键地面：沿途攻击；点击敌人：锁定攻击；再点 A 取消瞄准；圆线显示当前普攻射程"
-                  onClick={event=>toggleAttackMove(event.detail>0)} disabled={!player.alive||state.status!=="playing"}>
+                  onClick={toggleAttackMove} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>A</kbd> 攻击移动
                 </button>
                 <button type="button" className={`command-attack-move command-move-target${aiming==="moveTarget"?" active":""}`}
                   data-testid="move-target-toggle" aria-pressed={aiming==="moveTarget"}
                   title="M 强制移动：点击地面/小地图，只移动；再点 M 取消"
-                  onClick={event=>toggleMoveTarget(event.detail>0)} disabled={!player.alive||state.status!=="playing"}>
+                  onClick={toggleMoveTarget} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>M</kbd> 强制移动
                 </button>
                 <button type="button" className={`command-attack-move${player.order.type==="hold"?" active":""}`}
                   data-testid="hold-position" aria-pressed={player.order.type==="hold"}
                   title="H 原地防守：自动攻击射程内敌人，不移动或追击"
-                  onClick={event=>beginHold(event.detail>0)} disabled={!player.alive||state.status!=="playing"}>
+                  onClick={beginHold} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>H</kbd> 原地防守
                 </button>
                 <button type="button" className="command-attack-move command-stop"
                   data-testid="stop-command" title="S 停止当前攻击/移动及瞄准，不自动攻击（与H原地防守不同）"
-                  onClick={event=>beginStop(event.detail>0)} disabled={!player.alive||state.status!=="playing"}>
+                  onClick={beginStop} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>S</kbd> 停止
                 </button>
                 <span>
