@@ -790,6 +790,13 @@ const drawIntent = (
       context.globalAlpha=1;context.lineWidth=2;context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);
       context.lineTo(end.x,end.y);context.stroke();
     } else {
+      // A legal displacement E connects the current actor to its exact
+      // native landing preview, not a pathfinding or safety prediction.
+      if(intent.aiming==="E"&&(player.heroClass==="ranger"||player.heroClass==="arcanist")){
+        context.save();context.strokeStyle="rgba(121,231,240,.9)";context.lineWidth=2;
+        context.setLineDash([6,5]);context.beginPath();context.moveTo(playerScreen.x,playerScreen.y);
+        context.lineTo(target.x,target.y);context.stroke();context.restore();
+      }
       context.fillStyle="rgba(168,237,191,.10)";
       context.lineWidth=2;
       const radius=preview.targetRadius!==undefined?preview.targetRadius+7:Math.max(13,preview.radius);
