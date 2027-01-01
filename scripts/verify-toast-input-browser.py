@@ -81,7 +81,7 @@ def scenario(browser,mouse,url,size,smooth,baseline,mode):
         assert snap()["pointerLocked"]==locked and snap()["order"]=={"type":"idle"}
         assert 1400<snap()["camera"]["x"]<1800 and 900<snap()["camera"]["y"]<1300,snap()["camera"]
         assert canvas.evaluate("(e,s)=>Math.abs(e.width-Math.round(e.getBoundingClientRect().width*s))<=1",1.35 if smooth else 1)
-        p.evaluate("""window.r90Inputs=[];for(const n of ['mousedown','mouseup','pointerdown','touchstart','click'])window.addEventListener(n,e=>window.r90Inputs.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,button:e.button??null,target:e.target?.getAttribute?.('data-testid')??e.target?.className??e.target?.tagName??null}),true)""")
+        p.evaluate("""window.r90Inputs=[];for(const n of ['mousedown','mouseup','pointerdown','touchstart','click'])window.addEventListener(n,e=>window.r90Inputs.push({n,trusted:e.isTrusted,locked:!!document.pointerLockElement,button:e.button??null,ts:performance.now(),target:e.target?.getAttribute?.('data-testid')??e.target?.className??e.target?.tagName??null}),true)""")
         def world(pos,state):return {"x":state["camera"]["x"]+pos[0]-w/2,"y":state["camera"]["y"]+pos[1]-h/2}
         def empty_ground(pos,state):
             pt=world(pos,state)
@@ -122,6 +122,17 @@ def scenario(browser,mouse,url,size,smooth,baseline,mode):
                 if not touch:expect(toast).to_contain_text(text)
                 else:expect(toast).to_contain_text("强制移动")
             return {"hit":record,"moveWhileToast":not baseline,"samePointAfterExpiry":recovered,"actualDestination":after["destination"]}
+        def verify_stop_immediate():
+            control(stop)
+            immediate=snap()
+            try:
+                assert immediate["order"]=={"type":"idle"}
+            except AssertionError:
+                first=events()
+                p.wait_for_timeout(250)
+                later=snap()
+                print(json.dumps({"R90_STOP_FAILURE":{"immediate":immediate["order"],"later":later["order"],"immediateCursor":immediate["cursor"],"laterCursor":later["cursor"],"eventsAtFailure":first[-40:],"eventsLater":events()[-40:],"trueHit":p.evaluate("([x,y])=>document.elementFromPoint(x,y)?.closest('button')?.dataset?.testid",[immediate["cursor"]["x"],immediate["cursor"]["y"]]) if immediate["cursor"] else None}},ensure_ascii=False),flush=True)
+                raise
         initial=snap()
         if touch:control(p.get_by_test_id("ability-R"))
         else:p.keyboard.press("r")
@@ -130,7 +141,7 @@ def scenario(browser,mouse,url,size,smooth,baseline,mode):
         assert any(s["type"]=="attack-speed" and s["remaining"]>0 for s in spent["player"]["statuses"])
         expect(p.get_by_test_id("ability-R")).to_have_attribute("data-readiness","cooldown")
         success=verify_move_to_toast("施放 猎手专注")
-        control(stop);assert snap()["order"]=={"type":"idle"}
+        verify_stop_immediate()
         def reject():
             if touch:control(p.get_by_test_id("ability-E"))
             else:p.keyboard.press("e")
@@ -156,7 +167,7 @@ def scenario(browser,mouse,url,size,smooth,baseline,mode):
             actual=click_xy(*pos,button="right");p.wait_for_timeout(100)
             after=assert_move(before,actual)
             rejection={"hit":record,"cancelWhileToast":not baseline,"samePointAfterExpiry":baseline,"actualDestination":after["destination"]}
-        control(stop);assert snap()["order"]=={"type":"idle"}
+        verify_stop_immediate()
         # A genuinely modal overlay must still own the same hit point even
         # with a real new rejection toast behind it.
         reject();pos,_=toast_point("目标位置超出施法距离")
