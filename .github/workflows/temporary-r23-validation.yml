@@ -180,14 +180,27 @@ jobs:
               def actual_pixels(locator):
                   # Real Chromium screenshot of rendered DOM, decoded into an
                   # independent offscreen canvas for pixel counts, no source mutation.
+                  # An opaque fill has its own measurable clip; the rounded outer
+                  # corners and unfilled region can expose the underlying scene.
+                  rect=locator.evaluate("""e=>{const r=e.getBoundingClientRect(),f=e.querySelector("span").getBoundingClientRect();return {x:f.x-r.x,y:f.y-r.y,width:f.width,height:f.height}}""")
                   image=base64.b64encode(locator.screenshot(scale="css")).decode("ascii")
-                  return p.evaluate("""async data=>{
+                  return p.evaluate("""async ({data,rect})=>{
                     const img=new Image();img.src="data:image/png;base64,"+data;await img.decode();
                     const c=document.createElement("canvas");c.width=img.width;c.height=img.height;const d=c.getContext("2d");d.drawImage(img,0,0);
-                    const a=d.getImageData(0,0,c.width,c.height).data;let green=0,red=0,blue=0;
-                    for(let i=0;i<a.length;i+=4){const r=a[i],g=a[i+1],b=a[i+2];if(g>r+25&&g>b+20)green++;if(r>g+30&&r>b+30)red++;if(b>r+25&&b>g+10)blue++;}
-                    return {width:img.width,height:img.height,green,red,blue};
-                  }""",image)
+                    const a=d.getImageData(0,0,c.width,c.height).data;
+                    const whole={green:0,red:0,blue:0},inner={green:0,red:0,blue:0},excluded={green:0,red:0,blue:0};
+                    const bounds={green:null,red:null,blue:null},excludedBounds={green:null,red:null,blue:null},excludedSamples={red:[],blue:[]};
+                    const x0=rect.x+2,x1=rect.x+rect.width-2,y0=rect.y+2,y1=rect.y+rect.height-2;
+                    const add=(dict,k,x,y)=>{const v=dict[k];dict[k]=v?[Math.min(v[0],x),Math.min(v[1],y),Math.max(v[2],x),Math.max(v[3],y)]:[x,y,x,y]};
+                    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+                      const i=(y*c.width+x)*4,r=a[i],g=a[i+1],b=a[i+2];let k=null;
+                      if(g>r+25&&g>b+20)k="green";if(r>g+30&&r>b+30)k="red";if(b>r+25&&b>g+10)k="blue";
+                      if(!k)continue;whole[k]++;add(bounds,k,x,y);
+                      if(x+.5>=x0&&x+.5<x1&&y+.5>=y0&&y+.5<y1)inner[k]++;
+                      else {excluded[k]++;add(excludedBounds,k,x,y);if(k!=="green"&&excludedSamples[k].length<100)excludedSamples[k].push([x,y,r,g,b]);}
+                    }
+                    return {width:img.width,height:img.height,whole,inner,excluded,bounds,excludedBounds,excludedSamples,interior:[x0,y0,x1,y1],fill:rect};
+                  }""",{"data":image,"rect":rect})
               def hud():
                   s=snap();actor=s["player"];state={}
                   for loc,key,value,maxvalue,rounding in [(hp,"hp",actor["health"],actor["stats"]["maxHealth"],math.ceil),(mana,"mana",actor["mana"],actor["stats"]["maxMana"],math.floor)]:
@@ -197,13 +210,14 @@ jobs:
                       assert g["visible"] and g["bar"][0]>=0 and g["bar"][1]>=0 and g["bar"][0]+g["bar"][2]<=w+1 and g["bar"][1]+g["bar"][3]<=h+1
                       assert abs(g["ratio"]-100*value/maxvalue)<.001,(g,value,maxvalue)
                       count=actual_pixels(loc);state[key]={"value":value,"max":maxvalue,"label":loc.locator("b").inner_text(),"geometry":g,"pixels":count}
-                  blue=state["mana"];assert blue["pixels"]["blue"]>10 and blue["pixels"]["red"]==0 and "rgb(45, 101, 169)" in blue["geometry"]["background"],blue
-                  health=state["hp"];low=actor["alive"] and 0<actor["health"]/actor["stats"]["maxHealth"]<.28
+                  blue=state["mana"];assert blue["pixels"]["inner"]["blue"]>10 and blue["pixels"]["inner"]["red"]==0 and blue["pixels"]["inner"]["green"]==0 and "rgb(45, 101, 169)" in blue["geometry"]["background"],blue
+                  health=state["hp"];assert health["pixels"]["inner"]["blue"]==0,health
+                  low=actor["alive"] and 0<actor["health"]/actor["stats"]["maxHealth"]<.28
                   if actor["health"]<=0:assert health["geometry"]["ratio"]==0
                   elif baseline or not low:
-                      assert "rgb(36, 142, 85)" in health["geometry"]["background"] and health["pixels"]["green"]>5 and health["pixels"]["red"]==0,health
+                      assert "rgb(36, 142, 85)" in health["geometry"]["background"] and health["pixels"]["inner"]["green"]>5 and health["pixels"]["inner"]["red"]==0,health
                   else:
-                      assert "rgb(196, 61, 61)" in health["geometry"]["background"] and health["pixels"]["red"]>5 and health["pixels"]["green"]==0,health
+                      assert "rgb(196, 61, 61)" in health["geometry"]["background"] and health["pixels"]["inner"]["red"]>5 and health["pixels"]["inner"]["green"]==0,health
                   state.update({"tick":s["tick"],"alive":actor["alive"],"low":low,"camera":s["camera"],"position":actor["position"]})
                   return state
               def world_pixels():
@@ -439,14 +453,27 @@ jobs:
               def actual_pixels(locator):
                   # Real Chromium screenshot of rendered DOM, decoded into an
                   # independent offscreen canvas for pixel counts, no source mutation.
+                  # An opaque fill has its own measurable clip; the rounded outer
+                  # corners and unfilled region can expose the underlying scene.
+                  rect=locator.evaluate("""e=>{const r=e.getBoundingClientRect(),f=e.querySelector("span").getBoundingClientRect();return {x:f.x-r.x,y:f.y-r.y,width:f.width,height:f.height}}""")
                   image=base64.b64encode(locator.screenshot(scale="css")).decode("ascii")
-                  return p.evaluate("""async data=>{
+                  return p.evaluate("""async ({data,rect})=>{
                     const img=new Image();img.src="data:image/png;base64,"+data;await img.decode();
                     const c=document.createElement("canvas");c.width=img.width;c.height=img.height;const d=c.getContext("2d");d.drawImage(img,0,0);
-                    const a=d.getImageData(0,0,c.width,c.height).data;let green=0,red=0,blue=0;
-                    for(let i=0;i<a.length;i+=4){const r=a[i],g=a[i+1],b=a[i+2];if(g>r+25&&g>b+20)green++;if(r>g+30&&r>b+30)red++;if(b>r+25&&b>g+10)blue++;}
-                    return {width:img.width,height:img.height,green,red,blue};
-                  }""",image)
+                    const a=d.getImageData(0,0,c.width,c.height).data;
+                    const whole={green:0,red:0,blue:0},inner={green:0,red:0,blue:0},excluded={green:0,red:0,blue:0};
+                    const bounds={green:null,red:null,blue:null},excludedBounds={green:null,red:null,blue:null},excludedSamples={red:[],blue:[]};
+                    const x0=rect.x+2,x1=rect.x+rect.width-2,y0=rect.y+2,y1=rect.y+rect.height-2;
+                    const add=(dict,k,x,y)=>{const v=dict[k];dict[k]=v?[Math.min(v[0],x),Math.min(v[1],y),Math.max(v[2],x),Math.max(v[3],y)]:[x,y,x,y]};
+                    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
+                      const i=(y*c.width+x)*4,r=a[i],g=a[i+1],b=a[i+2];let k=null;
+                      if(g>r+25&&g>b+20)k="green";if(r>g+30&&r>b+30)k="red";if(b>r+25&&b>g+10)k="blue";
+                      if(!k)continue;whole[k]++;add(bounds,k,x,y);
+                      if(x+.5>=x0&&x+.5<x1&&y+.5>=y0&&y+.5<y1)inner[k]++;
+                      else {excluded[k]++;add(excludedBounds,k,x,y);if(k!=="green"&&excludedSamples[k].length<100)excludedSamples[k].push([x,y,r,g,b]);}
+                    }
+                    return {width:img.width,height:img.height,whole,inner,excluded,bounds,excludedBounds,excludedSamples,interior:[x0,y0,x1,y1],fill:rect};
+                  }""",{"data":image,"rect":rect})
               def hud():
                   s=snap();actor=s["player"];state={}
                   for loc,key,value,maxvalue,rounding in [(hp,"hp",actor["health"],actor["stats"]["maxHealth"],math.ceil),(mana,"mana",actor["mana"],actor["stats"]["maxMana"],math.floor)]:
@@ -456,13 +483,14 @@ jobs:
                       assert g["visible"] and g["bar"][0]>=0 and g["bar"][1]>=0 and g["bar"][0]+g["bar"][2]<=w+1 and g["bar"][1]+g["bar"][3]<=h+1
                       assert abs(g["ratio"]-100*value/maxvalue)<.001,(g,value,maxvalue)
                       count=actual_pixels(loc);state[key]={"value":value,"max":maxvalue,"label":loc.locator("b").inner_text(),"geometry":g,"pixels":count}
-                  blue=state["mana"];assert blue["pixels"]["blue"]>10 and blue["pixels"]["red"]==0 and "rgb(45, 101, 169)" in blue["geometry"]["background"],blue
-                  health=state["hp"];low=actor["alive"] and 0<actor["health"]/actor["stats"]["maxHealth"]<.28
+                  blue=state["mana"];assert blue["pixels"]["inner"]["blue"]>10 and blue["pixels"]["inner"]["red"]==0 and blue["pixels"]["inner"]["green"]==0 and "rgb(45, 101, 169)" in blue["geometry"]["background"],blue
+                  health=state["hp"];assert health["pixels"]["inner"]["blue"]==0,health
+                  low=actor["alive"] and 0<actor["health"]/actor["stats"]["maxHealth"]<.28
                   if actor["health"]<=0:assert health["geometry"]["ratio"]==0
                   elif baseline or not low:
-                      assert "rgb(36, 142, 85)" in health["geometry"]["background"] and health["pixels"]["green"]>5 and health["pixels"]["red"]==0,health
+                      assert "rgb(36, 142, 85)" in health["geometry"]["background"] and health["pixels"]["inner"]["green"]>5 and health["pixels"]["inner"]["red"]==0,health
                   else:
-                      assert "rgb(196, 61, 61)" in health["geometry"]["background"] and health["pixels"]["red"]>5 and health["pixels"]["green"]==0,health
+                      assert "rgb(196, 61, 61)" in health["geometry"]["background"] and health["pixels"]["inner"]["red"]>5 and health["pixels"]["inner"]["green"]==0,health
                   state.update({"tick":s["tick"],"alive":actor["alive"],"low":low,"camera":s["camera"],"position":actor["position"]})
                   return state
               def world_pixels():
