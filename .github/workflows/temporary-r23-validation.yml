@@ -1,4 +1,4 @@
-name: R105 real armed battlefield multi-touch parent audit
+name: R105 bounded genuine touchEnd batch-order parent audit
 on:
   push:
     branches:
@@ -187,7 +187,7 @@ jobs:
                       return xy
                   def touch(kind,points):
                       cd.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'id':id,'x':xy[0],'y':xy[1],'radiusX':2,'radiusY':2,'force':1} for id,xy in points]});p.wait_for_timeout(130)
-                  p.evaluate("""window.r105=[];for(const n of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup','click','touchstart','touchend'])window.addEventListener(n,e=>{if(e.isTrusted)window.r105.push({n,id:e.pointerId??null,primary:e.isPrimary??null,type:e.pointerType||'',target:e.target?.dataset?.testid||'',x:e.clientX??null,y:e.clientY??null,touchMouse:e.sourceCapabilities?.firesTouchEvents||false})},true)""")
+                  p.evaluate("""window.r105=[];for(const n of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup','click','touchstart','touchend'])window.addEventListener(n,e=>{if(e.isTrusted)window.r105.push({n,id:e.pointerId??null,primary:e.isPrimary??null,type:e.pointerType||'',target:e.target?.dataset?.testid||'',x:e.clientX??null,y:e.clientY??null,touchMouse:e.sourceCapabilities?.firesTouchEvents||false,t:performance.now()})},true)""")
                   modes=[('A','attack-move-toggle','攻击移动'),('M','move-target-toggle','强制移动'),('Q','ability-Q','贯风箭')]
                   for key,button,label in modes:
                       for moved in [False,True]:
@@ -197,15 +197,21 @@ jobs:
                               center.tap();p.wait_for_timeout(160)
                               a=point(70,-55);z=point(110,-85) if moved else a;other=point(-45,-80)
                               p.get_by_test_id(button).tap();expect(banner).to_contain_text(label);before=snap();p.evaluate('window.r105=[]')
-                              touch('touchStart',[(11,a)]);d=snap();touch('touchStart',[(11,a),(22,other)]);dual=snap()
-                              if moved:touch('touchMove',[(11,z),(22,other)])
-                              motion=snap()
-                              remain=[(22,other)] if first=='primary' else [(11,z)];touch('touchMove',remain);part=snap();touch('touchEnd',[]);end=snap()
+                              # CDP touchEnd is an empty batch; Chrome iterates active
+                              # touch IDs. Reverse IDs to exercise observed final
+                              # pointerup order, not a claimed staggered human lift.
+                              pid,sid=(11,22) if first=='primary' else (22,11)
+                              touch('touchStart',[(pid,a)]);d=snap();touch('touchStart',[(pid,a),(sid,other)]);dual=snap()
+                              if moved:touch('touchMove',[(pid,z),(sid,other)])
+                              motion=snap();part=motion
+                              pre_end=p.evaluate('window.r105');assert not any(e['n']=='pointerup' for e in pre_end),pre_end
+                              touch('touchEnd',[]);end=snap()
                               ev=p.evaluate('window.r105');primary=[e for e in ev if e['n']=='pointerdown' and e['primary'] is True];secondary=[e for e in ev if e['n']=='pointerdown' and e['primary'] is False]
                               assert len(primary)==len(secondary)==1 and primary[0]['target']==secondary[0]['target']=='battle-canvas',ev
-                              ups=[e for e in ev if e['n']=='pointerup'];assert [e['id'] for e in ups]==([primary[0]['id'],secondary[0]['id']] if first=='primary' else [secondary[0]['id'],primary[0]['id']]),ev
+                              ups=[e for e in ev if e['n']=='pointerup'];assert len(ups)==2 and set(e['id'] for e in ups)=={primary[0]['id'],secondary[0]['id']},ev
+                              actual_order='primary' if ups[0]['id']==primary[0]['id'] else 'secondary'
                               assert all(x['tick']==before['tick'] and x['player']['position']==before['player']['position'] for x in (d,dual,motion,part,end))
-                              print(json.dumps({'viewport':[w,h],'smooth':smooth,'mode':key,'moved':moved,'firstRelease':first,'pending':banner.is_visible(),'unchanged':all(fixed(x)==fixed(before) for x in (d,dual,motion,part,end)),'beforeOrder':before['order'],'afterOrder':end['order'],'manaDelta':before['player']['mana']-end['player']['mana'],'trusted':ev},ensure_ascii=False),flush=True)
+                              print(json.dumps({'viewport':[w,h],'smooth':smooth,'mode':key,'moved':moved,'requestedBatchOrder':first,'actualBatchFirst':actual_order,'separateRelease':False,'pending':banner.is_visible(),'unchanged':all(fixed(x)==fixed(before) for x in (d,dual,motion,part,end)),'beforeOrder':before['order'],'afterOrder':end['order'],'manaDelta':before['player']['mana']-end['player']['mana'],'trusted':ev},ensure_ascii=False),flush=True)
                       # One legal actual single touch after multi: native A/M destination or Q cost.
                       hold.tap();expect(banner).to_have_count(0)
                       if key=='Q' and not p.get_by_test_id(button).is_enabled():p.evaluate('window.__TRILANE_TEST__.advanceSeconds(7,true)');p.wait_for_timeout(150)
@@ -422,7 +428,7 @@ jobs:
                       return xy
                   def touch(kind,points):
                       cd.send('Input.dispatchTouchEvent',{'type':kind,'touchPoints':[{'id':id,'x':xy[0],'y':xy[1],'radiusX':2,'radiusY':2,'force':1} for id,xy in points]});p.wait_for_timeout(130)
-                  p.evaluate("""window.r105=[];for(const n of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup','click','touchstart','touchend'])window.addEventListener(n,e=>{if(e.isTrusted)window.r105.push({n,id:e.pointerId??null,primary:e.isPrimary??null,type:e.pointerType||'',target:e.target?.dataset?.testid||'',x:e.clientX??null,y:e.clientY??null,touchMouse:e.sourceCapabilities?.firesTouchEvents||false})},true)""")
+                  p.evaluate("""window.r105=[];for(const n of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup','click','touchstart','touchend'])window.addEventListener(n,e=>{if(e.isTrusted)window.r105.push({n,id:e.pointerId??null,primary:e.isPrimary??null,type:e.pointerType||'',target:e.target?.dataset?.testid||'',x:e.clientX??null,y:e.clientY??null,touchMouse:e.sourceCapabilities?.firesTouchEvents||false,t:performance.now()})},true)""")
                   modes=[('A','attack-move-toggle','攻击移动'),('M','move-target-toggle','强制移动'),('Q','ability-Q','贯风箭')]
                   for key,button,label in modes:
                       for moved in [False,True]:
@@ -432,15 +438,21 @@ jobs:
                               center.tap();p.wait_for_timeout(160)
                               a=point(70,-55);z=point(110,-85) if moved else a;other=point(-45,-80)
                               p.get_by_test_id(button).tap();expect(banner).to_contain_text(label);before=snap();p.evaluate('window.r105=[]')
-                              touch('touchStart',[(11,a)]);d=snap();touch('touchStart',[(11,a),(22,other)]);dual=snap()
-                              if moved:touch('touchMove',[(11,z),(22,other)])
-                              motion=snap()
-                              remain=[(22,other)] if first=='primary' else [(11,z)];touch('touchMove',remain);part=snap();touch('touchEnd',[]);end=snap()
+                              # CDP touchEnd is an empty batch; Chrome iterates active
+                              # touch IDs. Reverse IDs to exercise observed final
+                              # pointerup order, not a claimed staggered human lift.
+                              pid,sid=(11,22) if first=='primary' else (22,11)
+                              touch('touchStart',[(pid,a)]);d=snap();touch('touchStart',[(pid,a),(sid,other)]);dual=snap()
+                              if moved:touch('touchMove',[(pid,z),(sid,other)])
+                              motion=snap();part=motion
+                              pre_end=p.evaluate('window.r105');assert not any(e['n']=='pointerup' for e in pre_end),pre_end
+                              touch('touchEnd',[]);end=snap()
                               ev=p.evaluate('window.r105');primary=[e for e in ev if e['n']=='pointerdown' and e['primary'] is True];secondary=[e for e in ev if e['n']=='pointerdown' and e['primary'] is False]
                               assert len(primary)==len(secondary)==1 and primary[0]['target']==secondary[0]['target']=='battle-canvas',ev
-                              ups=[e for e in ev if e['n']=='pointerup'];assert [e['id'] for e in ups]==([primary[0]['id'],secondary[0]['id']] if first=='primary' else [secondary[0]['id'],primary[0]['id']]),ev
+                              ups=[e for e in ev if e['n']=='pointerup'];assert len(ups)==2 and set(e['id'] for e in ups)=={primary[0]['id'],secondary[0]['id']},ev
+                              actual_order='primary' if ups[0]['id']==primary[0]['id'] else 'secondary'
                               assert all(x['tick']==before['tick'] and x['player']['position']==before['player']['position'] for x in (d,dual,motion,part,end))
-                              print(json.dumps({'viewport':[w,h],'smooth':smooth,'mode':key,'moved':moved,'firstRelease':first,'pending':banner.is_visible(),'unchanged':all(fixed(x)==fixed(before) for x in (d,dual,motion,part,end)),'beforeOrder':before['order'],'afterOrder':end['order'],'manaDelta':before['player']['mana']-end['player']['mana'],'trusted':ev},ensure_ascii=False),flush=True)
+                              print(json.dumps({'viewport':[w,h],'smooth':smooth,'mode':key,'moved':moved,'requestedBatchOrder':first,'actualBatchFirst':actual_order,'separateRelease':False,'pending':banner.is_visible(),'unchanged':all(fixed(x)==fixed(before) for x in (d,dual,motion,part,end)),'beforeOrder':before['order'],'afterOrder':end['order'],'manaDelta':before['player']['mana']-end['player']['mana'],'trusted':ev},ensure_ascii=False),flush=True)
                       # One legal actual single touch after multi: native A/M destination or Q cost.
                       hold.tap();expect(banner).to_have_count(0)
                       if key=='Q' and not p.get_by_test_id(button).is_enabled():p.evaluate('window.__TRILANE_TEST__.advanceSeconds(7,true)');p.wait_for_timeout(150)
