@@ -681,6 +681,7 @@ export function MobaGame() {
   const pausedRef = useRef(paused);
   const timeScaleRef = useRef(timeScale);
   const aimingRef = useRef(aiming);
+  const instantAimScansRef=useRef(0);
   const feedSerialRef = useRef(0);
   const seedSerialRef = useRef(20_260_727);
   const toastTimerRef = useRef<number | null>(null);
@@ -811,6 +812,7 @@ export function MobaGame() {
       const nextState = createGameState(heroClass, seedOverride??seedSerialRef.current);
       setSeedDraft("");setSeedPanelOpen(false);
       stateRef.current = nextState;
+      instantAimScansRef.current=0;
       setGameState(snapshotForUi(nextState));
       const nextPlayer = getPlayer(nextState);
       if (nextPlayer) {
@@ -1289,12 +1291,17 @@ export function MobaGame() {
     let lastUiUpdate = 0;
     let lastMinimapUpdate = 0;
     let lastBattleViewport:Viewport|null=null;
+    let instantCache:{state:GameState;tick:number;slot:"Q"|"W";point:Vec2;player:Vec2;
+      targets:{position:Vec2;radius:number;kind:"hero"|"creep"}[]}|null=null;
 
     const frame = (now: number) => {
       const elapsed = Math.min(0.1, Math.max(0, (now - previousTime) / 1000));
       previousTime = now;
       const state = stateRef.current;
       const canvas = canvasRef.current;
+      let rangerInstant=false;
+      let frameInstantPreview:(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null=null;
+      let frameInstantTargets:{position:Vec2;radius:number;kind:"hero"|"creep"}[]=[];
 
       if (state && !pausedRef.current && state.status === "playing") {
         stepGame(state, elapsed * timeScaleRef.current);
@@ -1358,11 +1365,49 @@ export function MobaGame() {
           });
           // Target against the actual current camera after any permitted pan.
           mouseWorldRef.current=cursor&&hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
+          const aim=aimingRef.current,point=mouseWorldRef.current;
+          const instantPlayer=aim==="Q"||aim==="W"?getPlayer(state):null;
+          rangerInstant=instantPlayer?.heroClass==="ranger";
+          if(rangerInstant&&(aim==="Q"||aim==="W")&&instantPlayer?.alive&&point&&state.status==="playing"&&
+             !modalOpenRef.current&&!pointerLockPendingRef.current&&nativeLocked===pointerLockedRef.current){
+            const preview=previewAbilityAtPoint(state,aim,point);
+            frameInstantPreview=preview;
+            if(preview?.valid){
+              // Reuse the exact native read-only geometry only while its
+              // state/tick, skill, actual point and caster position match.
+              // The HUD and canvas take the same filtered frame sample.
+              const own=instantPlayer.position;
+              if(!instantCache||instantCache.state!==state||instantCache.tick!==state.tick||instantCache.slot!==aim||
+                 instantCache.point.x!==point.x||instantCache.point.y!==point.y||
+                 instantCache.player.x!==own.x||instantCache.player.y!==own.y){
+                instantAimScansRef.current++;
+                const targets=(currentInstantAbilityTargets(state,aim,preview)??[]).flatMap(target=>{
+                  const entity=(target.kind==="hero"?state.heroes:state.creeps).find(e=>e.id===target.id);
+                  return entity?.alive&&entity.team!==instantPlayer.team?
+                    [{position:target.position,radius:entity.radius,kind:target.kind}]:[];
+                });
+                instantCache={state,tick:state.tick,slot:aim,point:{...point},player:{...own},targets};
+              }
+              // The actual alive units are the same native world entities
+              // drawn at this point. Apply current camera bounds and canvas
+              // hit testing solely to exclude offscreen/HUD-covered centres.
+              frameInstantTargets=instantCache.targets.filter(target=>{
+                const p=worldToScreen(target.position,cameraRef.current,{width:rect.width,height:rect.height});
+                return p.x>=0&&p.y>=0&&p.x<rect.width&&p.y<rect.height&&
+                  document.elementFromPoint(rect.left+p.x,rect.top+p.y)===canvas;
+              });
+              const visibleCoverage={heroes:0,creeps:0};
+              for(const target of frameInstantTargets)
+                if(target.kind==="hero")visibleCoverage.heroes++;else visibleCoverage.creeps++;
+              frameInstantPreview={...preview,visibleCoverage};
+            }else instantCache=null;
+          }else instantCache=null;
           renderBattle(context, state, cameraRef.current, viewport, {
             aiming: aimingRef.current,
             mouseWorld: mouseWorldRef.current,
             combatVisuals:combatVisualsRef.current,
             damagePopups:damagePopupsRef.current,
+            instantAim:frameInstantPreview?{preview:frameInstantPreview,targets:frameInstantTargets}:undefined,
           });
         }
       }
@@ -1410,6 +1455,8 @@ export function MobaGame() {
           const aim=aimingRef.current,point=mouseWorldRef.current;
           let aimPreview:(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null=null;
           if(!modalOpenRef.current&&isAbilityAim(aim)&&point){
+            if(rangerInstant)aimPreview=frameInstantPreview;
+            else{
             const preview=previewAbilityAtPoint(state,aim,point);
             const targets=currentInstantAbilityTargets(state,aim,preview);
             if(preview&&targets){
@@ -1420,6 +1467,7 @@ export function MobaGame() {
               }
               aimPreview={...preview,visibleCoverage};
             }else aimPreview=preview;
+            }
           }
           setAbilityAim(aimPreview);
           setAttackAim(!modalOpenRef.current&&aim==="attackMove"?previewAttackAimAtPoint(state,point):null);
@@ -1630,6 +1678,7 @@ export function MobaGame() {
           seed: state.seed,
           time: state.time,
           status: state.status,
+          instantAimScans:instantAimScansRef.current,
           playerDeathSource:state.playerDeathSource,
           playerAttackCooldown:currentPlayer?Math.max(0,currentPlayer.attackCooldown):null,
           playerLastDamage:recentPlayerHit(state),
