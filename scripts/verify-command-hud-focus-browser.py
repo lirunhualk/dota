@@ -20,6 +20,9 @@ class NativeMouse:
 
 def scenario(b,url,w,h,smooth,baseline,mouse):
     ctx=b.new_context(viewport={'width':w,'height':h},has_touch=True,device_scale_factor=2)
+    # Upstream passive capture sees the trusted physical event before the
+    # existing document listener intentionally stops propagation for lock.
+    ctx.add_init_script("""window.relays=[];for(const n of ['mousedown','mouseup','click'])window.addEventListener(n,e=>window.relays.push({n,trusted:e.isTrusted,detail:e.detail,target:e.target?.dataset?.testid||e.target?.tagName}),{capture:true,passive:true})""")
     p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
     try:
         p.goto(url,wait_until='networkidle')
@@ -74,32 +77,31 @@ def scenario(b,url,w,h,smooth,baseline,mouse):
                 assert any(e['n']=='click' and e['detail']>=1 and e['target']==id for e in events),events
                 assert actual_focus=='battle-canvas',(id,method,actual_focus,events)
                 print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':method,'focusAfter':actual_focus,'order':after['order'],'trusted':events},ensure_ascii=False),flush=True)
-        if not baseline:
-            # Direct battlefield shortcuts still use original native focus/aim.
-            for id,key in [('attack-move-toggle','a'),('move-target-toggle','m'),('hold-position','h'),('stop-command','s')]:
-                canvas.focus();p.keyboard.press('Escape');expect(banner).to_have_count(0)
-                if key=='s':p.keyboard.press('h');assert snap()['order']['type']=='hold'
-                before=snap();p.keyboard.press(key);after=statecheck(id,before);assert focus()=='battle-canvas'
-                print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':'direct','focusAfter':focus(),'order':after['order']},ensure_ascii=False),flush=True)
-            canvas.focus();p.keyboard.press('Escape')
-            p.get_by_test_id('pointer-lock-toggle').click()
-            p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
-            p.evaluate("""window.relays=[];for(const n of ['mousedown','mouseup','click'])document.addEventListener(n,e=>window.relays.push({n,trusted:e.isTrusted,detail:e.detail,target:e.target?.dataset?.testid||e.target?.tagName}),true)""")
-            for id in ['attack-move-toggle','move-target-toggle','hold-position','stop-command']:
-                if banner.is_visible():p.keyboard.press('Escape');p.wait_for_function('document.pointerLockElement===null&&!window.__TRILANE_TEST__.snapshot().pointerLocked');p.get_by_test_id('pointer-lock-toggle').click();p.wait_for_function('document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked')
-                if id=='stop-command':canvas.focus();p.keyboard.press('h');assert snap()['order']['type']=='hold'
-                button=p.get_by_test_id(id);box=button.bounding_box();x=round(box['x']+box['width']/2);y=round(box['y']+box['height']/2)
-                for _ in range(18):
-                    cursor=snap()['cursor'];assert cursor
-                    dx=x-cursor['x'];dy=y-cursor['y']
-                    if abs(dx)<=2 and abs(dy)<=2:break
-                    mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
-                cursor=snap()['cursor'];assert abs(cursor['x']-x)<=3 and abs(cursor['y']-y)<=3,cursor
-                assert p.evaluate("([x,y,id])=>document.elementFromPoint(x,y)?.closest('button')?.dataset?.testid===id",[cursor['x'],cursor['y'],id])
-                p.wait_for_timeout(120);before=snap();p.evaluate('window.relays=[]');mouse.click('left');p.wait_for_timeout(120)
-                after=statecheck(id,before);assert focus()=='battle-canvas' and after['pointerLocked'];ev=p.evaluate('window.relays')
-                assert any(e['trusted'] and e['n']=='mousedown' for e in ev) and any(not e['trusted'] and e['n']=='click' and e['detail']==1 and e['target']==id for e in ev),ev
-                print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':'locked','focusAfter':focus(),'order':after['order'],'actualNativeRelay':ev},ensure_ascii=False),flush=True)
+        # Direct battlefield shortcuts still use original native focus/aim.
+        for id,key in [('attack-move-toggle','a'),('move-target-toggle','m'),('hold-position','h'),('stop-command','s')]:
+            canvas.focus();p.keyboard.press('Escape');expect(banner).to_have_count(0)
+            if key=='s':p.keyboard.press('h');assert snap()['order']['type']=='hold'
+            before=snap();p.keyboard.press(key);after=statecheck(id,before);assert focus()=='battle-canvas'
+            print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':'direct','focusAfter':focus(),'order':after['order']},ensure_ascii=False),flush=True)
+        canvas.focus();p.keyboard.press('Escape')
+        p.get_by_test_id('pointer-lock-toggle').click()
+        p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked")
+        p.evaluate('window.relays=[]')
+        for id in ['attack-move-toggle','move-target-toggle','hold-position','stop-command']:
+            if banner.is_visible():p.keyboard.press('Escape');p.wait_for_function('document.pointerLockElement===null&&!window.__TRILANE_TEST__.snapshot().pointerLocked');p.get_by_test_id('pointer-lock-toggle').click();p.wait_for_function('document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot().pointerLocked')
+            if id=='stop-command':canvas.focus();p.keyboard.press('h');assert snap()['order']['type']=='hold'
+            button=p.get_by_test_id(id);box=button.bounding_box();x=round(box['x']+box['width']/2);y=round(box['y']+box['height']/2)
+            for _ in range(18):
+                cursor=snap()['cursor'];assert cursor
+                dx=x-cursor['x'];dy=y-cursor['y']
+                if abs(dx)<=2 and abs(dy)<=2:break
+                mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
+            cursor=snap()['cursor'];assert abs(cursor['x']-x)<=3 and abs(cursor['y']-y)<=3,cursor
+            assert p.evaluate("([x,y,id])=>document.elementFromPoint(x,y)?.closest('button')?.dataset?.testid===id",[cursor['x'],cursor['y'],id])
+            p.wait_for_timeout(120);before=snap();p.evaluate('window.relays=[]');mouse.click('left');p.wait_for_timeout(120)
+            after=statecheck(id,before);assert focus()=='battle-canvas' and after['pointerLocked'];ev=p.evaluate('window.relays')
+            assert any(e['trusted'] and e['n']=='mousedown' for e in ev) and any(not e['trusted'] and e['n']=='click' and e['detail']==1 and e['target']==id for e in ev),ev
+            print(json.dumps({'viewport':[w,h],'smooth':smooth,'control':id,'activation':'locked','focusAfter':focus(),'order':after['order'],'actualNativeRelay':ev},ensure_ascii=False),flush=True)
         assert not errors,errors
     finally:ctx.close()
 if __name__=='__main__':
