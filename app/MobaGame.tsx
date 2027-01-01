@@ -69,6 +69,7 @@ import {
   worldToScreen,
   type Camera,
   type Viewport,
+  type MinimapPendingDestination,
 } from "./game/render";
 import { cameraForFrame, clampCursor, DEFAULT_TIME_SCALE, moveCursor, nextTimeScale, TIME_SCALES } from "./game/camera";
 import { collectCombatVisuals, settledTracerGeometry, type CombatVisual } from "./game/combat-visuals";
@@ -1370,12 +1371,27 @@ export function MobaGame() {
         lastMinimapUpdate = now;
         const prepared = canvasViewport(minimapRef.current,DISPLAY_DPR[displayQualityRef.current]);
         if (prepared) {
+          let pending:MinimapPendingDestination|null=null;
+          const aim=aimingRef.current,point=mouseScreenRef.current;
+          const nativeLocked=!!shellRef.current&&document.pointerLockElement===shellRef.current;
+          // Only actual map hover during an armed ground command. The
+          // existing touch gesture clears the old pointer; no stored target,
+          // extra command or camera change is introduced here.
+          if(canvas&&point&&mouseInsideRef.current&&!modalOpenRef.current&&!pointerLockPendingRef.current&&
+             nativeLocked===pointerLockedRef.current&&(aim==="moveTarget"||aim==="attackMove")){
+            const battleRect=canvas.getBoundingClientRect(),mapRect=minimapRef.current.getBoundingClientRect();
+            const x=battleRect.left+point.x,y=battleRect.top+point.y;
+            if(mapRect.width>0&&mapRect.height>0&&document.elementFromPoint(x,y)===minimapRef.current){
+              pending={kind:aim,destination:minimapToWorld({x:x-mapRect.left,y:y-mapRect.top},{width:mapRect.width,height:mapRect.height})};
+            }
+          }
           renderMinimap(
             prepared.context,
             state,
             cameraRef.current,
             viewportRef.current,
             prepared.viewport,
+            pending,
           );
         }
       }

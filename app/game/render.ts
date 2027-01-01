@@ -967,12 +967,34 @@ function drawMinimapRoute(context:CanvasRenderingContext2D,state:GameState,viewp
   context.restore();
 }
 
+export interface MinimapPendingDestination {
+  kind: "moveTarget" | "attackMove";
+  destination: Vec2;
+}
+
+/** A pending map click is only a destination preview, never a route or order. */
+function drawMinimapPendingDestination(context:CanvasRenderingContext2D,state:GameState,viewport:Viewport,pending:MinimapPendingDestination|null):void{
+  if(!pending||state.status!=="playing"||!state.heroes.find(hero=>hero.id===state.playerHeroId)?.alive)return;
+  const target=minimapPoint(clampPosition(pending.destination),viewport),radius=6.5,arm=3.5;
+  context.save();context.lineCap="round";context.lineJoin="round";
+  context.beginPath();
+  for(const dx of [-1,1])for(const dy of [-1,1]){
+    context.moveTo(target.x+dx*(radius-arm),target.y+dy*radius);
+    context.lineTo(target.x+dx*radius,target.y+dy*radius);
+    context.lineTo(target.x+dx*radius,target.y+dy*(radius-arm));
+  }
+  context.strokeStyle="rgba(4,9,10,.9)";context.lineWidth=3.5;context.stroke();
+  context.strokeStyle=pending.kind==="moveTarget"?"#d9f6f2":"#ffedd1";context.lineWidth=1.8;context.stroke();
+  context.restore();
+}
+
 export const renderMinimap = (
   context: CanvasRenderingContext2D,
   state: GameState,
   camera: Camera,
   mainViewport: Viewport,
   viewport: Viewport,
+  pending:MinimapPendingDestination|null=null,
 ) => {
   const background = context.createLinearGradient(
     0,
@@ -1030,6 +1052,7 @@ export const renderMinimap = (
     context.fill();context.stroke();context.restore();
   }
   drawMinimapRoute(context,state,viewport);
+  drawMinimapPendingDestination(context,state,viewport,pending);
   for (const hero of state.heroes) {
     if (!hero.alive) continue;
     const point = minimapPoint(hero.position, viewport);
