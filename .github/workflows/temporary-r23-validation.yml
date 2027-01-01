@@ -1,4 +1,4 @@
-name: R117 actual minimap own hero marker occlusion audit
+name: R117 exact paired compact map marker evidence
 on:
   push:
     branches:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  verify_crisp:
+  verify_parent_crisp:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -173,13 +173,13 @@ jobs:
                   if old<target:page.evaluate("n=>window.__TRILANE_TEST__.advanceSeconds(n/30,true)",target-old)
                   page.wait_for_timeout(170);assert snap()["tick"]==target,(snap()["tick"],target)
               def sample():
-                  s=snap();assert s["timeScale"]==.5 and s["player"]["alive"]
+                  s=snap();assert s["timeScale"]==.5
                   point=s["player"]["position"]
-                  rec=mm.evaluate("""(e,p)=>{
+                  rec=mm.evaluate("""async (e,{p,others})=>{
                     const r=e.getBoundingClientRect(),d=e.getContext('2d'),sx=e.width/r.width,sy=e.height/r.height;
                     const x=p.x/3200*r.width,y=p.y/2200*r.height;
                     const {data}=d.getImageData(0,0,e.width,e.height);
-                    let n=0,gold=0,green=0,red=0,inner=0,innerGold=0;
+                    let n=0,gold=0,green=0,red=0,inner=0,innerGold=0,ringGold=0;
                     for(let j=Math.max(0,Math.floor((y-4)*sy));j<Math.min(e.height,Math.ceil((y+4)*sy));j++)
                     for(let i=Math.max(0,Math.floor((x-4)*sx));i<Math.min(e.width,Math.ceil((x+4)*sx));i++){
                       const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist>3.2)continue;
@@ -188,9 +188,20 @@ jobs:
                       n++;if(own)gold++;if(a<130&&b>170&&c>110)green++;if(a>220&&b<150&&c<120)red++;
                       if(dist<=1){inner++;if(own)innerGold++;}
                     }
+                    for(let j=Math.max(0,Math.floor((y-6.3)*sy));j<Math.min(e.height,Math.ceil((y+6.3)*sy));j++)
+                    for(let i=Math.max(0,Math.floor((x-6.3)*sx));i<Math.min(e.width,Math.ceil((x+6.3)*sx));i++){
+                      const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist<4.8||dist>6.3)continue;
+                      const k=(j*e.width+i)*4;if(Math.abs(data[k]-242)<=10&&Math.abs(data[k+1]-214)<=10&&Math.abs(data[k+2]-125)<=10)ringGold++;
+                    }
+                    const centers=others.map(a=>{const i=Math.min(e.width-1,Math.max(0,Math.floor(a.position.x/3200*e.width))),j=Math.min(e.height-1,Math.max(0,Math.floor(a.position.y/2200*e.height))),k=(j*e.width+i)*4;return [a.id,Array.from(data.slice(k,k+3))]});
+                    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data))).map(x=>x.toString(16).padStart(2,"0")).join("");
+                    const masked=new Uint8Array(data);
+                    for(let j=Math.max(0,Math.floor((y-7.2)*sy));j<Math.min(e.height,Math.ceil((y+7.2)*sy));j++)
+                    for(let i=Math.max(0,Math.floor((x-7.2)*sx));i<Math.min(e.width,Math.ceil((x+7.2)*sx));i++){if(Math.hypot((i+.5)/sx-x,(j+.5)/sy-y)<=7.2)masked.fill(0,(j*e.width+i)*4,(j*e.width+i)*4+4);}
+                    const maskedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",masked))).map(x=>x.toString(16).padStart(2,"0")).join("");
                     const tx=Math.min(e.width-1,Math.max(0,Math.floor(x*sx))),ty=Math.min(e.height-1,Math.max(0,Math.floor(y*sy))),k=(ty*e.width+tx)*4;
-                    return {map:[r.width,r.height],backing:[e.width,e.height],point:[x,y],n,gold,green,red,inner,innerGold,center:Array.from(data.slice(k,k+3))};
-                  }""",point)
+                    return {map:[r.width,r.height],backing:[e.width,e.height],point:[x,y],n,gold,green,red,inner,innerGold,ringGold,centers,hash,maskedHash,center:Array.from(data.slice(k,k+3))};
+                  }""",{"p":point,"others":[a for a in s["aiTactics"] if a["alive"]]})
                   near=[{"id":a["id"],"team":a["team"],"distance":math.hypot((a["position"]["x"]-point["x"])/3200*rec["map"][0],(a["position"]["y"]-point["y"])/2200*rec["map"][1]),"worldDistance":math.hypot(a["position"]["x"]-point["x"],a["position"]["y"]-point["y"])} for a in s["aiTactics"] if a["alive"]]
                   near.sort(key=lambda a:a["distance"])
                   # Original camera rectangle may overlap even in the absence of another hero.
@@ -198,7 +209,7 @@ jobs:
                   rw=w/3200*rec["map"][0];rh=h/2200*rec["map"][1]
                   x,y=rec["point"]
                   rectEdge=min(abs(x-rx),abs(x-rx-rw),abs(y-ry),abs(y-ry-rh))
-                  rec.update({"tick":s["tick"],"player":point,"order":s["order"],"near":near[:3],"rectEdge":rectEdge})
+                  rec.update({"tick":s["tick"],"alive":s["player"]["alive"],"player":point,"order":s["order"],"near":near[:3],"rectEdge":rectEdge})
                   return rec
               assert snap()["seed"]==20260728
               step(30);start=sample()
@@ -219,8 +230,24 @@ jobs:
               rows=[start,sample()]
               for t in TICKS[1:]:
                   step(t)
-                  if not snap()["player"]["alive"]:break
                   rows.append(sample())
+                  if not snap()["player"]["alive"]:break
+              assert len(rows)>=9 and rows[-1]["alive"] is False,rows[-1]
+              assert all(r["ringGold"]==0 for r in rows if not r["alive"]),rows[-1]
+              if w==390:
+                  # Two observed impairments frozen from exact R113 parent: true nearby
+                  # ally occlusion at tick30, viewport border at tick60. Both must retain
+                  # original center/inner data but gain a distinct surrounding cue.
+                  affected=rows[:3]
+                  assert [r["tick"] for r in affected]==[30,30,60]
+                  assert all(r["near"][0]["team"]=="verdant" for r in affected)
+                  assert affected[0]["near"][0]["distance"]<3.0 and affected[0]["rectEdge"]>5
+                  assert affected[2]["rectEdge"]<.3
+                  old=[(37,61,3,7,[230,213,127]),(37,61,3,7,[230,213,127]),(31,60,0,6,[242,225,171])] if smooth else [(19,31,1,3,[143,211,144]),(19,31,1,3,[143,211,144]),(15,32,0,4,[241,221,155])]
+                  assert [(r["gold"],r["n"],r["innerGold"],r["inner"],r["center"]) for r in affected]==old,affected
+                  if baseline:assert all(r["ringGold"]==0 for r in affected),affected
+                  else:assert all(r["ringGold"]>=(14 if smooth else 8) for r in affected),affected
+              else:assert all(r["ringGold"]==0 for r in rows),rows
               assert not errors,errors
               result={"viewport":[w,h],"smooth":smooth,"baseline":baseline,"rows":rows,"cameraClick":pan["camera"],"spaceRecenter":recenter["camera"],"errors":errors}
               page.close();return result
@@ -234,7 +261,7 @@ jobs:
           if __name__=="__main__":main()
           PY
           timeout 600s python -u "$RUNNER_TEMP/r117-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
-  verify_smooth:
+  verify_parent_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -401,13 +428,13 @@ jobs:
                   if old<target:page.evaluate("n=>window.__TRILANE_TEST__.advanceSeconds(n/30,true)",target-old)
                   page.wait_for_timeout(170);assert snap()["tick"]==target,(snap()["tick"],target)
               def sample():
-                  s=snap();assert s["timeScale"]==.5 and s["player"]["alive"]
+                  s=snap();assert s["timeScale"]==.5
                   point=s["player"]["position"]
-                  rec=mm.evaluate("""(e,p)=>{
+                  rec=mm.evaluate("""async (e,{p,others})=>{
                     const r=e.getBoundingClientRect(),d=e.getContext('2d'),sx=e.width/r.width,sy=e.height/r.height;
                     const x=p.x/3200*r.width,y=p.y/2200*r.height;
                     const {data}=d.getImageData(0,0,e.width,e.height);
-                    let n=0,gold=0,green=0,red=0,inner=0,innerGold=0;
+                    let n=0,gold=0,green=0,red=0,inner=0,innerGold=0,ringGold=0;
                     for(let j=Math.max(0,Math.floor((y-4)*sy));j<Math.min(e.height,Math.ceil((y+4)*sy));j++)
                     for(let i=Math.max(0,Math.floor((x-4)*sx));i<Math.min(e.width,Math.ceil((x+4)*sx));i++){
                       const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist>3.2)continue;
@@ -416,9 +443,20 @@ jobs:
                       n++;if(own)gold++;if(a<130&&b>170&&c>110)green++;if(a>220&&b<150&&c<120)red++;
                       if(dist<=1){inner++;if(own)innerGold++;}
                     }
+                    for(let j=Math.max(0,Math.floor((y-6.3)*sy));j<Math.min(e.height,Math.ceil((y+6.3)*sy));j++)
+                    for(let i=Math.max(0,Math.floor((x-6.3)*sx));i<Math.min(e.width,Math.ceil((x+6.3)*sx));i++){
+                      const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist<4.8||dist>6.3)continue;
+                      const k=(j*e.width+i)*4;if(Math.abs(data[k]-242)<=10&&Math.abs(data[k+1]-214)<=10&&Math.abs(data[k+2]-125)<=10)ringGold++;
+                    }
+                    const centers=others.map(a=>{const i=Math.min(e.width-1,Math.max(0,Math.floor(a.position.x/3200*e.width))),j=Math.min(e.height-1,Math.max(0,Math.floor(a.position.y/2200*e.height))),k=(j*e.width+i)*4;return [a.id,Array.from(data.slice(k,k+3))]});
+                    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data))).map(x=>x.toString(16).padStart(2,"0")).join("");
+                    const masked=new Uint8Array(data);
+                    for(let j=Math.max(0,Math.floor((y-7.2)*sy));j<Math.min(e.height,Math.ceil((y+7.2)*sy));j++)
+                    for(let i=Math.max(0,Math.floor((x-7.2)*sx));i<Math.min(e.width,Math.ceil((x+7.2)*sx));i++){if(Math.hypot((i+.5)/sx-x,(j+.5)/sy-y)<=7.2)masked.fill(0,(j*e.width+i)*4,(j*e.width+i)*4+4);}
+                    const maskedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",masked))).map(x=>x.toString(16).padStart(2,"0")).join("");
                     const tx=Math.min(e.width-1,Math.max(0,Math.floor(x*sx))),ty=Math.min(e.height-1,Math.max(0,Math.floor(y*sy))),k=(ty*e.width+tx)*4;
-                    return {map:[r.width,r.height],backing:[e.width,e.height],point:[x,y],n,gold,green,red,inner,innerGold,center:Array.from(data.slice(k,k+3))};
-                  }""",point)
+                    return {map:[r.width,r.height],backing:[e.width,e.height],point:[x,y],n,gold,green,red,inner,innerGold,ringGold,centers,hash,maskedHash,center:Array.from(data.slice(k,k+3))};
+                  }""",{"p":point,"others":[a for a in s["aiTactics"] if a["alive"]]})
                   near=[{"id":a["id"],"team":a["team"],"distance":math.hypot((a["position"]["x"]-point["x"])/3200*rec["map"][0],(a["position"]["y"]-point["y"])/2200*rec["map"][1]),"worldDistance":math.hypot(a["position"]["x"]-point["x"],a["position"]["y"]-point["y"])} for a in s["aiTactics"] if a["alive"]]
                   near.sort(key=lambda a:a["distance"])
                   # Original camera rectangle may overlap even in the absence of another hero.
@@ -426,7 +464,7 @@ jobs:
                   rw=w/3200*rec["map"][0];rh=h/2200*rec["map"][1]
                   x,y=rec["point"]
                   rectEdge=min(abs(x-rx),abs(x-rx-rw),abs(y-ry),abs(y-ry-rh))
-                  rec.update({"tick":s["tick"],"player":point,"order":s["order"],"near":near[:3],"rectEdge":rectEdge})
+                  rec.update({"tick":s["tick"],"alive":s["player"]["alive"],"player":point,"order":s["order"],"near":near[:3],"rectEdge":rectEdge})
                   return rec
               assert snap()["seed"]==20260728
               step(30);start=sample()
@@ -447,8 +485,24 @@ jobs:
               rows=[start,sample()]
               for t in TICKS[1:]:
                   step(t)
-                  if not snap()["player"]["alive"]:break
                   rows.append(sample())
+                  if not snap()["player"]["alive"]:break
+              assert len(rows)>=9 and rows[-1]["alive"] is False,rows[-1]
+              assert all(r["ringGold"]==0 for r in rows if not r["alive"]),rows[-1]
+              if w==390:
+                  # Two observed impairments frozen from exact R113 parent: true nearby
+                  # ally occlusion at tick30, viewport border at tick60. Both must retain
+                  # original center/inner data but gain a distinct surrounding cue.
+                  affected=rows[:3]
+                  assert [r["tick"] for r in affected]==[30,30,60]
+                  assert all(r["near"][0]["team"]=="verdant" for r in affected)
+                  assert affected[0]["near"][0]["distance"]<3.0 and affected[0]["rectEdge"]>5
+                  assert affected[2]["rectEdge"]<.3
+                  old=[(37,61,3,7,[230,213,127]),(37,61,3,7,[230,213,127]),(31,60,0,6,[242,225,171])] if smooth else [(19,31,1,3,[143,211,144]),(19,31,1,3,[143,211,144]),(15,32,0,4,[241,221,155])]
+                  assert [(r["gold"],r["n"],r["innerGold"],r["inner"],r["center"]) for r in affected]==old,affected
+                  if baseline:assert all(r["ringGold"]==0 for r in affected),affected
+                  else:assert all(r["ringGold"]>=(14 if smooth else 8) for r in affected),affected
+              else:assert all(r["ringGold"]==0 for r in rows),rows
               assert not errors,errors
               result={"viewport":[w,h],"smooth":smooth,"baseline":baseline,"rows":rows,"cameraClick":pan["camera"],"spaceRecenter":recenter["camera"],"errors":errors}
               page.close();return result
@@ -462,3 +516,291 @@ jobs:
           if __name__=="__main__":main()
           PY
           timeout 600s python -u "$RUNNER_TEMP/r117-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+  verify_candidate_crisp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
+        with:
+          ref: '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
+          persist-credentials: false
+          fetch-depth: 22
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
+          test "$(git rev-parse HEAD^{tree})" = 'eed1b439f63dbc07807d99574723f9a61d86ef7c'
+          test "$(git rev-parse HEAD^)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact dependency lock and standard browser
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROMIUM"
+          "$CHROMIUM" --version
+          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Build exact scoped candidate
+        run: npm run build
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "candidate own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "candidate own server failed TERM; kill isolated group and fail"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              timeout -k 5s 10s cat "$log" || true
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 600s python -u scripts/verify-compact-minimap-player-marker-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+  verify_candidate_smooth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
+        with:
+          ref: '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
+          persist-credentials: false
+          fetch-depth: 22
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
+          test "$(git rev-parse HEAD^{tree})" = 'eed1b439f63dbc07807d99574723f9a61d86ef7c'
+          test "$(git rev-parse HEAD^)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact dependency lock and standard browser
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROMIUM"
+          "$CHROMIUM" --version
+          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Build exact scoped candidate
+        run: npm run build
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "candidate own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "candidate own server failed TERM; kill isolated group and fail"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              timeout -k 5s 10s cat "$log" || true
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 600s python -u scripts/verify-compact-minimap-player-marker-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
