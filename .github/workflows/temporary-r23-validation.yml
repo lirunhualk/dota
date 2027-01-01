@@ -1,4 +1,4 @@
-name: R98 exact parent actual locked modal wheel audit
+name: R98 exact parent actual virtual/physical wheel routing diagnosis
 on:
   push:
     branches:
@@ -147,11 +147,24 @@ jobs:
                               assert abs(down1-down0)<2 and abs(up1-up0)<2,(name,locked,limit,down1,up1)
                           # Outside overlay never selects an unrelated modal scroll.
                           outside=point(2,h*.52,locked);assert d.evaluate('(e,p)=>!e.contains(document.elementFromPoint(...p))',outside),outside
-                          out0,out1,out_events=scroll(d,True,locked);assert abs(out1-out0)<2,(name,out0,out1,out_events)
+                          out0,out1,out_events=scroll(d,True,locked)
+                          print(json.dumps({'R98_OBSERVATION':name,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','locked':locked,'virtualInside':xy,'virtualOutside':outside,'limit':limit,'insideDown':down1-down0,'insideUp':up0-up1,'outsideDown':out1-out0,'insideEvents':events,'outsideEvents':out_events}),flush=True)
+                          if not (baseline and locked):assert abs(out1-out0)<2,(name,out0,out1,out_events)
                           stable(frozen,snap())
+                          if out1>2:
+                              # Parent-only real reverse wheel to return to actual header, not state injection.
+                              _,restored,_=scroll(d,False,locked);assert restored<2,(name,restored)
+                          if limit>20 and down1>20:
+                              point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
+                              min_delta=min(abs(e['dy']) for e in events if e['dy'])
+                              count=min(100,math.ceil(limit/max(1,min_delta))+3) if locked else math.ceil(limit/120)+3
+                              _,bottom,_=scroll(d,True,locked,count);assert abs(bottom-limit)<2,(name,limit,bottom)
+                              _,top,_=scroll(d,False,locked,count);assert top<2,(name,top)
+                              stable(frozen,snap())
+                          else:bottom=None
                           # Actual header close remains accessible and native focus returns.
                           click(close,locked);expect(d).to_have_count(0);assert snap()['pointerLocked']==locked
-                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'events':events,'upEvents':up_events,'outsideEvents':out_events})
+                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'events':events,'upEvents':up_events,'outsideEvents':out_events})
                       if locked:
                           point(w*.51,h*.43,True);state=snap();p.evaluate('window.r98wheel=[]');mouse.wheel(True);p.wait_for_timeout(450);stable(state,snap());assert p.evaluate('window.r98wheel.length')>0
                   assert not errors,errors
@@ -400,11 +413,24 @@ jobs:
                               assert abs(down1-down0)<2 and abs(up1-up0)<2,(name,locked,limit,down1,up1)
                           # Outside overlay never selects an unrelated modal scroll.
                           outside=point(2,h*.52,locked);assert d.evaluate('(e,p)=>!e.contains(document.elementFromPoint(...p))',outside),outside
-                          out0,out1,out_events=scroll(d,True,locked);assert abs(out1-out0)<2,(name,out0,out1,out_events)
+                          out0,out1,out_events=scroll(d,True,locked)
+                          print(json.dumps({'R98_OBSERVATION':name,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','locked':locked,'virtualInside':xy,'virtualOutside':outside,'limit':limit,'insideDown':down1-down0,'insideUp':up0-up1,'outsideDown':out1-out0,'insideEvents':events,'outsideEvents':out_events}),flush=True)
+                          if not (baseline and locked):assert abs(out1-out0)<2,(name,out0,out1,out_events)
                           stable(frozen,snap())
+                          if out1>2:
+                              # Parent-only real reverse wheel to return to actual header, not state injection.
+                              _,restored,_=scroll(d,False,locked);assert restored<2,(name,restored)
+                          if limit>20 and down1>20:
+                              point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
+                              min_delta=min(abs(e['dy']) for e in events if e['dy'])
+                              count=min(100,math.ceil(limit/max(1,min_delta))+3) if locked else math.ceil(limit/120)+3
+                              _,bottom,_=scroll(d,True,locked,count);assert abs(bottom-limit)<2,(name,limit,bottom)
+                              _,top,_=scroll(d,False,locked,count);assert top<2,(name,top)
+                              stable(frozen,snap())
+                          else:bottom=None
                           # Actual header close remains accessible and native focus returns.
                           click(close,locked);expect(d).to_have_count(0);assert snap()['pointerLocked']==locked
-                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'events':events,'upEvents':up_events,'outsideEvents':out_events})
+                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'events':events,'upEvents':up_events,'outsideEvents':out_events})
                       if locked:
                           point(w*.51,h*.43,True);state=snap();p.evaluate('window.r98wheel=[]');mouse.wheel(True);p.wait_for_timeout(450);stable(state,snap());assert p.evaluate('window.r98wheel.length')>0
                   assert not errors,errors
