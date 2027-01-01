@@ -9,6 +9,7 @@ import {
   LANE_PATHS,
   MAP_HEIGHT,
   MAP_WIDTH,
+  SHOP_RADIUS,
   TEAM_SPAWNS,
 } from "./config";
 import type {
@@ -305,6 +306,23 @@ const drawTerrain = (
     context.fill();
   }
 };
+
+/** The player's actual shop and boosted recovery share this core-centred
+ * boundary. A quiet terrain cue only; it does not promise safe movement. */
+function drawOwnFountainRange(context:CanvasRenderingContext2D,state:GameState,camera:Camera,viewport:Viewport):void{
+  const player=state.heroes.find(hero=>hero.id===state.playerHeroId);
+  if(state.status!=="playing"||!player?.alive)return;
+  const center=CORE_POSITIONS[player.team];
+  if(!visible(center,SHOP_RADIUS+20,camera,viewport))return;
+  const screen=worldToScreen(center,camera,viewport);
+  context.save();context.strokeStyle="rgba(165,226,180,.88)";context.lineWidth=1.8;
+  context.setLineDash([7,5]);context.beginPath();context.arc(screen.x,screen.y,SHOP_RADIUS,0,Math.PI*2);context.stroke();
+  context.setLineDash([]);context.font="700 11px sans-serif";context.textAlign="center";
+  context.lineWidth=3;context.strokeStyle="rgba(7,18,13,.85)";
+  context.strokeText("泉水 / 商店",screen.x,screen.y-SHOP_RADIUS-14);
+  context.fillStyle="#a5e2b4";context.fillText("泉水 / 商店",screen.x,screen.y-SHOP_RADIUS-14);
+  context.restore();
+}
 
 const drawCore = (
   context: CanvasRenderingContext2D,
@@ -833,6 +851,7 @@ export const renderBattle = (
 ) => {
   context.clearRect(0, 0, viewport.width, viewport.height);
   drawTerrain(context, camera, viewport);
+  drawOwnFountainRange(context,state,camera,viewport);
   drawTowerDanger(context,state,camera,viewport,intent);
   for (const core of state.cores) drawCore(context, core, camera, viewport);
   for (const tower of state.towers)
