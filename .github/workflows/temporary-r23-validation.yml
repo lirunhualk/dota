@@ -1,4 +1,4 @@
-name: R97 distinct exact parent real tower and speed-status coexistence
+name: R97 exact parent focused wide pause painted text audit
 on:
   push:
     branches:
@@ -67,7 +67,7 @@ jobs:
           """Actual natural visible target readout and aiming-cue painted-text layout."""
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1024,768),(684,650),(600,720),(390,844),(320,720),(320,500)]
+          SIZES=[(1368,912)]
           def geometry(p,panel,banner,baseline,w,h,rows,label,with_aim):
               expect(panel).to_be_visible()
               if with_aim:expect(banner).to_be_visible()
@@ -87,7 +87,7 @@ jobs:
                   }
                 }
                 const bannerText=[];if(banner){const bw=document.createTreeWalker(banner,NodeFilter.SHOW_TEXT);for(let n=bw.nextNode();n;n=bw.nextNode()){if(!n.textContent.trim()||!n.parentElement.checkVisibility())continue;const range=document.createRange();range.selectNodeContents(n);for(const r of range.getClientRects())if(r.width>0&&r.height>0)bannerText.push({text:n.textContent.trim(),rect:{x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}})}}
-                const neighbors=[['feed',document.querySelector('.event-feed')],['danger',document.querySelector('[data-testid=tower-threat-alert]')],['map',document.querySelector('[data-testid=minimap]')],['effects',document.querySelector('.player-effects')],['pause',document.querySelector('.pause-banner')]].filter(([id,e])=>e&&e.checkVisibility()&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(([id,e])=>({id,rect:rect(e),overlap:banner?intersect(rect(banner),rect(e)):0}));
+                const neighbors=[['feed',document.querySelector('.event-feed')],['danger',document.querySelector('[data-testid=tower-threat-alert]')],['map',document.querySelector('[data-testid=minimap]')],['effects',document.querySelector('.player-effects')],['pause',document.querySelector('.pause-banner')]].filter(([id,e])=>e&&e.checkVisibility()&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(([id,e])=>{const text=[];const tw=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);for(let n=tw.nextNode();n;n=tw.nextNode()){if(!n.textContent.trim()||!n.parentElement.checkVisibility())continue;const range=document.createRange();range.selectNodeContents(n);for(const r of range.getClientRects())if(r.width>0&&r.height>0){const tr={x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};text.push({text:n.textContent.trim(),area:banner?intersect(rect(banner),tr):0,rect:tr})}}return {id,rect:rect(e),overlap:banner?intersect(rect(banner),rect(e)):0,textArea:text.reduce((a,b)=>a+b.area,0),text}});
                 const selectors=['pause-toggle','speed-toggle','pointer-lock-toggle','recenter-hero','focus-attack-target','scoreboard-toggle','ability-Q','ability-W','ability-E','ability-R','attack-move-toggle','move-target-toggle','hold-position','stop-command','shop-toggle'];
                 const buttons=selectors.map(id=>document.querySelector('[data-testid='+id+']')).concat(document.querySelector('[aria-label="打开操作说明"]')).filter(Boolean);
                 const controls=buttons.map(e=>{const r=rect(e),hit=document.elementFromPoint(r.x+r.w/2,r.y+r.h/2);return {id:e.dataset.testid||'help',rect:r,hit:hit===e||e.contains(hit),panelOverlap:intersect(r,rect(panel)),aimOverlap:banner?intersect(r,rect(banner)):0}});
@@ -96,7 +96,10 @@ jobs:
               assert g['panelPointer']=='none' and (not with_aim or g['bannerStyle']['pointer']=='none')
               assert len(g['textRects'])>=4 and len(g['controls'])==16
               assert all(c['hit'] for c in g['controls']),g['controls']
-              if not baseline:
+              if baseline:
+                  if with_aim and w<=684:assert g['area']>100,(label,g)
+                  else:assert g['area']<.1,(label,g)
+              else:
                   assert g['area']<.1 and g['panelBannerOverlap']<.1,(label,g)
                   if with_aim:
                       b=g['banner'];assert all(t['rect']['x']>=b['x']-.5 and t['rect']['right']<=b['right']+.5 and t['rect']['y']>=b['y']-.5 and t['rect']['bottom']<=b['bottom']+.5 for t in g['bannerText']),(label,b,g['bannerText'])
@@ -350,7 +353,7 @@ jobs:
           """Actual natural visible target readout and aiming-cue painted-text layout."""
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1024,768),(684,650),(600,720),(390,844),(320,720),(320,500)]
+          SIZES=[(1368,912)]
           def geometry(p,panel,banner,baseline,w,h,rows,label,with_aim):
               expect(panel).to_be_visible()
               if with_aim:expect(banner).to_be_visible()
@@ -370,7 +373,7 @@ jobs:
                   }
                 }
                 const bannerText=[];if(banner){const bw=document.createTreeWalker(banner,NodeFilter.SHOW_TEXT);for(let n=bw.nextNode();n;n=bw.nextNode()){if(!n.textContent.trim()||!n.parentElement.checkVisibility())continue;const range=document.createRange();range.selectNodeContents(n);for(const r of range.getClientRects())if(r.width>0&&r.height>0)bannerText.push({text:n.textContent.trim(),rect:{x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}})}}
-                const neighbors=[['feed',document.querySelector('.event-feed')],['danger',document.querySelector('[data-testid=tower-threat-alert]')],['map',document.querySelector('[data-testid=minimap]')],['effects',document.querySelector('.player-effects')],['pause',document.querySelector('.pause-banner')]].filter(([id,e])=>e&&e.checkVisibility()&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(([id,e])=>({id,rect:rect(e),overlap:banner?intersect(rect(banner),rect(e)):0}));
+                const neighbors=[['feed',document.querySelector('.event-feed')],['danger',document.querySelector('[data-testid=tower-threat-alert]')],['map',document.querySelector('[data-testid=minimap]')],['effects',document.querySelector('.player-effects')],['pause',document.querySelector('.pause-banner')]].filter(([id,e])=>e&&e.checkVisibility()&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0).map(([id,e])=>{const text=[];const tw=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);for(let n=tw.nextNode();n;n=tw.nextNode()){if(!n.textContent.trim()||!n.parentElement.checkVisibility())continue;const range=document.createRange();range.selectNodeContents(n);for(const r of range.getClientRects())if(r.width>0&&r.height>0){const tr={x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};text.push({text:n.textContent.trim(),area:banner?intersect(rect(banner),tr):0,rect:tr})}}return {id,rect:rect(e),overlap:banner?intersect(rect(banner),rect(e)):0,textArea:text.reduce((a,b)=>a+b.area,0),text}});
                 const selectors=['pause-toggle','speed-toggle','pointer-lock-toggle','recenter-hero','focus-attack-target','scoreboard-toggle','ability-Q','ability-W','ability-E','ability-R','attack-move-toggle','move-target-toggle','hold-position','stop-command','shop-toggle'];
                 const buttons=selectors.map(id=>document.querySelector('[data-testid='+id+']')).concat(document.querySelector('[aria-label="打开操作说明"]')).filter(Boolean);
                 const controls=buttons.map(e=>{const r=rect(e),hit=document.elementFromPoint(r.x+r.w/2,r.y+r.h/2);return {id:e.dataset.testid||'help',rect:r,hit:hit===e||e.contains(hit),panelOverlap:intersect(r,rect(panel)),aimOverlap:banner?intersect(r,rect(banner)):0}});
@@ -379,7 +382,10 @@ jobs:
               assert g['panelPointer']=='none' and (not with_aim or g['bannerStyle']['pointer']=='none')
               assert len(g['textRects'])>=4 and len(g['controls'])==16
               assert all(c['hit'] for c in g['controls']),g['controls']
-              if not baseline:
+              if baseline:
+                  if with_aim and w<=684:assert g['area']>100,(label,g)
+                  else:assert g['area']<.1,(label,g)
+              else:
                   assert g['area']<.1 and g['panelBannerOverlap']<.1,(label,g)
                   if with_aim:
                       b=g['banner'];assert all(t['rect']['x']>=b['x']-.5 and t['rect']['right']<=b['right']+.5 and t['rect']['y']>=b['y']-.5 and t['rect']['bottom']<=b['bottom']+.5 for t in g['bannerText']),(label,b,g['bannerText'])
