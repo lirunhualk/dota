@@ -2035,3 +2035,18 @@ button {
 @media (min-width:1201px){
   .game-stage:has(> .target-inspection):has(> .pause-banner) > .targeting-banner[data-testid="targeting-status"]{top:126px;}
 }
+
+/* Native death readout: keep the pause text and the wrapped desktop
+   control row readable. Ordinary aiming and compact layout are unchanged. */
+@media (min-width:601px) and (max-width:1200px){
+  .targeting-banner[data-testid="respawn-status"]{top:126px;}
+}
+@media (min-width:601px) and (max-width:720px){
+  .targeting-banner[data-testid="respawn-status"]{
+    left:calc(26px + min(300px,32vw));transform:none;
+    max-width:calc(100% - 42px - min(300px,32vw));overflow-wrap:anywhere;
+  }
+}
+@media (min-width:1201px){
+  .game-stage:has(> .pause-banner) > .targeting-banner[data-testid="respawn-status"]{top:126px;}
+}
