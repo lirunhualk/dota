@@ -1022,18 +1022,6 @@ export const renderMinimap = (
   }
   context.restore();
 
-  // On the compact minimap, neighboring hero dots and the camera rectangle
-  // can partially cover the player's gold marker. Keep a small identifying
-  // ring underneath every existing map icon, order cue and camera border.
-  if(viewport.width<=96&&state.status==="playing"){
-    const player=state.heroes.find(hero=>hero.id===state.playerHeroId&&hero.alive);
-    if(player){
-      const point=minimapPoint(player.position,viewport);
-      context.save();context.strokeStyle="#f2d67d";context.lineWidth=1.2;
-      context.beginPath();context.arc(point.x,point.y,5.6,0,Math.PI*2);context.stroke();context.restore();
-    }
-  }
-
   for (const team of ["verdant", "ember"] as const) {
     const point = minimapPoint(CORE_POSITIONS[team], viewport);
     context.fillStyle = TEAM_COLORS[team].main;

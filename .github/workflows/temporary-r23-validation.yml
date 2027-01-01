@@ -1,4 +1,4 @@
-name: R117 exact paired compact map marker evidence
+name: R118 actual native mana affordability threshold audit
 on:
   push:
     branches:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  verify_parent_crisp:
+  verify_crisp:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -149,119 +149,136 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r117-parent.py" <<'PY'
-          """Actual minimap hero mark visibility on fixed lane travel, no state injection."""
+          cat > "$RUNNER_TEMP/r118-parent.py" <<'PY'
+          """Real HUD mana threshold agrees with native skill affordability."""
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
           
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          TICKS=[30,60,90,120,150,180,240,300,360,420,480,540,600]
+          COST={"Q":60,"W":75,"E":70,"R":125}
+          COOLDOWN={"Q":5,"W":10,"E":12,"R":32}
+          HOME={"x":245,"y":1970}
           
-          def scenario(browser,url,w,h,smooth,baseline):
-              page=browser.new_page(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1)
-              errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000)
-              if smooth:page.get_by_test_id("display-quality-menu").click()
-              page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click()
-              page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
-              page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
-              page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-              canvas=page.get_by_test_id("battle-canvas");mm=page.get_by_test_id("minimap");canvas.focus()
-              def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-              def step(target):
-                  old=snap()["tick"];assert old<=target
-                  if old<target:page.evaluate("n=>window.__TRILANE_TEST__.advanceSeconds(n/30,true)",target-old)
-                  page.wait_for_timeout(170);assert snap()["tick"]==target,(snap()["tick"],target)
-              def sample():
-                  s=snap();assert s["timeScale"]==.5
-                  point=s["player"]["position"]
-                  rec=mm.evaluate("""async (e,{p,others})=>{
-                    const r=e.getBoundingClientRect(),d=e.getContext('2d'),sx=e.width/r.width,sy=e.height/r.height;
-                    const x=p.x/3200*r.width,y=p.y/2200*r.height;
-                    const {data}=d.getImageData(0,0,e.width,e.height);
-                    let n=0,gold=0,green=0,red=0,inner=0,innerGold=0,ringGold=0;
-                    for(let j=Math.max(0,Math.floor((y-4)*sy));j<Math.min(e.height,Math.ceil((y+4)*sy));j++)
-                    for(let i=Math.max(0,Math.floor((x-4)*sx));i<Math.min(e.width,Math.ceil((x+4)*sx));i++){
-                      const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist>3.2)continue;
-                      const k=(j*e.width+i)*4,a=data[k],b=data[k+1],c=data[k+2];
-                      const own=Math.abs(a-242)<=10&&Math.abs(b-214)<=10&&Math.abs(c-125)<=10;
-                      n++;if(own)gold++;if(a<130&&b>170&&c>110)green++;if(a>220&&b<150&&c<120)red++;
-                      if(dist<=1){inner++;if(own)innerGold++;}
-                    }
-                    for(let j=Math.max(0,Math.floor((y-6.3)*sy));j<Math.min(e.height,Math.ceil((y+6.3)*sy));j++)
-                    for(let i=Math.max(0,Math.floor((x-6.3)*sx));i<Math.min(e.width,Math.ceil((x+6.3)*sx));i++){
-                      const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist<4.8||dist>6.3)continue;
-                      const k=(j*e.width+i)*4;if(Math.abs(data[k]-242)<=10&&Math.abs(data[k+1]-214)<=10&&Math.abs(data[k+2]-125)<=10)ringGold++;
-                    }
-                    const centers=others.map(a=>{const i=Math.min(e.width-1,Math.max(0,Math.floor(a.position.x/3200*e.width))),j=Math.min(e.height-1,Math.max(0,Math.floor(a.position.y/2200*e.height))),k=(j*e.width+i)*4;return [a.id,Array.from(data.slice(k,k+3))]});
-                    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data))).map(x=>x.toString(16).padStart(2,"0")).join("");
-                    const masked=new Uint8Array(data);
-                    for(let j=Math.max(0,Math.floor((y-7.2)*sy));j<Math.min(e.height,Math.ceil((y+7.2)*sy));j++)
-                    for(let i=Math.max(0,Math.floor((x-7.2)*sx));i<Math.min(e.width,Math.ceil((x+7.2)*sx));i++){if(Math.hypot((i+.5)/sx-x,(j+.5)/sy-y)<=7.2)masked.fill(0,(j*e.width+i)*4,(j*e.width+i)*4+4);}
-                    const maskedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",masked))).map(x=>x.toString(16).padStart(2,"0")).join("");
-                    const tx=Math.min(e.width-1,Math.max(0,Math.floor(x*sx))),ty=Math.min(e.height-1,Math.max(0,Math.floor(y*sy))),k=(ty*e.width+tx)*4;
-                    return {map:[r.width,r.height],backing:[e.width,e.height],point:[x,y],n,gold,green,red,inner,innerGold,ringGold,centers,hash,maskedHash,center:Array.from(data.slice(k,k+3))};
-                  }""",{"p":point,"others":[a for a in s["aiTactics"] if a["alive"]]})
-                  near=[{"id":a["id"],"team":a["team"],"distance":math.hypot((a["position"]["x"]-point["x"])/3200*rec["map"][0],(a["position"]["y"]-point["y"])/2200*rec["map"][1]),"worldDistance":math.hypot(a["position"]["x"]-point["x"],a["position"]["y"]-point["y"])} for a in s["aiTactics"] if a["alive"]]
-                  near.sort(key=lambda a:a["distance"])
-                  # Original camera rectangle may overlap even in the absence of another hero.
-                  rx=(s["camera"]["x"]-w/2)/3200*rec["map"][0];ry=(s["camera"]["y"]-h/2)/2200*rec["map"][1]
-                  rw=w/3200*rec["map"][0];rh=h/2200*rec["map"][1]
-                  x,y=rec["point"]
-                  rectEdge=min(abs(x-rx),abs(x-rx-rw),abs(y-ry),abs(y-ry-rh))
-                  rec.update({"tick":s["tick"],"alive":s["player"]["alive"],"player":point,"order":s["order"],"near":near[:3],"rectEdge":rectEdge})
-                  return rec
-              assert snap()["seed"]==20260728
-              step(30);start=sample()
-              b=mm.bounding_box();assert b
-              # One real click to camera at mid-map and real Space recenter. Native order/player/time do not change.
-              x=b["x"]+b["width"]*.5;y=b["y"]+b["height"]*.5
-              assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",[x,y])
-              before=snap();page.mouse.click(x,y);page.wait_for_timeout(170);pan=snap()
-              assert all(pan[k]==before[k] for k in ("tick","player","order","timeScale"))
-              assert math.hypot(pan["camera"]["x"]-1600,pan["camera"]["y"]-1100)<45,pan["camera"]
-              canvas.focus();page.keyboard.press("Space");page.wait_for_timeout(170);recenter=snap()
-              expected={"x":max(w/2,min(3200-w/2,recenter["player"]["position"]["x"])),"y":max(h/2,min(2200-h/2,recenter["player"]["position"]["y"]))}
-              assert math.hypot(recenter["camera"]["x"]-expected["x"],recenter["camera"]["y"]-expected["y"])<3
-              assert all(recenter[k]==before[k] for k in ("tick","player","order","timeScale"))
-              # Actual movement toward middle lane, one fixed target not chosen to maximize overlap.
-              page.mouse.click(x,y,button="right");page.wait_for_timeout(170)
-              assert snap()["order"]["type"]=="move" and math.hypot(snap()["order"]["destination"]["x"]-1600,snap()["order"]["destination"]["y"]-1100)<45
-              rows=[start,sample()]
-              for t in TICKS[1:]:
-                  step(t)
-                  rows.append(sample())
-                  if not snap()["player"]["alive"]:break
-              assert len(rows)>=9 and rows[-1]["alive"] is False,rows[-1]
-              assert all(r["ringGold"]==0 for r in rows if not r["alive"]),rows[-1]
-              if w==390:
-                  # Two observed impairments frozen from exact R113 parent: true nearby
-                  # ally occlusion at tick30, viewport border at tick60. Both must retain
-                  # original center/inner data but gain a distinct surrounding cue.
-                  affected=rows[:3]
-                  assert [r["tick"] for r in affected]==[30,30,60]
-                  assert all(r["near"][0]["team"]=="verdant" for r in affected)
-                  assert affected[0]["near"][0]["distance"]<3.0 and affected[0]["rectEdge"]>5
-                  assert affected[2]["rectEdge"]<.3
-                  old=[(37,61,3,7,[230,213,127]),(37,61,3,7,[230,213,127]),(31,60,0,6,[242,225,171])] if smooth else [(19,31,1,3,[143,211,144]),(19,31,1,3,[143,211,144]),(15,32,0,4,[241,221,155])]
-                  assert [(r["gold"],r["n"],r["innerGold"],r["inner"],r["center"]) for r in affected]==old,affected
-                  if baseline:assert all(r["ringGold"]==0 for r in affected),affected
-                  else:assert all(r["ringGold"]>=(14 if smooth else 8) for r in affected),affected
-              else:assert all(r["ringGold"]==0 for r in rows),rows
-              assert not errors,errors
-              result={"viewport":[w,h],"smooth":smooth,"baseline":baseline,"rows":rows,"cameraClick":pan["camera"],"spaceRecenter":recenter["camera"],"errors":errors}
-              page.close();return result
-          
+          def scenario(browser,url,w,h,baseline,smooth):
+              page=browser.new_page(viewport={"width":1368,"height":912},device_scale_factor=2 if smooth else 1);errors=[]
+              page.on("pageerror",lambda e:errors.append(str(e)))
+              try:
+                  page.goto(url,wait_until="networkidle");
+                  if smooth:page.get_by_test_id("display-quality-menu").click()
+                  page.get_by_test_id("hero-guardian").click();page.get_by_test_id("start-game").click()
+                  page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
+                  page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
+                  page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  canvas=page.get_by_test_id("battle-canvas");mm=page.get_by_test_id("minimap")
+                  def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
+                  def advance(n):return page.evaluate("n=>{window.__TRILANE_TEST__.advanceSeconds(n);return window.__TRILANE_TEST__.snapshot()}",n)
+                  def tick(n):
+                      old=snap()["tick"];assert old<=n
+                      if old<n:advance((n-old)/30)
+                      assert snap()["tick"]==n
+                  def button(k):return page.get_by_test_id("ability-"+k)
+                  def cost(k):return page.get_by_test_id("ability-mana-cost-"+k)
+                  def reason(k):return page.get_by_test_id("ability-readiness-"+k)
+                  def check_ready(k):
+                      expect(button(k)).to_be_enabled()
+                      if True:
+                          expect(button(k)).to_have_attribute("data-readiness","ready")
+                          expect(cost(k)).to_have_text(str(COST[k]))
+                          expect(cost(k)).to_be_visible()
+                          assert button(k).get_attribute("data-mana-shortage")=="0"
+                          cb=cost(k).bounding_box();kb=button(k).locator(".ability-key").bounding_box();bb=button(k).bounding_box()
+                          assert cb and kb and bb and cb["x"]>=kb["x"]+kb["width"] and cb["x"]+cb["width"]<=bb["x"]+bb["width"]+1,(cb,kb,bb)
+                          assert cost(k).evaluate("e=>getComputedStyle(e).pointerEvents")=="none"
+                  def recenter():
+                      canvas.focus();page.keyboard.press("Space");page.wait_for_timeout(140)
+                  def cast(k):
+                      old=snap();check_ready(k)
+                      button(k).click()
+                      if k in ("Q","R"):
+                          expect(page.get_by_test_id("targeting-status")).to_be_visible()
+                          s=snap();p=s["player"]["position"];c=s["camera"];r=canvas.bounding_box()
+                          xy=(r["x"]+r["width"]/2+p["x"]+50-c["x"],r["y"]+r["height"]/2+p["y"]+20-c["y"])
+                          assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",xy),(xy,p,c)
+                          page.mouse.move(*xy);page.wait_for_timeout(140)
+                          assert snap()["abilityAim"]["valid"],snap()["abilityAim"]
+                          page.mouse.click(*xy)
+                      page.wait_for_timeout(120)
+                      after=snap();assert abs(old["player"]["mana"]-after["player"]["mana"]-COST[k])<1e-8,(k,old["player"],after["player"])
+                      expect(button(k)).to_be_disabled();expect(button(k).locator(".cooldown-cover")).to_have_text(f"{COOLDOWN[k]:.1f}")
+                      if True:
+                          expect(button(k)).to_have_attribute("data-readiness","cooldown")
+                          expect(cost(k)).to_have_text(str(COST[k]));expect(cost(k)).to_be_visible()
+                      return after
+                  mana_bar=page.locator(".status-bar.mana")
+                  mana_text=mana_bar.locator("b")
+                  hp_text=page.locator(".status-bar").first.locator("b")
+                  def read_mana():
+                      s=snap();raw=s["player"]["mana"];maximum=round(s["player"]["stats"]["maxMana"])
+                      expected=math.ceil(raw) if baseline else math.floor(raw)
+                      expect(mana_text).to_have_text(f"{expected} / {maximum}")
+                      expect(mana_text).to_be_visible()
+                      expect(hp_text).to_have_text(f'{math.ceil(s["player"]["health"])} / {round(s["player"]["stats"]["maxHealth"])}')
+                      geom=mana_bar.evaluate("""e=>{const r=e.getBoundingClientRect(),b=e.querySelector('b'),t=document.createRange();t.selectNodeContents(b);const q=t.getBoundingClientRect();return {inside:q.left>=r.left&&q.right<=r.right&&q.top>=r.top-1&&q.bottom<=r.bottom+1,bar:[r.x,r.y,r.width,r.height],width:parseFloat(e.querySelector('span').style.width)}}""")
+                      assert geom["inside"] and abs(geom["width"]-100*raw/s["player"]["stats"]["maxMana"])<.001,geom
+                      assert 0<=geom["bar"][0] and geom["bar"][0]+geom["bar"][2]<=w+1
+                      return {"tick":s["tick"],"mana":raw,"display":expected,"max":maximum,"hp":hp_text.inner_text(),"geometry":geom}
+                  page.mouse.move(550,410)
+                  tick(30);box=mm.bounding_box();assert (box["width"],box["height"])==(204,142)
+                  page.mouse.click(box["x"]+math.floor(700/3200*204+.5),box["y"]+math.floor(1600/2200*142+.5),button="right")
+                  assert snap()["order"]["type"]=="move"
+                  tick(150);s=snap();assert math.hypot(s["player"]["position"]["x"]-HOME["x"],s["player"]["position"]["y"]-HOME["y"])>360
+                  assert s["player"]["mana"]==330
+                  page.set_viewport_size({"width":w,"height":h});page.wait_for_timeout(120);recenter()
+                  full=read_mana();assert full["mana"]==330 and full["display"]==330
+                  for k in COST:check_ready(k)
+                  for k in COST:cast(k)
+                  dry=read_mana();assert dry["mana"]==0 and dry["display"]==0 and dry["tick"]==150
+                  tick(306);s=snap();assert 0<s["player"]["mana"]<59
+                  expect(button("Q")).to_have_attribute("data-readiness","mana")
+                  expect(button("Q")).to_be_disabled()
+                  page.get_by_test_id("shop-toggle").click();expect(page.get_by_test_id("return-to-shop")).to_be_visible()
+                  page.get_by_test_id("return-to-shop").click();expect(page.get_by_test_id("shop-dialog")).to_have_count(0)
+                  assert snap()["order"]=={"type":"move","destination":HOME}
+                  # Fixed exact native per-tick advancement (no state injection, no alternate seed).
+                  for _ in range(450):
+                      old=snap();mana=old["player"]["mana"];assert old["player"]["alive"] and old["timeScale"]==.5
+                      if mana>=59:break
+                      advance(1/30)
+                      assert snap()["tick"]==old["tick"]+1
+                  below=read_mana()
+                  assert 59<below["mana"]<60,(below,"native path did not expose fractional threshold")
+                  expect(button("Q")).to_have_attribute("data-readiness","mana")
+                  expect(button("Q")).to_be_disabled();expect(reason("Q")).to_have_text("缺1蓝")
+                  shortage=float(button("Q").get_attribute("data-mana-shortage"))
+                  assert abs(shortage-(60-below["mana"]))<1e-8
+                  # A trusted key really asks the native rule, not just the disabled DOM button.
+                  recenter();old=snap();canvas.focus();page.keyboard.press("q")
+                  expect(page.locator(".toast")).to_contain_text("法力不足")
+                  expect(page.get_by_test_id("targeting-status")).to_have_count(0)
+                  new=snap();assert all(new[k]==old[k] for k in ("tick","timeScale","order","player"))
+                  assert read_mana()["display"]==(60 if baseline else 59)
+                  for _ in range(3):
+                      old=snap()
+                      if old["player"]["mana"]>=60:break
+                      advance(1/30);assert snap()["tick"]==old["tick"]+1
+                  ready=read_mana();assert ready["mana"]>=60 and ready["display"]>=60
+                  recenter();check_ready("Q");after=cast("Q")
+                  spent=read_mana();assert abs(ready["mana"]-spent["mana"]-60)<1e-8
+                  assert after["tick"]==ready["tick"]
+                  assert not errors,errors
+                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"full":full,"dry":dry,"below":below,"shortage":shortage,"actualRejectedQ":True,"ready":ready,"spent":spent,"actualRecoveredQCost":60,"pageErrors":errors}
+              finally:page.close()
           def main():
               p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
               with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
-                  for w,h in SIZES:print(json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
-                  b.close()
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+                  try:
+                      for w,h in [(1368,912),(1024,768),(390,844)]:
+                          print(json.dumps(scenario(b,a.url,w,h,a.baseline,a.smooth),ensure_ascii=False),flush=True)
+                  finally:b.close()
           if __name__=="__main__":main()
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r117-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
-  verify_parent_smooth:
+          timeout 600s python -u "$RUNNER_TEMP/r118-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+  verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -404,403 +421,132 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r117-parent.py" <<'PY'
-          """Actual minimap hero mark visibility on fixed lane travel, no state injection."""
+          cat > "$RUNNER_TEMP/r118-parent.py" <<'PY'
+          """Real HUD mana threshold agrees with native skill affordability."""
           import argparse,json,math
           from playwright.sync_api import sync_playwright,expect
           
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          TICKS=[30,60,90,120,150,180,240,300,360,420,480,540,600]
+          COST={"Q":60,"W":75,"E":70,"R":125}
+          COOLDOWN={"Q":5,"W":10,"E":12,"R":32}
+          HOME={"x":245,"y":1970}
           
-          def scenario(browser,url,w,h,smooth,baseline):
-              page=browser.new_page(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1)
-              errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000)
-              if smooth:page.get_by_test_id("display-quality-menu").click()
-              page.get_by_test_id("hero-ranger").click();page.get_by_test_id("start-game").click()
-              page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
-              page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
-              page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-              canvas=page.get_by_test_id("battle-canvas");mm=page.get_by_test_id("minimap");canvas.focus()
-              def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-              def step(target):
-                  old=snap()["tick"];assert old<=target
-                  if old<target:page.evaluate("n=>window.__TRILANE_TEST__.advanceSeconds(n/30,true)",target-old)
-                  page.wait_for_timeout(170);assert snap()["tick"]==target,(snap()["tick"],target)
-              def sample():
-                  s=snap();assert s["timeScale"]==.5
-                  point=s["player"]["position"]
-                  rec=mm.evaluate("""async (e,{p,others})=>{
-                    const r=e.getBoundingClientRect(),d=e.getContext('2d'),sx=e.width/r.width,sy=e.height/r.height;
-                    const x=p.x/3200*r.width,y=p.y/2200*r.height;
-                    const {data}=d.getImageData(0,0,e.width,e.height);
-                    let n=0,gold=0,green=0,red=0,inner=0,innerGold=0,ringGold=0;
-                    for(let j=Math.max(0,Math.floor((y-4)*sy));j<Math.min(e.height,Math.ceil((y+4)*sy));j++)
-                    for(let i=Math.max(0,Math.floor((x-4)*sx));i<Math.min(e.width,Math.ceil((x+4)*sx));i++){
-                      const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist>3.2)continue;
-                      const k=(j*e.width+i)*4,a=data[k],b=data[k+1],c=data[k+2];
-                      const own=Math.abs(a-242)<=10&&Math.abs(b-214)<=10&&Math.abs(c-125)<=10;
-                      n++;if(own)gold++;if(a<130&&b>170&&c>110)green++;if(a>220&&b<150&&c<120)red++;
-                      if(dist<=1){inner++;if(own)innerGold++;}
-                    }
-                    for(let j=Math.max(0,Math.floor((y-6.3)*sy));j<Math.min(e.height,Math.ceil((y+6.3)*sy));j++)
-                    for(let i=Math.max(0,Math.floor((x-6.3)*sx));i<Math.min(e.width,Math.ceil((x+6.3)*sx));i++){
-                      const dist=Math.hypot((i+.5)/sx-x,(j+.5)/sy-y);if(dist<4.8||dist>6.3)continue;
-                      const k=(j*e.width+i)*4;if(Math.abs(data[k]-242)<=10&&Math.abs(data[k+1]-214)<=10&&Math.abs(data[k+2]-125)<=10)ringGold++;
-                    }
-                    const centers=others.map(a=>{const i=Math.min(e.width-1,Math.max(0,Math.floor(a.position.x/3200*e.width))),j=Math.min(e.height-1,Math.max(0,Math.floor(a.position.y/2200*e.height))),k=(j*e.width+i)*4;return [a.id,Array.from(data.slice(k,k+3))]});
-                    const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data))).map(x=>x.toString(16).padStart(2,"0")).join("");
-                    const masked=new Uint8Array(data);
-                    for(let j=Math.max(0,Math.floor((y-7.2)*sy));j<Math.min(e.height,Math.ceil((y+7.2)*sy));j++)
-                    for(let i=Math.max(0,Math.floor((x-7.2)*sx));i<Math.min(e.width,Math.ceil((x+7.2)*sx));i++){if(Math.hypot((i+.5)/sx-x,(j+.5)/sy-y)<=7.2)masked.fill(0,(j*e.width+i)*4,(j*e.width+i)*4+4);}
-                    const maskedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",masked))).map(x=>x.toString(16).padStart(2,"0")).join("");
-                    const tx=Math.min(e.width-1,Math.max(0,Math.floor(x*sx))),ty=Math.min(e.height-1,Math.max(0,Math.floor(y*sy))),k=(ty*e.width+tx)*4;
-                    return {map:[r.width,r.height],backing:[e.width,e.height],point:[x,y],n,gold,green,red,inner,innerGold,ringGold,centers,hash,maskedHash,center:Array.from(data.slice(k,k+3))};
-                  }""",{"p":point,"others":[a for a in s["aiTactics"] if a["alive"]]})
-                  near=[{"id":a["id"],"team":a["team"],"distance":math.hypot((a["position"]["x"]-point["x"])/3200*rec["map"][0],(a["position"]["y"]-point["y"])/2200*rec["map"][1]),"worldDistance":math.hypot(a["position"]["x"]-point["x"],a["position"]["y"]-point["y"])} for a in s["aiTactics"] if a["alive"]]
-                  near.sort(key=lambda a:a["distance"])
-                  # Original camera rectangle may overlap even in the absence of another hero.
-                  rx=(s["camera"]["x"]-w/2)/3200*rec["map"][0];ry=(s["camera"]["y"]-h/2)/2200*rec["map"][1]
-                  rw=w/3200*rec["map"][0];rh=h/2200*rec["map"][1]
-                  x,y=rec["point"]
-                  rectEdge=min(abs(x-rx),abs(x-rx-rw),abs(y-ry),abs(y-ry-rh))
-                  rec.update({"tick":s["tick"],"alive":s["player"]["alive"],"player":point,"order":s["order"],"near":near[:3],"rectEdge":rectEdge})
-                  return rec
-              assert snap()["seed"]==20260728
-              step(30);start=sample()
-              b=mm.bounding_box();assert b
-              # One real click to camera at mid-map and real Space recenter. Native order/player/time do not change.
-              x=b["x"]+b["width"]*.5;y=b["y"]+b["height"]*.5
-              assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",[x,y])
-              before=snap();page.mouse.click(x,y);page.wait_for_timeout(170);pan=snap()
-              assert all(pan[k]==before[k] for k in ("tick","player","order","timeScale"))
-              assert math.hypot(pan["camera"]["x"]-1600,pan["camera"]["y"]-1100)<45,pan["camera"]
-              canvas.focus();page.keyboard.press("Space");page.wait_for_timeout(170);recenter=snap()
-              expected={"x":max(w/2,min(3200-w/2,recenter["player"]["position"]["x"])),"y":max(h/2,min(2200-h/2,recenter["player"]["position"]["y"]))}
-              assert math.hypot(recenter["camera"]["x"]-expected["x"],recenter["camera"]["y"]-expected["y"])<3
-              assert all(recenter[k]==before[k] for k in ("tick","player","order","timeScale"))
-              # Actual movement toward middle lane, one fixed target not chosen to maximize overlap.
-              page.mouse.click(x,y,button="right");page.wait_for_timeout(170)
-              assert snap()["order"]["type"]=="move" and math.hypot(snap()["order"]["destination"]["x"]-1600,snap()["order"]["destination"]["y"]-1100)<45
-              rows=[start,sample()]
-              for t in TICKS[1:]:
-                  step(t)
-                  rows.append(sample())
-                  if not snap()["player"]["alive"]:break
-              assert len(rows)>=9 and rows[-1]["alive"] is False,rows[-1]
-              assert all(r["ringGold"]==0 for r in rows if not r["alive"]),rows[-1]
-              if w==390:
-                  # Two observed impairments frozen from exact R113 parent: true nearby
-                  # ally occlusion at tick30, viewport border at tick60. Both must retain
-                  # original center/inner data but gain a distinct surrounding cue.
-                  affected=rows[:3]
-                  assert [r["tick"] for r in affected]==[30,30,60]
-                  assert all(r["near"][0]["team"]=="verdant" for r in affected)
-                  assert affected[0]["near"][0]["distance"]<3.0 and affected[0]["rectEdge"]>5
-                  assert affected[2]["rectEdge"]<.3
-                  old=[(37,61,3,7,[230,213,127]),(37,61,3,7,[230,213,127]),(31,60,0,6,[242,225,171])] if smooth else [(19,31,1,3,[143,211,144]),(19,31,1,3,[143,211,144]),(15,32,0,4,[241,221,155])]
-                  assert [(r["gold"],r["n"],r["innerGold"],r["inner"],r["center"]) for r in affected]==old,affected
-                  if baseline:assert all(r["ringGold"]==0 for r in affected),affected
-                  else:assert all(r["ringGold"]>=(14 if smooth else 8) for r in affected),affected
-              else:assert all(r["ringGold"]==0 for r in rows),rows
-              assert not errors,errors
-              result={"viewport":[w,h],"smooth":smooth,"baseline":baseline,"rows":rows,"cameraClick":pan["camera"],"spaceRecenter":recenter["camera"],"errors":errors}
-              page.close();return result
-          
+          def scenario(browser,url,w,h,baseline,smooth):
+              page=browser.new_page(viewport={"width":1368,"height":912},device_scale_factor=2 if smooth else 1);errors=[]
+              page.on("pageerror",lambda e:errors.append(str(e)))
+              try:
+                  page.goto(url,wait_until="networkidle");
+                  if smooth:page.get_by_test_id("display-quality-menu").click()
+                  page.get_by_test_id("hero-guardian").click();page.get_by_test_id("start-game").click()
+                  page.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked")
+                  page.keyboard.press("p");expect(page.get_by_test_id("pause-toggle")).to_contain_text("继续")
+                  page.keyboard.press("Escape");page.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
+                  canvas=page.get_by_test_id("battle-canvas");mm=page.get_by_test_id("minimap")
+                  def snap():return page.evaluate("window.__TRILANE_TEST__.snapshot()")
+                  def advance(n):return page.evaluate("n=>{window.__TRILANE_TEST__.advanceSeconds(n);return window.__TRILANE_TEST__.snapshot()}",n)
+                  def tick(n):
+                      old=snap()["tick"];assert old<=n
+                      if old<n:advance((n-old)/30)
+                      assert snap()["tick"]==n
+                  def button(k):return page.get_by_test_id("ability-"+k)
+                  def cost(k):return page.get_by_test_id("ability-mana-cost-"+k)
+                  def reason(k):return page.get_by_test_id("ability-readiness-"+k)
+                  def check_ready(k):
+                      expect(button(k)).to_be_enabled()
+                      if True:
+                          expect(button(k)).to_have_attribute("data-readiness","ready")
+                          expect(cost(k)).to_have_text(str(COST[k]))
+                          expect(cost(k)).to_be_visible()
+                          assert button(k).get_attribute("data-mana-shortage")=="0"
+                          cb=cost(k).bounding_box();kb=button(k).locator(".ability-key").bounding_box();bb=button(k).bounding_box()
+                          assert cb and kb and bb and cb["x"]>=kb["x"]+kb["width"] and cb["x"]+cb["width"]<=bb["x"]+bb["width"]+1,(cb,kb,bb)
+                          assert cost(k).evaluate("e=>getComputedStyle(e).pointerEvents")=="none"
+                  def recenter():
+                      canvas.focus();page.keyboard.press("Space");page.wait_for_timeout(140)
+                  def cast(k):
+                      old=snap();check_ready(k)
+                      button(k).click()
+                      if k in ("Q","R"):
+                          expect(page.get_by_test_id("targeting-status")).to_be_visible()
+                          s=snap();p=s["player"]["position"];c=s["camera"];r=canvas.bounding_box()
+                          xy=(r["x"]+r["width"]/2+p["x"]+50-c["x"],r["y"]+r["height"]/2+p["y"]+20-c["y"])
+                          assert canvas.evaluate("(e,p)=>document.elementFromPoint(p[0],p[1])===e",xy),(xy,p,c)
+                          page.mouse.move(*xy);page.wait_for_timeout(140)
+                          assert snap()["abilityAim"]["valid"],snap()["abilityAim"]
+                          page.mouse.click(*xy)
+                      page.wait_for_timeout(120)
+                      after=snap();assert abs(old["player"]["mana"]-after["player"]["mana"]-COST[k])<1e-8,(k,old["player"],after["player"])
+                      expect(button(k)).to_be_disabled();expect(button(k).locator(".cooldown-cover")).to_have_text(f"{COOLDOWN[k]:.1f}")
+                      if True:
+                          expect(button(k)).to_have_attribute("data-readiness","cooldown")
+                          expect(cost(k)).to_have_text(str(COST[k]));expect(cost(k)).to_be_visible()
+                      return after
+                  mana_bar=page.locator(".status-bar.mana")
+                  mana_text=mana_bar.locator("b")
+                  hp_text=page.locator(".status-bar").first.locator("b")
+                  def read_mana():
+                      s=snap();raw=s["player"]["mana"];maximum=round(s["player"]["stats"]["maxMana"])
+                      expected=math.ceil(raw) if baseline else math.floor(raw)
+                      expect(mana_text).to_have_text(f"{expected} / {maximum}")
+                      expect(mana_text).to_be_visible()
+                      expect(hp_text).to_have_text(f'{math.ceil(s["player"]["health"])} / {round(s["player"]["stats"]["maxHealth"])}')
+                      geom=mana_bar.evaluate("""e=>{const r=e.getBoundingClientRect(),b=e.querySelector('b'),t=document.createRange();t.selectNodeContents(b);const q=t.getBoundingClientRect();return {inside:q.left>=r.left&&q.right<=r.right&&q.top>=r.top-1&&q.bottom<=r.bottom+1,bar:[r.x,r.y,r.width,r.height],width:parseFloat(e.querySelector('span').style.width)}}""")
+                      assert geom["inside"] and abs(geom["width"]-100*raw/s["player"]["stats"]["maxMana"])<.001,geom
+                      assert 0<=geom["bar"][0] and geom["bar"][0]+geom["bar"][2]<=w+1
+                      return {"tick":s["tick"],"mana":raw,"display":expected,"max":maximum,"hp":hp_text.inner_text(),"geometry":geom}
+                  page.mouse.move(550,410)
+                  tick(30);box=mm.bounding_box();assert (box["width"],box["height"])==(204,142)
+                  page.mouse.click(box["x"]+math.floor(700/3200*204+.5),box["y"]+math.floor(1600/2200*142+.5),button="right")
+                  assert snap()["order"]["type"]=="move"
+                  tick(150);s=snap();assert math.hypot(s["player"]["position"]["x"]-HOME["x"],s["player"]["position"]["y"]-HOME["y"])>360
+                  assert s["player"]["mana"]==330
+                  page.set_viewport_size({"width":w,"height":h});page.wait_for_timeout(120);recenter()
+                  full=read_mana();assert full["mana"]==330 and full["display"]==330
+                  for k in COST:check_ready(k)
+                  for k in COST:cast(k)
+                  dry=read_mana();assert dry["mana"]==0 and dry["display"]==0 and dry["tick"]==150
+                  tick(306);s=snap();assert 0<s["player"]["mana"]<59
+                  expect(button("Q")).to_have_attribute("data-readiness","mana")
+                  expect(button("Q")).to_be_disabled()
+                  page.get_by_test_id("shop-toggle").click();expect(page.get_by_test_id("return-to-shop")).to_be_visible()
+                  page.get_by_test_id("return-to-shop").click();expect(page.get_by_test_id("shop-dialog")).to_have_count(0)
+                  assert snap()["order"]=={"type":"move","destination":HOME}
+                  # Fixed exact native per-tick advancement (no state injection, no alternate seed).
+                  for _ in range(450):
+                      old=snap();mana=old["player"]["mana"];assert old["player"]["alive"] and old["timeScale"]==.5
+                      if mana>=59:break
+                      advance(1/30)
+                      assert snap()["tick"]==old["tick"]+1
+                  below=read_mana()
+                  assert 59<below["mana"]<60,(below,"native path did not expose fractional threshold")
+                  expect(button("Q")).to_have_attribute("data-readiness","mana")
+                  expect(button("Q")).to_be_disabled();expect(reason("Q")).to_have_text("缺1蓝")
+                  shortage=float(button("Q").get_attribute("data-mana-shortage"))
+                  assert abs(shortage-(60-below["mana"]))<1e-8
+                  # A trusted key really asks the native rule, not just the disabled DOM button.
+                  recenter();old=snap();canvas.focus();page.keyboard.press("q")
+                  expect(page.locator(".toast")).to_contain_text("法力不足")
+                  expect(page.get_by_test_id("targeting-status")).to_have_count(0)
+                  new=snap();assert all(new[k]==old[k] for k in ("tick","timeScale","order","player"))
+                  assert read_mana()["display"]==(60 if baseline else 59)
+                  for _ in range(3):
+                      old=snap()
+                      if old["player"]["mana"]>=60:break
+                      advance(1/30);assert snap()["tick"]==old["tick"]+1
+                  ready=read_mana();assert ready["mana"]>=60 and ready["display"]>=60
+                  recenter();check_ready("Q");after=cast("Q")
+                  spent=read_mana();assert abs(ready["mana"]-spent["mana"]-60)<1e-8
+                  assert after["tick"]==ready["tick"]
+                  assert not errors,errors
+                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"full":full,"dry":dry,"below":below,"shortage":shortage,"actualRejectedQ":True,"ready":ready,"spent":spent,"actualRecoveredQCost":60,"pageErrors":errors}
+              finally:page.close()
           def main():
               p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
               with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
-                  for w,h in SIZES:print(json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
-                  b.close()
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+                  try:
+                      for w,h in [(1368,912),(1024,768),(390,844)]:
+                          print(json.dumps(scenario(b,a.url,w,h,a.baseline,a.smooth),ensure_ascii=False),flush=True)
+                  finally:b.close()
           if __name__=="__main__":main()
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r117-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
-  verify_candidate_crisp:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout exact candidate (no workflow changes)
-        uses: actions/checkout@v4
-        with:
-          ref: '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
-          persist-credentials: false
-          fetch-depth: 22
-      - name: Verify source identity
-        run: |
-          test "$(git rev-parse HEAD)" = '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
-          test "$(git rev-parse HEAD^{tree})" = 'eed1b439f63dbc07807d99574723f9a61d86ef7c'
-          test "$(git rev-parse HEAD^)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
-          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
-          test -z "$(git status --porcelain)"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install exact dependency lock and standard browser
-        run: |
-          npm ci --no-audit --no-fund
-          python -m pip install playwright==1.62.0
-          python -m playwright install --with-deps chromium
-          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-          test -x "$CHROMIUM"
-          "$CHROMIUM" --version
-          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
-        run: |
-          command -v xvfb-run
-          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
-          import os
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-              ctx=browser.new_context(viewport={"width":1368,"height":912})
-              a=ctx.new_page()
-              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
-              b=ctx.new_page()
-              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
-              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              ctx.close();browser.close()
-          PY
-      - name: Build exact scoped candidate
-        run: npm run build
-      - name: Original both-viewport browser regression and targeted actual cues
-        id: candidate_browser
-        continue-on-error: false
-        run: |
-          set -euo pipefail
-          log="$RUNNER_TEMP/r49-candidate-server.log"
-          port=3165
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "candidate own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "candidate own server failed TERM; kill isolated group and fail"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              timeout -k 5s 10s cat "$log" || true
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
-            fi
-            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
-            echo "candidate own server cleanup done"
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          timeout 600s python -u scripts/verify-compact-minimap-player-marker-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-  verify_candidate_smooth:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - name: Checkout exact candidate (no workflow changes)
-        uses: actions/checkout@v4
-        with:
-          ref: '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
-          persist-credentials: false
-          fetch-depth: 22
-      - name: Verify source identity
-        run: |
-          test "$(git rev-parse HEAD)" = '8ebf3dc17de86303e0b58841c649aa1d6e65552c'
-          test "$(git rev-parse HEAD^{tree})" = 'eed1b439f63dbc07807d99574723f9a61d86ef7c'
-          test "$(git rev-parse HEAD^)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
-          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
-          test -z "$(git status --porcelain)"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install exact dependency lock and standard browser
-        run: |
-          npm ci --no-audit --no-fund
-          python -m pip install playwright==1.62.0
-          python -m playwright install --with-deps chromium
-          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
-          test -x "$CHROMIUM"
-          "$CHROMIUM" --version
-          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
-        run: |
-          command -v xvfb-run
-          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
-          import os
-          from playwright.sync_api import sync_playwright
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-              ctx=browser.new_context(viewport={"width":1368,"height":912})
-              a=ctx.new_page()
-              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
-              b=ctx.new_page()
-              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
-              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
-              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
-              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
-              ctx.close();browser.close()
-          PY
-      - name: Build exact scoped candidate
-        run: npm run build
-      - name: Original both-viewport browser regression and targeted actual cues
-        id: candidate_browser
-        continue-on-error: false
-        run: |
-          set -euo pipefail
-          log="$RUNNER_TEMP/r49-candidate-server.log"
-          port=3165
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "candidate own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "candidate own server failed TERM; kill isolated group and fail"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              timeout -k 5s 10s cat "$log" || true
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
-            fi
-            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
-            echo "candidate own server cleanup done"
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          timeout 600s python -u scripts/verify-compact-minimap-player-marker-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 600s python -u "$RUNNER_TEMP/r118-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
