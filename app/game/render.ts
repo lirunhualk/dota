@@ -39,6 +39,7 @@ export interface RenderIntent {
   mouseWorld: Vec2 | null;
   combatVisuals?: readonly CombatVisual[];
   damagePopups?: readonly DamagePopup[];
+  instantAim?: {preview:PlayerAbilityPreview;targets:readonly {position:Vec2;radius:number}[]};
 }
 
 const TEAM_COLORS: Record<Team, { main: string; dim: string; glow: string }> = {
@@ -762,7 +763,7 @@ const drawIntent = (
     }
   }
   if (isAbilityAim(intent.aiming) && intent.mouseWorld) {
-    const preview = previewAbilityAtPoint(state, intent.aiming, intent.mouseWorld);
+    const preview = intent.instantAim?.preview ?? previewAbilityAtPoint(state, intent.aiming, intent.mouseWorld);
     if (!preview) return;
     const color = preview.valid ? "#a8edbf" : "#ff8978";
     const target = worldToScreen(preview.position ?? intent.mouseWorld, camera, viewport);
@@ -797,6 +798,22 @@ const drawIntent = (
       context.fill();context.stroke();
     }
     context.restore();
+    // Only the actual current legal, visible Ranger Q/W candidates supplied
+    // by the same geometry sample as the count. No predicted hit or order.
+    if(preview.valid&&intent.instantAim?.targets.length){
+      context.save();context.strokeStyle="#e9ff9d";context.lineWidth=1.5;context.setLineDash([]);
+      for(const unit of intent.instantAim.targets){
+        const p=worldToScreen(unit.position,camera,viewport),r=unit.radius+7;
+        context.beginPath();
+        for(const dx of [-1,1])for(const dy of [-1,1]){
+          context.moveTo(p.x+dx*(r-5),p.y+dy*r);
+          context.lineTo(p.x+dx*r,p.y+dy*r);
+          context.lineTo(p.x+dx*r,p.y+dy*(r-5));
+        }
+        context.stroke();
+      }
+      context.restore();
+    }
   }
 };
 
