@@ -2255,7 +2255,7 @@ export function MobaGame() {
         {player.alive && aiming && (
           <div className="targeting-banner" data-testid="targeting-status">
             {aiming==="moveTarget"?"强制移动 M：左键地面/小地图":aiming==="attackMove"?"攻击移动 A：左键地面/小地图，或选择敌人":`${heroDefinition.abilities[aiming].name}：左键选择目标`} ·
-            右键或 Esc 取消，或再点 {aiming==="moveTarget"?"M":aiming==="attackMove"?"A":aiming}
+            右键/Esc 或再点 {aiming==="moveTarget"?"M":aiming==="attackMove"?"A":aiming} 按钮取消
             {aiming==="attackMove"&&attackAim&&(
               <span data-testid="attack-aim-readiness" data-status={attackAim.status}
                 className={attackAim.status==="ready"?"aim-valid":attackAim.status==="blocked"?"aim-invalid":undefined}>
@@ -2455,13 +2455,13 @@ export function MobaGame() {
                 </span>
                 <button type="button" className={`command-attack-move${aiming==="attackMove"?" active":""}`}
                   data-testid="attack-move-toggle" aria-pressed={aiming==="attackMove"}
-                  title="A 后左键地面：沿途攻击；点击敌人：锁定攻击；再点 A 取消瞄准；圆线显示当前普攻射程"
+                  title="A 后左键地面：沿途攻击；点击敌人：锁定攻击；再点 A 按钮取消瞄准；圆线显示当前普攻射程"
                   onClick={toggleAttackMove} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>A</kbd> 攻击移动
                 </button>
                 <button type="button" className={`command-attack-move command-move-target${aiming==="moveTarget"?" active":""}`}
                   data-testid="move-target-toggle" aria-pressed={aiming==="moveTarget"}
-                  title="M 强制移动：点击地面/小地图，只移动；再点 M 取消"
+                  title="M 强制移动：点击地面/小地图，只移动；再点 M 按钮取消"
                   onClick={toggleMoveTarget} disabled={!player.alive||state.status!=="playing"}>
                   <kbd>M</kbd> 强制移动
                 </button>
@@ -2725,7 +2725,7 @@ export function MobaGame() {
                 <div className="help-card">
                   <b>施放技能</b>
                   <span>
-                    按 Q/W/E/R 后，用左键确认地点或单位；右键、Esc 或再次点击当前瞄准的技能按钮取消。A 攻击移动也可再次点 A 取消，不停止当前指令。自身增益会立即施放。技能右上蓝色数字为法力消耗，缺N蓝表示当前法力不足；冷却计时仍按游戏秒。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
+                    按 Q/W/E/R 后，用左键确认地点或单位；右键、Esc 或再次点击当前瞄准的屏幕技能按钮取消。A 攻击移动和 M 强制移动也可再点对应屏幕按钮取消，不停止当前指令；再次按键盘快捷键仍是进入瞄准。自身增益会立即施放。技能右上蓝色数字为法力消耗，缺N蓝表示当前法力不足；冷却计时仍按游戏秒。命中伤害数字：浅金表示你造成的伤害，红色负数表示你受到的伤害，浅蓝 0 表示零伤害。
                   </span>
                 </div>
                 <div className="help-card">
