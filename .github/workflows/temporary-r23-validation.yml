@@ -1,4 +1,4 @@
-name: R106 exact candidate A native boundary preview acceptance
+name: R106 V2 exact real boundary marker acceptance
 on:
   push:
     branches:
@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'aa1acf3a3f029170a6a3d94e79b779fbebd1f6f3'
+          ref: 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'aa1acf3a3f029170a6a3d94e79b779fbebd1f6f3'
-          test "$(git rev-parse HEAD^{tree})" = 'fb22004a3bb3377ffd7d83b36493e8f3371bd955'
+          test "$(git rev-parse HEAD)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
+          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
           test "$(git rev-parse HEAD^)" = '73802eb7049efef9a21a03b02030e6e69701de4e'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -157,13 +157,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'aa1acf3a3f029170a6a3d94e79b779fbebd1f6f3'
+          ref: 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'aa1acf3a3f029170a6a3d94e79b779fbebd1f6f3'
-          test "$(git rev-parse HEAD^{tree})" = 'fb22004a3bb3377ffd7d83b36493e8f3371bd955'
+          test "$(git rev-parse HEAD)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
+          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
           test "$(git rev-parse HEAD^)" = '73802eb7049efef9a21a03b02030e6e69701de4e'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"

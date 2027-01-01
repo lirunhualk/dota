@@ -81,7 +81,7 @@ def scenario(b,url,w,h,smooth,baseline):
         print(json.dumps({'viewport':[w,h],'smooth':smooth,'cases':cases,'actualDirectTarget':target['id'],'pageErrors':errors},ensure_ascii=False),flush=True)
     finally:ctx.close()
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--smooth',action='store_true');a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--smooth',action='store_true');ap.add_argument('--baseline',action='store_true');a=ap.parse_args()
     with sync_playwright() as pl:
         b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
         try:
