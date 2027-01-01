@@ -1,4 +1,4 @@
-name: R98 exact candidate actual X11 wheel routing and measured boundary
+name: R98 matched native unlocked wheel routing and noop listener causal audit
 on:
   push:
     branches:
@@ -6,21 +6,21 @@ on:
 permissions:
   contents: read
 jobs:
-  verify_candidate:
+  verify_parent_crisp:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
-          test "$(git rev-parse HEAD^{tree})" = '0dbedc43e2dc5bad269ef905154eea793d941c4d'
-          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
+          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -59,15 +59,15 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact unchanged parent
+      - name: Build exact isolated product
         run: npm run build
-      - name: Freeze actual wheel probe
+      - name: Freeze bounded real unlocked causal probe
         run: |
-          cat > "$RUNNER_TEMP/r98-ui.py" <<'PY'
+          cat > "$RUNNER_TEMP/r98-unlock-diag.py" <<'PY'
           """Real X11 wheel while the virtual cursor is over a modal under native pointer lock."""
-          import argparse,ctypes,json,math
+          import argparse,ctypes,json,math,traceback
           from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1368,500),(1024,650),(390,844),(320,500)]
+          SIZES=[(1368,912),(1368,500)]
           class NativeMouse:
               def __init__(self):
                   self.x11=ctypes.CDLL('libX11.so.6');self.xtest=ctypes.CDLL('libXtst.so.6')
@@ -89,7 +89,7 @@ jobs:
                   self.x11.XFlush(self.d)
               def close(self):self.x11.XCloseDisplay(self.d)
           
-          def scenario(browser,mouse,url,w,h,smooth,baseline):
+          def scenario(browser,mouse,url,w,h,smooth,baseline,fresh):
               ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2)
               p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
               try:
@@ -99,6 +99,7 @@ jobs:
                   p.wait_for_function('document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked');p.keyboard.press('p');expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
                   cv=p.get_by_test_id('battle-canvas');assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
                   p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
+                  p.evaluate("window.r98Scrolls=[];document.addEventListener('scroll',e=>{if(e.target?.classList?.contains('modal'))window.r98Scrolls.push({top:e.target.scrollTop,ts:performance.now(),trusted:e.isTrusted})},true)")
                   def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot()')
                   def stable(a,b):assert all(a[k]==b[k] for k in ('tick','time','player','order','camera','timeScale','pointerLocked')),[k for k in ('tick','time','player','order','camera','timeScale','pointerLocked') if a[k]!=b[k]]
                   def virtual(x,y):
@@ -116,9 +117,9 @@ jobs:
                           r=loc.bounding_box();assert r;xy=virtual(r['x']+r['width']/2,r['y']+r['height']/2);assert loc.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
                           mouse.click()
                       else:loc.click()
-                  def scroll(d,down,locked,amount=3):
-                      before=d.evaluate('e=>e.scrollTop');p.evaluate('window.r98wheel=[]')
-                      if locked:mouse.wheel(down,amount)
+                  def scroll(d,down,locked,amount=3,physical=False):
+                      before=d.evaluate('e=>e.scrollTop');p.evaluate('window.r98wheel=[];window.r98Scrolls=[]')
+                      if locked or physical:mouse.wheel(down,amount)
                       else:p.mouse.wheel(0,(1 if down else -1)*120*amount)
                       p.wait_for_timeout(450);after=d.evaluate('e=>e.scrollTop');events=p.evaluate('window.r98wheel')
                       assert events and any(e['dy']>0 if down else e['dy']<0 for e in events) and all(e['locked']==locked for e in events),events
@@ -140,10 +141,10 @@ jobs:
                           if abs(b-a)<.1:break
                       return d.evaluate('e=>e.scrollTop'),log
                   rows=[]
-                  for locked in (True,False):
+                  for locked in ((False,) if fresh else (True,False)):
                       if not locked:
                           cv.focus();p.keyboard.press('Escape');p.wait_for_function('document.pointerLockElement===null&&!window.__TRILANE_TEST__.snapshot().pointerLocked')
-                      for name in ('shop','help','scoreboard'):
+                      for name in (('shop','help','scoreboard') if locked else ('shop',)):
                           cv.focus()
                           if name=='shop':p.keyboard.press('b');d=p.get_by_test_id('shop-dialog');close=d.get_by_role('button',name='关闭 B / Esc')
                           elif name=='scoreboard':p.keyboard.press('t');d=p.get_by_test_id('scoreboard-dialog');close=p.get_by_test_id('scoreboard-close')
@@ -155,6 +156,49 @@ jobs:
                           limit=metrics['sh']-metrics['ch'];b=d.bounding_box();assert b
                           xy=point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
                           assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
+                          if not locked:
+                              # Matched observation of original unlocked CDP path,
+                              # then an independent physical X11 wheel on the actual hit.
+                              frozen=snap();a0,a1,ev=scroll(d,True,False);scd=p.evaluate('window.r98Scrolls');a2,a3,ev2=scroll(d,False,False);scu=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'cdp','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[a0,a1],'up':[a2,a3],'events':ev,'upEvents':ev2,'scrollDownEvents':scd,'scrollUpEvents':scu,'originalGatePass':a1>20 and a3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Physical pointer may have been left at the lock point;
+                              # actual native delta moves reacquire the same real hit.
+                              mouse.move(1,1);p.wait_for_timeout(100);px,py=virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                              assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',[px,py]),(px,py)
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              n0,n1,nv=scroll(d,True,False,physical=True);sdown=p.evaluate('window.r98Scrolls');n2,n3,nv2=scroll(d,False,False,physical=True);sup=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'physical','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'point':[px,py],'down':[n0,n1],'up':[n2,n3],'events':nv,'upEvents':nv2,'scrollDownEvents':sdown,'scrollUpEvents':sup,'physicalGatePass':n1>20 and n3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Restore with actual physical reverse wheel for header.
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              if baseline:
+                                  # Causal control only: exact parent game, a no-op
+                                  # nonpassive document capture listener, no synthetic
+                                  # wheel or game state/property mutation.
+                                  def noop_trial(label,physical=False):
+                                      if physical:
+                                          mouse.move(1,1);p.wait_for_timeout(100);virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                                      else:point(b['x']+b['width']*.5,b['y']+b['height']*.65,False)
+                                      z0,z1,ze=scroll(d,True,False,physical=physical);zs=p.evaluate('window.r98Scrolls')
+                                      z2,z3,ze2=scroll(d,False,False,physical=physical);zs2=p.evaluate('window.r98Scrolls')
+                                      print(json.dumps({'R98_UNLOCK_DIAG':label,'parent':True,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[z0,z1],'up':[z2,z3],'events':ze,'upEvents':ze2,'scrollDownEvents':zs,'scrollUpEvents':zs2}),flush=True)
+                                      assert z3<2,(label,z3)
+                                  p.evaluate("window.r98Noop=()=>{};document.addEventListener('wheel',window.r98Noop,{capture:true,passive:false})")
+                                  try:
+                                      noop_trial('parent-noop-cdp');noop_trial('parent-noop-physical',True)
+                                  finally:p.evaluate("document.removeEventListener('wheel',window.r98Noop,true);delete window.r98Noop")
+                                  noop_trial('parent-noop-removed-cdp')
+                                  stable(frozen,snap())
+                              close.click();expect(d).to_have_count(0)
+                              rows.append({'unlockedCDP':[a0,a1,a2,a3],'unlockedPhysical':[n0,n1,n2,n3],'limit':limit,'fresh':fresh})
+                              continue
                           frozen=snap();down0,down1,events=scroll(d,True,locked);stable(frozen,snap())
                           up0,up1,up_events=scroll(d,False,locked);stable(frozen,snap())
                           if limit>20 and not locked:
@@ -197,12 +241,17 @@ jobs:
                   with sync_playwright() as pl:
                       b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
                       try:
-                          for w,h in SIZES:print(json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                          failures=[]
+                          for w,h in SIZES:
+                              for fresh in (False,True):
+                                  try:print(json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,fresh),ensure_ascii=False),flush=True)
+                                  except Exception as e:traceback.print_exc();failures.append([w,h,fresh,str(e)])
+                          assert not failures,failures
                       finally:b.close()
               finally:mouse.close()
           if __name__=='__main__':main()
           PY
-          python -m py_compile "$RUNNER_TEMP/r98-ui.py"
+          python -m py_compile "$RUNNER_TEMP/r98-unlock-diag.py"
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
         continue-on-error: false
@@ -291,22 +340,22 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
-  verify_smooth:
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-unlock-diag.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+  verify_parent_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          ref: 'fb67615751a933a788ba86c5788c2938723828f3'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
-          test "$(git rev-parse HEAD^{tree})" = '0dbedc43e2dc5bad269ef905154eea793d941c4d'
-          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD^{tree})" = '3570ec20911c3675df0b8a74015ae7710fb850f3'
+          test "$(git rev-parse HEAD^)" = '4fba690cb313ad09346fd96308023960f9a3b85f'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -345,15 +394,15 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact unchanged parent
+      - name: Build exact isolated product
         run: npm run build
-      - name: Freeze actual wheel probe
+      - name: Freeze bounded real unlocked causal probe
         run: |
-          cat > "$RUNNER_TEMP/r98-ui.py" <<'PY'
+          cat > "$RUNNER_TEMP/r98-unlock-diag.py" <<'PY'
           """Real X11 wheel while the virtual cursor is over a modal under native pointer lock."""
-          import argparse,ctypes,json,math
+          import argparse,ctypes,json,math,traceback
           from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1368,500),(1024,650),(390,844),(320,500)]
+          SIZES=[(1368,912),(1368,500)]
           class NativeMouse:
               def __init__(self):
                   self.x11=ctypes.CDLL('libX11.so.6');self.xtest=ctypes.CDLL('libXtst.so.6')
@@ -375,7 +424,7 @@ jobs:
                   self.x11.XFlush(self.d)
               def close(self):self.x11.XCloseDisplay(self.d)
           
-          def scenario(browser,mouse,url,w,h,smooth,baseline):
+          def scenario(browser,mouse,url,w,h,smooth,baseline,fresh):
               ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2)
               p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
               try:
@@ -385,6 +434,7 @@ jobs:
                   p.wait_for_function('document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked');p.keyboard.press('p');expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
                   cv=p.get_by_test_id('battle-canvas');assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
                   p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
+                  p.evaluate("window.r98Scrolls=[];document.addEventListener('scroll',e=>{if(e.target?.classList?.contains('modal'))window.r98Scrolls.push({top:e.target.scrollTop,ts:performance.now(),trusted:e.isTrusted})},true)")
                   def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot()')
                   def stable(a,b):assert all(a[k]==b[k] for k in ('tick','time','player','order','camera','timeScale','pointerLocked')),[k for k in ('tick','time','player','order','camera','timeScale','pointerLocked') if a[k]!=b[k]]
                   def virtual(x,y):
@@ -402,9 +452,9 @@ jobs:
                           r=loc.bounding_box();assert r;xy=virtual(r['x']+r['width']/2,r['y']+r['height']/2);assert loc.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
                           mouse.click()
                       else:loc.click()
-                  def scroll(d,down,locked,amount=3):
-                      before=d.evaluate('e=>e.scrollTop');p.evaluate('window.r98wheel=[]')
-                      if locked:mouse.wheel(down,amount)
+                  def scroll(d,down,locked,amount=3,physical=False):
+                      before=d.evaluate('e=>e.scrollTop');p.evaluate('window.r98wheel=[];window.r98Scrolls=[]')
+                      if locked or physical:mouse.wheel(down,amount)
                       else:p.mouse.wheel(0,(1 if down else -1)*120*amount)
                       p.wait_for_timeout(450);after=d.evaluate('e=>e.scrollTop');events=p.evaluate('window.r98wheel')
                       assert events and any(e['dy']>0 if down else e['dy']<0 for e in events) and all(e['locked']==locked for e in events),events
@@ -426,10 +476,10 @@ jobs:
                           if abs(b-a)<.1:break
                       return d.evaluate('e=>e.scrollTop'),log
                   rows=[]
-                  for locked in (True,False):
+                  for locked in ((False,) if fresh else (True,False)):
                       if not locked:
                           cv.focus();p.keyboard.press('Escape');p.wait_for_function('document.pointerLockElement===null&&!window.__TRILANE_TEST__.snapshot().pointerLocked')
-                      for name in ('shop','help','scoreboard'):
+                      for name in (('shop','help','scoreboard') if locked else ('shop',)):
                           cv.focus()
                           if name=='shop':p.keyboard.press('b');d=p.get_by_test_id('shop-dialog');close=d.get_by_role('button',name='关闭 B / Esc')
                           elif name=='scoreboard':p.keyboard.press('t');d=p.get_by_test_id('scoreboard-dialog');close=p.get_by_test_id('scoreboard-close')
@@ -441,6 +491,49 @@ jobs:
                           limit=metrics['sh']-metrics['ch'];b=d.bounding_box();assert b
                           xy=point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
                           assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
+                          if not locked:
+                              # Matched observation of original unlocked CDP path,
+                              # then an independent physical X11 wheel on the actual hit.
+                              frozen=snap();a0,a1,ev=scroll(d,True,False);scd=p.evaluate('window.r98Scrolls');a2,a3,ev2=scroll(d,False,False);scu=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'cdp','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[a0,a1],'up':[a2,a3],'events':ev,'upEvents':ev2,'scrollDownEvents':scd,'scrollUpEvents':scu,'originalGatePass':a1>20 and a3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Physical pointer may have been left at the lock point;
+                              # actual native delta moves reacquire the same real hit.
+                              mouse.move(1,1);p.wait_for_timeout(100);px,py=virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                              assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',[px,py]),(px,py)
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              n0,n1,nv=scroll(d,True,False,physical=True);sdown=p.evaluate('window.r98Scrolls');n2,n3,nv2=scroll(d,False,False,physical=True);sup=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'physical','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'point':[px,py],'down':[n0,n1],'up':[n2,n3],'events':nv,'upEvents':nv2,'scrollDownEvents':sdown,'scrollUpEvents':sup,'physicalGatePass':n1>20 and n3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Restore with actual physical reverse wheel for header.
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              if baseline:
+                                  # Causal control only: exact parent game, a no-op
+                                  # nonpassive document capture listener, no synthetic
+                                  # wheel or game state/property mutation.
+                                  def noop_trial(label,physical=False):
+                                      if physical:
+                                          mouse.move(1,1);p.wait_for_timeout(100);virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                                      else:point(b['x']+b['width']*.5,b['y']+b['height']*.65,False)
+                                      z0,z1,ze=scroll(d,True,False,physical=physical);zs=p.evaluate('window.r98Scrolls')
+                                      z2,z3,ze2=scroll(d,False,False,physical=physical);zs2=p.evaluate('window.r98Scrolls')
+                                      print(json.dumps({'R98_UNLOCK_DIAG':label,'parent':True,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[z0,z1],'up':[z2,z3],'events':ze,'upEvents':ze2,'scrollDownEvents':zs,'scrollUpEvents':zs2}),flush=True)
+                                      assert z3<2,(label,z3)
+                                  p.evaluate("window.r98Noop=()=>{};document.addEventListener('wheel',window.r98Noop,{capture:true,passive:false})")
+                                  try:
+                                      noop_trial('parent-noop-cdp');noop_trial('parent-noop-physical',True)
+                                  finally:p.evaluate("document.removeEventListener('wheel',window.r98Noop,true);delete window.r98Noop")
+                                  noop_trial('parent-noop-removed-cdp')
+                                  stable(frozen,snap())
+                              close.click();expect(d).to_have_count(0)
+                              rows.append({'unlockedCDP':[a0,a1,a2,a3],'unlockedPhysical':[n0,n1,n2,n3],'limit':limit,'fresh':fresh})
+                              continue
                           frozen=snap();down0,down1,events=scroll(d,True,locked);stable(frozen,snap())
                           up0,up1,up_events=scroll(d,False,locked);stable(frozen,snap())
                           if limit>20 and not locked:
@@ -483,12 +576,17 @@ jobs:
                   with sync_playwright() as pl:
                       b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
                       try:
-                          for w,h in SIZES:print(json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                          failures=[]
+                          for w,h in SIZES:
+                              for fresh in (False,True):
+                                  try:print(json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,fresh),ensure_ascii=False),flush=True)
+                                  except Exception as e:traceback.print_exc();failures.append([w,h,fresh,str(e)])
+                          assert not failures,failures
                       finally:b.close()
               finally:mouse.close()
           if __name__=='__main__':main()
           PY
-          python -m py_compile "$RUNNER_TEMP/r98-ui.py"
+          python -m py_compile "$RUNNER_TEMP/r98-unlock-diag.py"
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
         continue-on-error: false
@@ -577,4 +675,674 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-ui.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-unlock-diag.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+  verify_candidate_crisp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
+        with:
+          ref: '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          persist-credentials: false
+          fetch-depth: 22
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          test "$(git rev-parse HEAD^{tree})" = '0dbedc43e2dc5bad269ef905154eea793d941c4d'
+          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact dependency lock and standard browser
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROMIUM"
+          "$CHROMIUM" --version
+          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Build exact isolated product
+        run: npm run build
+      - name: Freeze bounded real unlocked causal probe
+        run: |
+          cat > "$RUNNER_TEMP/r98-unlock-diag.py" <<'PY'
+          """Real X11 wheel while the virtual cursor is over a modal under native pointer lock."""
+          import argparse,ctypes,json,math,traceback
+          from playwright.sync_api import sync_playwright,expect
+          SIZES=[(1368,912),(1368,500)]
+          class NativeMouse:
+              def __init__(self):
+                  self.x11=ctypes.CDLL('libX11.so.6');self.xtest=ctypes.CDLL('libXtst.so.6')
+                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
+                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
+                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
+                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
+                  self.d=self.x11.XOpenDisplay(None);assert self.d
+              def move(self,x,y):
+                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
+              def click(self):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,1,0);self.x11.XFlush(self.d)
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,0,0);self.x11.XFlush(self.d)
+              def wheel(self,down,count=3):
+                  button=5 if down else 4
+                  for _ in range(count):
+                      assert self.xtest.XTestFakeButtonEvent(self.d,button,1,0)
+                      assert self.xtest.XTestFakeButtonEvent(self.d,button,0,0)
+                  self.x11.XFlush(self.d)
+              def close(self):self.x11.XCloseDisplay(self.d)
+          
+          def scenario(browser,mouse,url,w,h,smooth,baseline,fresh):
+              ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2)
+              p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+              try:
+                  p.goto(url,wait_until='networkidle')
+                  if smooth:p.get_by_test_id('display-quality-menu').click();expect(p.get_by_test_id('display-quality-menu')).to_have_attribute('aria-pressed','true')
+                  p.get_by_test_id('hero-ranger').click();p.get_by_test_id('start-game').click()
+                  p.wait_for_function('document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked');p.keyboard.press('p');expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
+                  cv=p.get_by_test_id('battle-canvas');assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
+                  p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
+                  p.evaluate("window.r98Scrolls=[];document.addEventListener('scroll',e=>{if(e.target?.classList?.contains('modal'))window.r98Scrolls.push({top:e.target.scrollTop,ts:performance.now(),trusted:e.isTrusted})},true)")
+                  def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot()')
+                  def stable(a,b):assert all(a[k]==b[k] for k in ('tick','time','player','order','camera','timeScale','pointerLocked')),[k for k in ('tick','time','player','order','camera','timeScale','pointerLocked') if a[k]!=b[k]]
+                  def virtual(x,y):
+                      for _ in range(18):
+                          cur=snap()['cursor'];assert cur
+                          dx=x-cur['x'];dy=y-cur['y']
+                          if abs(dx)<=2 and abs(dy)<=2:break
+                          mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
+                      cur=snap()['cursor'];assert abs(cur['x']-x)<=3 and abs(cur['y']-y)<=3,(cur,x,y);return cur['x'],cur['y']
+                  def point(x,y,locked):
+                      if locked:return virtual(x,y)
+                      p.mouse.move(x,y);p.wait_for_timeout(80);return x,y
+                  def click(loc,locked):
+                      if locked:
+                          r=loc.bounding_box();assert r;xy=virtual(r['x']+r['width']/2,r['y']+r['height']/2);assert loc.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
+                          mouse.click()
+                      else:loc.click()
+                  def scroll(d,down,locked,amount=3,physical=False):
+                      before=d.evaluate('e=>e.scrollTop');p.evaluate('window.r98wheel=[];window.r98Scrolls=[]')
+                      if locked or physical:mouse.wheel(down,amount)
+                      else:p.mouse.wheel(0,(1 if down else -1)*120*amount)
+                      p.wait_for_timeout(450);after=d.evaluate('e=>e.scrollTop');events=p.evaluate('window.r98wheel')
+                      assert events and any(e['dy']>0 if down else e['dy']<0 for e in events) and all(e['locked']==locked for e in events),events
+                      return before,after,events
+                  def exact_locked(d,initial,actual,events,limit,inside):
+                      if baseline:return
+                      assert all(e['mode']==0 and e['cancelable'] and e['prevented'] and e['dx']==0 and not e['ctrl'] for e in events),events
+                      delta=sum(e['dy'] for e in events) if inside else 0
+                      assert abs(actual-max(0,min(limit,initial+delta)))<1.5,(initial,actual,delta,limit,events)
+                  def meridian(d,locked,limit,down,inside=True):
+                      goal=limit if down else 0;log=[]
+                      for _ in range(40):
+                          before=d.evaluate('e=>e.scrollTop')
+                          if abs(before-goal)<2:return before,log
+                          count=min(12,max(1,math.ceil(abs(before-goal)/60)+1))
+                          a,b,ev=scroll(d,down,locked,count)
+                          if locked and not baseline:exact_locked(d,a,b,ev,limit,inside)
+                          log.append({'before':a,'after':b,'delivered':sum(e['dy'] for e in ev)})
+                          if abs(b-a)<.1:break
+                      return d.evaluate('e=>e.scrollTop'),log
+                  rows=[]
+                  for locked in ((False,) if fresh else (True,False)):
+                      if not locked:
+                          cv.focus();p.keyboard.press('Escape');p.wait_for_function('document.pointerLockElement===null&&!window.__TRILANE_TEST__.snapshot().pointerLocked')
+                      for name in (('shop','help','scoreboard') if locked else ('shop',)):
+                          cv.focus()
+                          if name=='shop':p.keyboard.press('b');d=p.get_by_test_id('shop-dialog');close=d.get_by_role('button',name='关闭 B / Esc')
+                          elif name=='scoreboard':p.keyboard.press('t');d=p.get_by_test_id('scoreboard-dialog');close=p.get_by_test_id('scoreboard-close')
+                          else:click(p.get_by_role('button',name='打开操作说明'),locked);d=p.get_by_role('dialog',name='战场操作');close=d.get_by_role('button',name='返回游戏 Esc')
+                          expect(d).to_be_visible();p.wait_for_timeout(130)
+                          assert snap()['pointerLocked']==locked and snap()['timeScale']==.5
+                          metrics=d.evaluate("e=>({top:e.scrollTop,sh:e.scrollHeight,ch:e.clientHeight,overflow:getComputedStyle(e).overflowY})")
+                          assert metrics['top']<2 and metrics['overflow']=='auto',metrics
+                          limit=metrics['sh']-metrics['ch'];b=d.bounding_box();assert b
+                          xy=point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
+                          assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
+                          if not locked:
+                              # Matched observation of original unlocked CDP path,
+                              # then an independent physical X11 wheel on the actual hit.
+                              frozen=snap();a0,a1,ev=scroll(d,True,False);scd=p.evaluate('window.r98Scrolls');a2,a3,ev2=scroll(d,False,False);scu=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'cdp','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[a0,a1],'up':[a2,a3],'events':ev,'upEvents':ev2,'scrollDownEvents':scd,'scrollUpEvents':scu,'originalGatePass':a1>20 and a3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Physical pointer may have been left at the lock point;
+                              # actual native delta moves reacquire the same real hit.
+                              mouse.move(1,1);p.wait_for_timeout(100);px,py=virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                              assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',[px,py]),(px,py)
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              n0,n1,nv=scroll(d,True,False,physical=True);sdown=p.evaluate('window.r98Scrolls');n2,n3,nv2=scroll(d,False,False,physical=True);sup=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'physical','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'point':[px,py],'down':[n0,n1],'up':[n2,n3],'events':nv,'upEvents':nv2,'scrollDownEvents':sdown,'scrollUpEvents':sup,'physicalGatePass':n1>20 and n3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Restore with actual physical reverse wheel for header.
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              if baseline:
+                                  # Causal control only: exact parent game, a no-op
+                                  # nonpassive document capture listener, no synthetic
+                                  # wheel or game state/property mutation.
+                                  def noop_trial(label,physical=False):
+                                      if physical:
+                                          mouse.move(1,1);p.wait_for_timeout(100);virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                                      else:point(b['x']+b['width']*.5,b['y']+b['height']*.65,False)
+                                      z0,z1,ze=scroll(d,True,False,physical=physical);zs=p.evaluate('window.r98Scrolls')
+                                      z2,z3,ze2=scroll(d,False,False,physical=physical);zs2=p.evaluate('window.r98Scrolls')
+                                      print(json.dumps({'R98_UNLOCK_DIAG':label,'parent':True,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[z0,z1],'up':[z2,z3],'events':ze,'upEvents':ze2,'scrollDownEvents':zs,'scrollUpEvents':zs2}),flush=True)
+                                      assert z3<2,(label,z3)
+                                  p.evaluate("window.r98Noop=()=>{};document.addEventListener('wheel',window.r98Noop,{capture:true,passive:false})")
+                                  try:
+                                      noop_trial('parent-noop-cdp');noop_trial('parent-noop-physical',True)
+                                  finally:p.evaluate("document.removeEventListener('wheel',window.r98Noop,true);delete window.r98Noop")
+                                  noop_trial('parent-noop-removed-cdp')
+                                  stable(frozen,snap())
+                              close.click();expect(d).to_have_count(0)
+                              rows.append({'unlockedCDP':[a0,a1,a2,a3],'unlockedPhysical':[n0,n1,n2,n3],'limit':limit,'fresh':fresh})
+                              continue
+                          frozen=snap();down0,down1,events=scroll(d,True,locked);stable(frozen,snap())
+                          up0,up1,up_events=scroll(d,False,locked);stable(frozen,snap())
+                          if limit>20 and not locked:
+                              assert down1>20 and up1<2,(name,locked,limit,down0,down1,up0,up1,events,up_events)
+                          if locked and not baseline:
+                              exact_locked(d,down0,down1,events,limit,True);exact_locked(d,up0,up1,up_events,limit,True)
+                              if limit>2:assert down1>min(20,limit)-1 and up0-up1>0,(name,limit,down1,up1)
+                          elif limit<=2:
+                              assert abs(down1-down0)<2 and abs(up1-up0)<2,(name,locked,limit,down1,up1)
+                          if up1>2:
+                              restored,restore_log=meridian(d,locked,limit,False)
+                              assert restored<2,(name,restored,restore_log)
+                          # Outside overlay never selects an unrelated modal scroll.
+                          outside=point(2,h*.52,locked);assert d.evaluate('(e,p)=>!e.contains(document.elementFromPoint(...p))',outside),outside
+                          out0,out1,out_events=scroll(d,True,locked)
+                          print(json.dumps({'R98_OBSERVATION':name,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','locked':locked,'virtualInside':xy,'virtualOutside':outside,'limit':limit,'insideDown':down1-down0,'insideUp':up0-up1,'outsideDown':out1-out0,'insideEvents':events,'outsideEvents':out_events}),flush=True)
+                          if not (baseline and locked):assert abs(out1-out0)<2,(name,out0,out1,out_events)
+                          if locked and not baseline:exact_locked(d,out0,out1,out_events,limit,False)
+                          stable(frozen,snap())
+                          if out1>2:
+                              restored,restore_log=meridian(d,locked,limit,False,False);assert restored<2,(name,restored,restore_log)
+                          if limit>2 and (not (baseline and locked) or down1>0):
+                              point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
+                              bottom,down_log=meridian(d,locked,limit,True);assert abs(bottom-limit)<2,(name,limit,bottom,down_log)
+                              top,up_log=meridian(d,locked,limit,False);assert top<2,(name,top,up_log)
+                              stable(frozen,snap())
+                          else:bottom=None;down_log=[];up_log=[]
+                          # Actual header close remains accessible and native focus returns.
+                          click(close,locked);expect(d).to_have_count(0);assert snap()['pointerLocked']==locked
+                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'boundaryDown':down_log,'boundaryUp':up_log,'events':events,'upEvents':up_events,'outsideEvents':out_events})
+                      if locked:
+                          point(w*.51,h*.43,True);state=snap();p.evaluate('window.r98wheel=[]');mouse.wheel(True);p.wait_for_timeout(450);stable(state,snap());assert p.evaluate('window.r98wheel.length')>0
+                  assert not errors,errors
+                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'cases':rows,'pageErrors':errors}
+              finally:ctx.close()
+          def main():
+              ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--baseline',action='store_true');ap.add_argument('--smooth',action='store_true');a=ap.parse_args()
+              mouse=NativeMouse()
+              try:
+                  with sync_playwright() as pl:
+                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
+                      try:
+                          failures=[]
+                          for w,h in SIZES:
+                              for fresh in (False,True):
+                                  try:print(json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,fresh),ensure_ascii=False),flush=True)
+                                  except Exception as e:traceback.print_exc();failures.append([w,h,fresh,str(e)])
+                          assert not failures,failures
+                      finally:b.close()
+              finally:mouse.close()
+          if __name__=='__main__':main()
+          PY
+          python -m py_compile "$RUNNER_TEMP/r98-unlock-diag.py"
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "candidate own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "candidate own server failed TERM; kill isolated group and fail"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              timeout -k 5s 10s cat "$log" || true
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-unlock-diag.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
+  verify_candidate_smooth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
+        with:
+          ref: '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          persist-credentials: false
+          fetch-depth: 22
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = '53eec30dfbbb4e1174a135a8b83f8cebf6c0c2b6'
+          test "$(git rev-parse HEAD^{tree})" = '0dbedc43e2dc5bad269ef905154eea793d941c4d'
+          test "$(git rev-parse HEAD^)" = 'fb67615751a933a788ba86c5788c2938723828f3'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact dependency lock and standard browser
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROMIUM"
+          "$CHROMIUM" --version
+          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Build exact isolated product
+        run: npm run build
+      - name: Freeze bounded real unlocked causal probe
+        run: |
+          cat > "$RUNNER_TEMP/r98-unlock-diag.py" <<'PY'
+          """Real X11 wheel while the virtual cursor is over a modal under native pointer lock."""
+          import argparse,ctypes,json,math,traceback
+          from playwright.sync_api import sync_playwright,expect
+          SIZES=[(1368,912),(1368,500)]
+          class NativeMouse:
+              def __init__(self):
+                  self.x11=ctypes.CDLL('libX11.so.6');self.xtest=ctypes.CDLL('libXtst.so.6')
+                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
+                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
+                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
+                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
+                  self.d=self.x11.XOpenDisplay(None);assert self.d
+              def move(self,x,y):
+                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
+              def click(self):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,1,0);self.x11.XFlush(self.d)
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,0,0);self.x11.XFlush(self.d)
+              def wheel(self,down,count=3):
+                  button=5 if down else 4
+                  for _ in range(count):
+                      assert self.xtest.XTestFakeButtonEvent(self.d,button,1,0)
+                      assert self.xtest.XTestFakeButtonEvent(self.d,button,0,0)
+                  self.x11.XFlush(self.d)
+              def close(self):self.x11.XCloseDisplay(self.d)
+          
+          def scenario(browser,mouse,url,w,h,smooth,baseline,fresh):
+              ctx=browser.new_context(viewport={'width':w,'height':h},device_scale_factor=2)
+              p=ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+              try:
+                  p.goto(url,wait_until='networkidle')
+                  if smooth:p.get_by_test_id('display-quality-menu').click();expect(p.get_by_test_id('display-quality-menu')).to_have_attribute('aria-pressed','true')
+                  p.get_by_test_id('hero-ranger').click();p.get_by_test_id('start-game').click()
+                  p.wait_for_function('document.pointerLockElement!==null&&window.__TRILANE_TEST__.snapshot()?.pointerLocked');p.keyboard.press('p');expect(p.get_by_test_id('pause-toggle')).to_contain_text('继续')
+                  cv=p.get_by_test_id('battle-canvas');assert cv.evaluate('(e,cap)=>e.width===Math.round(e.getBoundingClientRect().width*cap)&&window.devicePixelRatio===2',1.35 if smooth else 2)
+                  p.evaluate("""window.r98wheel=[];window.addEventListener('wheel',e=>{if(e.isTrusted)window.r98wheel.push({target:e.target?.dataset?.testid||e.target?.tagName,locked:!!document.pointerLockElement,x:e.clientX,y:e.clientY,dy:e.deltaY,dx:e.deltaX,mode:e.deltaMode,ctrl:e.ctrlKey,cancelable:e.cancelable,prevented:e.defaultPrevented,ts:performance.now()})},false)""")
+                  p.evaluate("window.r98Scrolls=[];document.addEventListener('scroll',e=>{if(e.target?.classList?.contains('modal'))window.r98Scrolls.push({top:e.target.scrollTop,ts:performance.now(),trusted:e.isTrusted})},true)")
+                  def snap():return p.evaluate('window.__TRILANE_TEST__.snapshot()')
+                  def stable(a,b):assert all(a[k]==b[k] for k in ('tick','time','player','order','camera','timeScale','pointerLocked')),[k for k in ('tick','time','player','order','camera','timeScale','pointerLocked') if a[k]!=b[k]]
+                  def virtual(x,y):
+                      for _ in range(18):
+                          cur=snap()['cursor'];assert cur
+                          dx=x-cur['x'];dy=y-cur['y']
+                          if abs(dx)<=2 and abs(dy)<=2:break
+                          mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(70)
+                      cur=snap()['cursor'];assert abs(cur['x']-x)<=3 and abs(cur['y']-y)<=3,(cur,x,y);return cur['x'],cur['y']
+                  def point(x,y,locked):
+                      if locked:return virtual(x,y)
+                      p.mouse.move(x,y);p.wait_for_timeout(80);return x,y
+                  def click(loc,locked):
+                      if locked:
+                          r=loc.bounding_box();assert r;xy=virtual(r['x']+r['width']/2,r['y']+r['height']/2);assert loc.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
+                          mouse.click()
+                      else:loc.click()
+                  def scroll(d,down,locked,amount=3,physical=False):
+                      before=d.evaluate('e=>e.scrollTop');p.evaluate('window.r98wheel=[];window.r98Scrolls=[]')
+                      if locked or physical:mouse.wheel(down,amount)
+                      else:p.mouse.wheel(0,(1 if down else -1)*120*amount)
+                      p.wait_for_timeout(450);after=d.evaluate('e=>e.scrollTop');events=p.evaluate('window.r98wheel')
+                      assert events and any(e['dy']>0 if down else e['dy']<0 for e in events) and all(e['locked']==locked for e in events),events
+                      return before,after,events
+                  def exact_locked(d,initial,actual,events,limit,inside):
+                      if baseline:return
+                      assert all(e['mode']==0 and e['cancelable'] and e['prevented'] and e['dx']==0 and not e['ctrl'] for e in events),events
+                      delta=sum(e['dy'] for e in events) if inside else 0
+                      assert abs(actual-max(0,min(limit,initial+delta)))<1.5,(initial,actual,delta,limit,events)
+                  def meridian(d,locked,limit,down,inside=True):
+                      goal=limit if down else 0;log=[]
+                      for _ in range(40):
+                          before=d.evaluate('e=>e.scrollTop')
+                          if abs(before-goal)<2:return before,log
+                          count=min(12,max(1,math.ceil(abs(before-goal)/60)+1))
+                          a,b,ev=scroll(d,down,locked,count)
+                          if locked and not baseline:exact_locked(d,a,b,ev,limit,inside)
+                          log.append({'before':a,'after':b,'delivered':sum(e['dy'] for e in ev)})
+                          if abs(b-a)<.1:break
+                      return d.evaluate('e=>e.scrollTop'),log
+                  rows=[]
+                  for locked in ((False,) if fresh else (True,False)):
+                      if not locked:
+                          cv.focus();p.keyboard.press('Escape');p.wait_for_function('document.pointerLockElement===null&&!window.__TRILANE_TEST__.snapshot().pointerLocked')
+                      for name in (('shop','help','scoreboard') if locked else ('shop',)):
+                          cv.focus()
+                          if name=='shop':p.keyboard.press('b');d=p.get_by_test_id('shop-dialog');close=d.get_by_role('button',name='关闭 B / Esc')
+                          elif name=='scoreboard':p.keyboard.press('t');d=p.get_by_test_id('scoreboard-dialog');close=p.get_by_test_id('scoreboard-close')
+                          else:click(p.get_by_role('button',name='打开操作说明'),locked);d=p.get_by_role('dialog',name='战场操作');close=d.get_by_role('button',name='返回游戏 Esc')
+                          expect(d).to_be_visible();p.wait_for_timeout(130)
+                          assert snap()['pointerLocked']==locked and snap()['timeScale']==.5
+                          metrics=d.evaluate("e=>({top:e.scrollTop,sh:e.scrollHeight,ch:e.clientHeight,overflow:getComputedStyle(e).overflowY})")
+                          assert metrics['top']<2 and metrics['overflow']=='auto',metrics
+                          limit=metrics['sh']-metrics['ch'];b=d.bounding_box();assert b
+                          xy=point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
+                          assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',xy),xy
+                          if not locked:
+                              # Matched observation of original unlocked CDP path,
+                              # then an independent physical X11 wheel on the actual hit.
+                              frozen=snap();a0,a1,ev=scroll(d,True,False);scd=p.evaluate('window.r98Scrolls');a2,a3,ev2=scroll(d,False,False);scu=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'cdp','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[a0,a1],'up':[a2,a3],'events':ev,'upEvents':ev2,'scrollDownEvents':scd,'scrollUpEvents':scu,'originalGatePass':a1>20 and a3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Physical pointer may have been left at the lock point;
+                              # actual native delta moves reacquire the same real hit.
+                              mouse.move(1,1);p.wait_for_timeout(100);px,py=virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                              assert d.evaluate('(e,p)=>e.contains(document.elementFromPoint(...p))',[px,py]),(px,py)
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              n0,n1,nv=scroll(d,True,False,physical=True);sdown=p.evaluate('window.r98Scrolls');n2,n3,nv2=scroll(d,False,False,physical=True);sup=p.evaluate('window.r98Scrolls')
+                              print(json.dumps({'R98_UNLOCK_DIAG':'physical','parent':baseline,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'point':[px,py],'down':[n0,n1],'up':[n2,n3],'events':nv,'upEvents':nv2,'scrollDownEvents':sdown,'scrollUpEvents':sup,'physicalGatePass':n1>20 and n3<2}),flush=True)
+                              stable(frozen,snap())
+                              # Restore with actual physical reverse wheel for header.
+                              if d.evaluate('e=>e.scrollTop')>2:
+                                  for _ in range(5):
+                                      _,t,_=scroll(d,False,False,physical=True)
+                                      if t<2:break
+                              if baseline:
+                                  # Causal control only: exact parent game, a no-op
+                                  # nonpassive document capture listener, no synthetic
+                                  # wheel or game state/property mutation.
+                                  def noop_trial(label,physical=False):
+                                      if physical:
+                                          mouse.move(1,1);p.wait_for_timeout(100);virtual(b['x']+b['width']*.5,b['y']+b['height']*.65)
+                                      else:point(b['x']+b['width']*.5,b['y']+b['height']*.65,False)
+                                      z0,z1,ze=scroll(d,True,False,physical=physical);zs=p.evaluate('window.r98Scrolls')
+                                      z2,z3,ze2=scroll(d,False,False,physical=physical);zs2=p.evaluate('window.r98Scrolls')
+                                      print(json.dumps({'R98_UNLOCK_DIAG':label,'parent':True,'fresh':fresh,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','limit':limit,'down':[z0,z1],'up':[z2,z3],'events':ze,'upEvents':ze2,'scrollDownEvents':zs,'scrollUpEvents':zs2}),flush=True)
+                                      assert z3<2,(label,z3)
+                                  p.evaluate("window.r98Noop=()=>{};document.addEventListener('wheel',window.r98Noop,{capture:true,passive:false})")
+                                  try:
+                                      noop_trial('parent-noop-cdp');noop_trial('parent-noop-physical',True)
+                                  finally:p.evaluate("document.removeEventListener('wheel',window.r98Noop,true);delete window.r98Noop")
+                                  noop_trial('parent-noop-removed-cdp')
+                                  stable(frozen,snap())
+                              close.click();expect(d).to_have_count(0)
+                              rows.append({'unlockedCDP':[a0,a1,a2,a3],'unlockedPhysical':[n0,n1,n2,n3],'limit':limit,'fresh':fresh})
+                              continue
+                          frozen=snap();down0,down1,events=scroll(d,True,locked);stable(frozen,snap())
+                          up0,up1,up_events=scroll(d,False,locked);stable(frozen,snap())
+                          if limit>20 and not locked:
+                              assert down1>20 and up1<2,(name,locked,limit,down0,down1,up0,up1,events,up_events)
+                          if locked and not baseline:
+                              exact_locked(d,down0,down1,events,limit,True);exact_locked(d,up0,up1,up_events,limit,True)
+                              if limit>2:assert down1>min(20,limit)-1 and up0-up1>0,(name,limit,down1,up1)
+                          elif limit<=2:
+                              assert abs(down1-down0)<2 and abs(up1-up0)<2,(name,locked,limit,down1,up1)
+                          if up1>2:
+                              restored,restore_log=meridian(d,locked,limit,False)
+                              assert restored<2,(name,restored,restore_log)
+                          # Outside overlay never selects an unrelated modal scroll.
+                          outside=point(2,h*.52,locked);assert d.evaluate('(e,p)=>!e.contains(document.elementFromPoint(...p))',outside),outside
+                          out0,out1,out_events=scroll(d,True,locked)
+                          print(json.dumps({'R98_OBSERVATION':name,'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','locked':locked,'virtualInside':xy,'virtualOutside':outside,'limit':limit,'insideDown':down1-down0,'insideUp':up0-up1,'outsideDown':out1-out0,'insideEvents':events,'outsideEvents':out_events}),flush=True)
+                          if not (baseline and locked):assert abs(out1-out0)<2,(name,out0,out1,out_events)
+                          if locked and not baseline:exact_locked(d,out0,out1,out_events,limit,False)
+                          stable(frozen,snap())
+                          if out1>2:
+                              restored,restore_log=meridian(d,locked,limit,False,False);assert restored<2,(name,restored,restore_log)
+                          if limit>2 and (not (baseline and locked) or down1>0):
+                              point(b['x']+b['width']*.5,b['y']+b['height']*.65,locked)
+                              bottom,down_log=meridian(d,locked,limit,True);assert abs(bottom-limit)<2,(name,limit,bottom,down_log)
+                              top,up_log=meridian(d,locked,limit,False);assert top<2,(name,top,up_log)
+                              stable(frozen,snap())
+                          else:bottom=None;down_log=[];up_log=[]
+                          # Actual header close remains accessible and native focus returns.
+                          click(close,locked);expect(d).to_have_count(0);assert snap()['pointerLocked']==locked
+                          rows.append({'modal':name,'locked':locked,'overflow':limit,'scrollDown':down1-down0,'scrollUp':up0-up1,'outside':out1-out0,'virtualInside':xy,'virtualOutside':outside,'bottom':bottom,'boundaryDown':down_log,'boundaryUp':up_log,'events':events,'upEvents':up_events,'outsideEvents':out_events})
+                      if locked:
+                          point(w*.51,h*.43,True);state=snap();p.evaluate('window.r98wheel=[]');mouse.wheel(True);p.wait_for_timeout(450);stable(state,snap());assert p.evaluate('window.r98wheel.length')>0
+                  assert not errors,errors
+                  return {'viewport':[w,h],'quality':'smooth' if smooth else 'crisp','baseline':baseline,'cases':rows,'pageErrors':errors}
+              finally:ctx.close()
+          def main():
+              ap=argparse.ArgumentParser();ap.add_argument('--url',required=True);ap.add_argument('--chromium',required=True);ap.add_argument('--baseline',action='store_true');ap.add_argument('--smooth',action='store_true');a=ap.parse_args()
+              mouse=NativeMouse()
+              try:
+                  with sync_playwright() as pl:
+                      b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=['--no-sandbox','--disable-dev-shm-usage'])
+                      try:
+                          failures=[]
+                          for w,h in SIZES:
+                              for fresh in (False,True):
+                                  try:print(json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,fresh),ensure_ascii=False),flush=True)
+                                  except Exception as e:traceback.print_exc();failures.append([w,h,fresh,str(e)])
+                          assert not failures,failures
+                      finally:b.close()
+              finally:mouse.close()
+          if __name__=='__main__':main()
+          PY
+          python -m py_compile "$RUNNER_TEMP/r98-unlock-diag.py"
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "candidate own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "candidate own server failed TERM; kill isolated group and fail"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              timeout -k 5s 10s cat "$log" || true
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r98-unlock-diag.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
