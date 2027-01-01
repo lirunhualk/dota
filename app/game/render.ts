@@ -744,7 +744,7 @@ const drawIntent = (
       context.fillStyle="#d4dae0";context.font="700 12px sans-serif";context.textAlign="center";
       context.fillText("核心受护盾保护",screen.x,screen.y+target.radius+17);context.restore();
     }else if(target)targetMarker(target,true);
-    else if(intent.mouseWorld)destinationMarker(intent.mouseWorld,true,true);
+    else if(intent.mouseWorld)destinationMarker(clampPosition(intent.mouseWorld),true,true);
   }
   if(intent.aiming==="moveTarget"){
     const target=previewMoveAim(state,intent.mouseWorld);
