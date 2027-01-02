@@ -1,4 +1,4 @@
-name: R139 isolated passive XRecord capability calibration
+name: R140 actual own settled healing parent audit
 on:
   push:
     branches:
@@ -6,134 +6,443 @@ on:
 permissions:
   contents: read
 jobs:
-  calibrate:
+  verify_crisp:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
         with:
           ref: '23483add131e7d4eb241b1f13dd25be63d6cf137'
           persist-credentials: false
-      - name: Verify exact published source
+          fetch-depth: 22
+      - name: Verify source identity
         run: |
           test "$(git rev-parse HEAD)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
           test "$(git rev-parse HEAD^{tree})" = '394f0115fe9d3b250683ce01448f17b6533f6afb'
+          test "$(git rev-parse HEAD^)" = '844cc98dcb15ba9f328c9f61c7b4ccfe51d5b2a1'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Standard isolated Chromium and Xvfb
+      - name: Install exact dependency lock and standard browser
         run: |
+          npm ci --no-audit --no-fund
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
           CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
           test -x "$CHROMIUM"
           "$CHROMIUM" --version
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
-      - name: Calibrate passive native device and delivery events only
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Build exact published parent
+        run: npm run build
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
         run: |
           set -euo pipefail
-          command -v xvfb-run
-          cat > "$RUNNER_TEMP/r139_record.py" <<'PY'
-          """Passive X Record monitor restricted to isolated Xvfb button events."""
-          import ctypes as C, threading, time, collections, struct, sys
-          X11=C.CDLL("libX11.so.6");XT=C.CDLL("libXtst.so.6")
-          X11.XInitThreads.restype=C.c_int
-          assert X11.XInitThreads()
-          X11.XOpenDisplay.argtypes=[C.c_char_p];X11.XOpenDisplay.restype=C.c_void_p
-          X11.XCloseDisplay.argtypes=[C.c_void_p];X11.XFlush.argtypes=[C.c_void_p]
-          X11.XFree.argtypes=[C.c_void_p]
-          X11.XQueryExtension.argtypes=[C.c_void_p,C.c_char_p,C.POINTER(C.c_int),C.POINTER(C.c_int),C.POINTER(C.c_int)];X11.XQueryExtension.restype=C.c_int
-          class R8(C.Structure):_fields_=[("first",C.c_ubyte),("last",C.c_ubyte)]
-          class R16(C.Structure):_fields_=[("first",C.c_ushort),("last",C.c_ushort)]
-          class Ext(C.Structure):_fields_=[("ext_major",R8),("ext_minor",R16)]
-          class Range(C.Structure):_fields_=[("core_requests",R8),("core_replies",R8),("ext_requests",Ext),("ext_replies",Ext),("delivered_events",R8),("device_events",R8),("errors",R8),("client_started",C.c_int),("client_died",C.c_int)]
-          class Data(C.Structure):_fields_=[("id_base",C.c_ulong),("server_time",C.c_ulong),("client_seq",C.c_ulong),("category",C.c_int),("client_swapped",C.c_int),("data",C.POINTER(C.c_ubyte)),("data_len",C.c_ulong)]
-          CALLBACK=C.CFUNCTYPE(None,C.c_void_p,C.POINTER(Data))
-          XT.XRecordAllocRange.restype=C.POINTER(Range)
-          XT.XRecordQueryVersion.argtypes=[C.c_void_p,C.POINTER(C.c_int),C.POINTER(C.c_int)];XT.XRecordQueryVersion.restype=C.c_int
-          XT.XRecordCreateContext.argtypes=[C.c_void_p,C.c_int,C.POINTER(C.c_ulong),C.c_int,C.POINTER(C.POINTER(Range)),C.c_int];XT.XRecordCreateContext.restype=C.c_ulong
-          XT.XRecordEnableContext.argtypes=[C.c_void_p,C.c_ulong,CALLBACK,C.c_void_p];XT.XRecordEnableContext.restype=C.c_int
-          XT.XRecordDisableContext.argtypes=[C.c_void_p,C.c_ulong];XT.XRecordDisableContext.restype=C.c_int
-          XT.XRecordFreeContext.argtypes=[C.c_void_p,C.c_ulong];XT.XRecordFreeContext.restype=C.c_int
-          XT.XRecordFreeData.argtypes=[C.POINTER(Data)]
-          XT.XTestFakeButtonEvent.argtypes=[C.c_void_p,C.c_uint,C.c_int,C.c_ulong];XT.XTestFakeButtonEvent.restype=C.c_int
-          XT.XTestFakeRelativeMotionEvent.argtypes=[C.c_void_p,C.c_int,C.c_int,C.c_ulong];XT.XTestFakeRelativeMotionEvent.restype=C.c_int
-          class Recorder:
-              def __init__(self):
-                  self.control=X11.XOpenDisplay(None);self.data=X11.XOpenDisplay(None);assert self.control and self.data
-                  major=C.c_int();minor=C.c_int();assert XT.XRecordQueryVersion(self.control,C.byref(major),C.byref(minor));self.version=(major.value,minor.value)
-                  opcode=C.c_int();event=C.c_int();error=C.c_int();assert X11.XQueryExtension(self.control,b"XInputExtension",C.byref(opcode),C.byref(event),C.byref(error));self.xi=opcode.value
-                  self.rows=collections.deque(maxlen=2048);self.ready=threading.Event();self.callback_error=[];self.return_code=None
-                  r1=XT.XRecordAllocRange();r2=XT.XRecordAllocRange();assert r1 and r2
-                  r1.contents.device_events=R8(4,5);r1.contents.delivered_events=R8(4,5)
-                  r2.contents.delivered_events=R8(35,35)
-                  ranges=(C.POINTER(Range)*2)(r1,r2);clients=(C.c_ulong*1)(3)
-                  self.ctx=XT.XRecordCreateContext(self.data,1,clients,1,ranges,2);assert self.ctx
-                  X11.XFree(r1);X11.XFree(r2)
-                  @CALLBACK
-                  def receive(_,data):
-                      try:
-                          d=data.contents
-                          if d.category==4:self.ready.set();return
-                          if d.category!=0 or not d.data or d.data_len<8:return
-                          # XRecord data_len is in four-byte units. Inspect only event
-                          # header fields; never retain raw bytes, keys, or text.
-                          q=C.string_at(d.data,min(64,d.data_len*4))
-                          et=q[0]&127;endian=("<" if sys.byteorder=="little" else ">")
-                          if d.client_swapped:endian=">" if endian=="<" else "<"
-                          u16=lambda i:struct.unpack_from(endian+"H",q,i)[0]
-                          u32=lambda i:struct.unpack_from(endian+"I",q,i)[0]
-                          if et in (4,5):detail=q[1];kind=et; stamp=u32(4);eventId=u32(12) if d.id_base else None
-                          elif et==35 and q[1]==self.xi and len(q)>=24:
-                              kind=u16(8)
-                              if kind not in (4,5,15,16):return
-                              detail=u32(16);stamp=u32(12);eventId=u32(24) if kind in (4,5) and len(q)>=28 else None
-                          else:return
-                          if detail not in (1,3):return
-                          self.rows.append({"recvEpochNs":time.time_ns(),"recvMonoNs":time.monotonic_ns(),"serverTime":d.server_time,"eventTime":stamp,"idBase":d.id_base,"category":d.category,"wireType":et,"kind":kind,"detail":detail,"eventId":eventId,"clientSeq":d.client_seq})
-                      except Exception as e:self.callback_error.append(str(e))
-                      finally:XT.XRecordFreeData(data)
-                  self.cb=receive
-                  def worker():self.return_code=XT.XRecordEnableContext(self.data,self.ctx,self.cb,None)
-                  self.thread=threading.Thread(target=worker,daemon=True);self.thread.start()
-                  assert self.ready.wait(5),("XRecord start unavailable",self.return_code)
-              def sample(self):return list(self.rows)
-              def close(self):
-                  XT.XRecordDisableContext(self.control,self.ctx);X11.XFlush(self.control);self.thread.join(5)
-                  assert not self.thread.is_alive() and self.return_code,("XRecord close unavailable",self.return_code)
-                  assert not self.callback_error,self.callback_error
-                  XT.XRecordFreeContext(self.control,self.ctx);X11.XCloseDisplay(self.data);X11.XCloseDisplay(self.control)
-          PY
-          cat > "$RUNNER_TEMP/r139-calibration.py" <<'PY'
-          import json,time
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "candidate own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "candidate own server failed TERM; kill isolated group and fail"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              timeout -k 5s 10s cat "$log" || true
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
           from playwright.sync_api import sync_playwright
-          from r139_record import Recorder,X11,XT
-          rec=Recorder()
-          d=X11.XOpenDisplay(None);assert d
-          try:
-              with sync_playwright() as pl:
-                  import os
-                  browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
-                  p=browser.new_page(viewport={"width":1024,"height":768})
-                  p.set_content("<button id='lock' style='margin:80px;width:240px;height:80px'>Calibrate isolated Xvfb</button><script>window.ev=[];document.querySelector('button').onclick=()=>document.body.requestPointerLock();for(const n of ['mousedown','mouseup','click'])window.addEventListener(n,e=>{window.ev.push({type:n,trusted:e.isTrusted,button:e.button,epoch:performance.timeOrigin+performance.now(),lock:!!document.pointerLockElement})},true)</script>")
-                  p.locator("#lock").click();p.wait_for_function("document.pointerLockElement!==null")
-                  p.evaluate("window.ev=[]");rec.rows.clear()
-                  begin=time.time_ns();assert XT.XTestFakeButtonEvent(d,1,1,0);X11.XFlush(d);down=time.time_ns()
-                  assert XT.XTestFakeButtonEvent(d,1,0,0);X11.XFlush(d);up=time.time_ns()
-                  # Only independent calibration waits for receipt, never in diagnostic.
-                  p.wait_for_function("window.ev.some(e=>e.type==='mouseup'&&e.trusted&&e.lock)")
-                  p.wait_for_timeout(150)
-                  events=p.evaluate("window.ev");xr=rec.sample()
-                  physical=[r for r in xr if r["idBase"]==0 and r["wireType"] in (4,5)]
-                  delivered=[r for r in xr if r["idBase"]!=0 and r["kind"] in (4,5)]
-                  assert [r["kind"] for r in physical][-2:]==[4,5],physical
-                  assert any(r["kind"]==4 for r in delivered) and any(r["kind"]==5 for r in delivered),delivered
-                  assert [x["type"] for x in events if x["trusted"] and x["lock"] and x["type"] in ("mousedown","mouseup")]==["mousedown","mouseup"],events
-                  assert all(r["detail"]==1 for r in physical+delivered)
-                  print("R139_CALIBRATION "+json.dumps({"recordVersion":rec.version,"xi":rec.xi,"beginEpochNs":begin,"downFlushEpochNs":down,"upFlushEpochNs":up,"device":physical,"delivered":delivered,"browser":events,"clockCaveat":"X server event timestamp distinct from host epoch receipt; browser timeOrigin+performance.now; callback arrival can lag"}),flush=True)
-                  browser.close()
-          finally:
-              X11.XCloseDisplay(d);rec.close()
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          python -m py_compile "$RUNNER_TEMP/r139_record.py" "$RUNNER_TEMP/r139-calibration.py"
-          timeout -k 5s 90s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r139-calibration.py"
+          cat > "$RUNNER_TEMP/r140-parent.py" <<'PY'
+          """R140 real own settled healing, fixed route and genuine purchase/attack controls."""
+          import argparse,json,math
+          from playwright.sync_api import sync_playwright,expect
+          SIZES=[(1368,912),(1024,768),(390,844)]
+          OWN="hero-verdant-1-1"
+          def close(a,b,tol=1e-7): assert abs(a-b)<=tol,(a,b)
+          def scenario(browser,url,w,h,smooth,purchased):
+              ctx=browser.new_context(viewport={"width":1368,"height":912},has_touch=True,device_scale_factor=2 if smooth else 1)
+              p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
+              try:
+                  p.goto(url,wait_until="networkidle",timeout=20000)
+                  if smooth:p.get_by_test_id("display-quality-menu").tap()
+                  p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap()
+                  p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");p.get_by_test_id("pause-toggle").tap()
+                  expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
+                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
+                  def tick(n):
+                      old=snap()["tick"];assert old<=n,(old,n)
+                      ev=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old)
+                      assert snap()["tick"]==n;return ev
+                  assert snap()["seed"]==20260728 and snap()["timeScale"]==.5 and not snap()["pointerLocked"]
+                  def shopopen():p.get_by_test_id("shop-toggle").tap();expect(p.get_by_test_id("shop-dialog")).to_be_visible()
+                  def shopclose():p.get_by_test_id("shop-dialog").get_by_role("button",name="关闭 B / Esc").tap();expect(p.get_by_test_id("shop-dialog")).to_have_count(0)
+                  def buy(id):
+                      el=p.get_by_test_id("buy-"+id);expect(el).to_be_enabled();el.tap()
+                  fullcontrol=None
+                  if not purchased:
+                      tick(30);shopopen();s=snap();assert s["player"]["health"]==s["player"]["stats"]["maxHealth"]==660
+                      buy("renewal_tonic");z=snap();assert z["player"]["health"]==660 and s["player"]["gold"]-z["player"]["gold"]==125 and z["player"]["inventory"]==[] and z["tick"]==30
+                      fullcontrol={"tick":30,"healthBefore":660,"healthAfter":660,"paid":125}
+                      shopclose()
+                  tick(1101)
+                  if purchased:
+                      shopopen();s=snap();assert s["player"]["gold"]==760 and s["player"]["stats"]["lifeSteal"]==0
+                      buy("blood_fang");z=snap();assert z["player"]["gold"]==0 and z["player"]["inventory"]==["blood_fang"] and z["tick"]==1101
+                      close(z["player"]["stats"]["lifeSteal"],.12);close(z["player"]["stats"]["attackDamage"]-s["player"]["stats"]["attackDamage"],12);shopclose()
+                  else:assert snap()["player"]["stats"]["lifeSteal"]==0 and snap()["player"]["inventory"]==[]
+                  mm=p.get_by_test_id("minimap");b=mm.bounding_box();assert b and (b["width"],b["height"])==(204,142)
+                  xy=(b["x"]+93,b["y"]+75);assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
+                  p.mouse.click(*xy,button="right");s=snap();assert s["order"]["type"]=="move";close(s["order"]["destination"]["x"],93/204*3200);close(s["order"]["destination"]["y"],75/142*2200)
+                  tick(1356)
+                  assert snap()["player"]["alive"] and snap()["player"]["health"]<snap()["player"]["stats"]["maxHealth"];close(snap()["player"]["health"],246.49972451790663)
+                  p.set_viewport_size({"width":w,"height":h});p.get_by_test_id("recenter-hero").tap();p.get_by_test_id("hold-position").tap();assert snap()["order"]=={"type":"hold"}
+                  cv=p.get_by_test_id("battle-canvas")
+                  assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  p.evaluate("""()=>{window.r140Text=[];const old=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(s,x,y,...a){if(this.canvas.dataset.testid==='battle-canvas'&&this.font.includes('800 16px')){window.r140Text.push({s:String(s),x,y,c:String(this.fillStyle)});if(window.r140Text.length>300)window.r140Text.shift()}return old.call(this,s,x,y,...a)}}""")
+                  pre=snap();events=tick(1357);post=snap()
+                  attacks=[e for e in events if e["type"]=="attack" and e["sourceId"]==OWN]
+                  damage=[e for e in events if e["type"]=="damage" and e["sourceId"]==OWN]
+                  received=[e for e in events if e["type"]=="damage" and e["targetId"]==OWN]
+                  heals=[e for e in events if e["type"]=="heal" and e["targetId"]==OWN]
+                  assert len(attacks)==len(damage)==1 and attacks[0]["targetId"]==damage[0]["targetId"]=="creep-ember-mid-ranged-70" and not received
+                  assert attacks[0]["tick"]==damage[0]["tick"]==1357 and post["player"]["alive"] and post["order"]==pre["order"]
+                  close(damage[0]["amount"],66 if purchased else 54)
+                  assert len(heals)==int(purchased)
+                  if purchased:close(heals[0]["amount"],7.92);assert heals[0]["tick"]==1357
+                  close(post["player"]["health"]-pre["player"]["health"],(7.92 if purchased else 0)+2/30)
+                  p.wait_for_function("v=>window.r140Text.some(t=>t.s===v&&t.c==='#ffe6a0')",arg=str(66 if purchased else 54),timeout=5000)
+                  texts=p.evaluate("window.r140Text")
+                  assert all(not t["s"].startswith("+") for t in texts)
+                  assert any(d["label"]==str(66 if purchased else 54) and d["direction"]=="outgoing" for d in post["damagePopups"])
+                  assert "回复" not in p.locator(".hero-status").inner_text() and all("回复" not in x for x in p.locator(".event-feed").all_inner_texts())
+                  expect(cv).to_be_visible();assert not errors,errors
+                  print("R140_RESULT "+json.dumps({"viewport":[w,h],"smooth":smooth,"purchase":purchased,"tick":1357,"preHealth":pre["player"]["health"],"postHealth":post["player"]["health"],"attack":attacks[0],"damage":damage[0],"heals":heals,"nativeRegen":2/30,"fullControl":fullcontrol,"nativeDamagePopup":[x for x in post["damagePopups"] if x["direction"]=="outgoing"],"renderedText":texts[-30:],"heroHud":p.locator(".hero-status").inner_text(),"eventFeed":p.locator(".event-feed").inner_text(),"noPositiveHealText":True},ensure_ascii=False),flush=True)
+              finally:ctx.close()
+          def main():
+              a=argparse.ArgumentParser();a.add_argument("--url",required=True);a.add_argument("--chromium",required=True);a.add_argument("--baseline",action="store_true");a.add_argument("--smooth",action="store_true");args=a.parse_args()
+              with sync_playwright() as pl:
+                  b=pl.chromium.launch(executable_path=args.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+                  try:
+                      for w,h in SIZES:
+                          for purchased in [True,False]:scenario(b,args.url,w,h,args.smooth,purchased)
+                  finally:b.close()
+          if __name__=="__main__":main()
+          PY
+          timeout 600s python -u "$RUNNER_TEMP/r140-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+  verify_smooth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact candidate (no workflow changes)
+        uses: actions/checkout@v4
+        with:
+          ref: '23483add131e7d4eb241b1f13dd25be63d6cf137'
+          persist-credentials: false
+          fetch-depth: 22
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
+          test "$(git rev-parse HEAD^{tree})" = '394f0115fe9d3b250683ce01448f17b6533f6afb'
+          test "$(git rev-parse HEAD^)" = '844cc98dcb15ba9f328c9f61c7b4ccfe51d5b2a1'
+          test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install exact dependency lock and standard browser
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          CHROMIUM="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          test -x "$CHROMIUM"
+          "$CHROMIUM" --version
+          echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
+      - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
+        run: |
+          command -v xvfb-run
+          xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
+          import os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=False,args=["--no-sandbox","--disable-dev-shm-usage"])
+              ctx=browser.new_context(viewport={"width":1368,"height":912})
+              a=ctx.new_page()
+              ctx.new_cdp_session(a).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.evaluate("window.realBlur=false; window.addEventListener('blur',()=>window.realBlur=true,{once:true})")
+              b=ctx.new_page()
+              ctx.new_cdp_session(b).send("Emulation.setFocusEmulationEnabled",{"enabled":False})
+              b.bring_to_front();b.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              a.wait_for_function("(window.realBlur || document.visibilityState==='hidden') && !document.hasFocus()",polling=100,timeout=4000)
+              print("actual headed focus control",a.evaluate("({blur:window.realBlur,visibility:document.visibilityState,focused:document.hasFocus()})"),flush=True)
+              a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
+              ctx.close();browser.close()
+          PY
+      - name: Build exact published parent
+        run: npm run build
+      - name: Original both-viewport browser regression and targeted actual cues
+        id: candidate_browser
+        continue-on-error: false
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/r49-candidate-server.log"
+          port=3165
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "candidate own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "candidate own server failed TERM; kill isolated group and fail"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              timeout -k 5s 10s cat "$log" || true
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; timeout -k 5s 10s cat "$log"; exit 1
+            fi
+            if test "$status" -ne 0; then timeout -k 5s 10s cat "$log" || true; fi
+            echo "candidate own server cleanup done"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          cat > "$RUNNER_TEMP/r140-parent.py" <<'PY'
+          """R140 real own settled healing, fixed route and genuine purchase/attack controls."""
+          import argparse,json,math
+          from playwright.sync_api import sync_playwright,expect
+          SIZES=[(1368,912),(1024,768),(390,844)]
+          OWN="hero-verdant-1-1"
+          def close(a,b,tol=1e-7): assert abs(a-b)<=tol,(a,b)
+          def scenario(browser,url,w,h,smooth,purchased):
+              ctx=browser.new_context(viewport={"width":1368,"height":912},has_touch=True,device_scale_factor=2 if smooth else 1)
+              p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
+              try:
+                  p.goto(url,wait_until="networkidle",timeout=20000)
+                  if smooth:p.get_by_test_id("display-quality-menu").tap()
+                  p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap()
+                  p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player");p.get_by_test_id("pause-toggle").tap()
+                  expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
+                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
+                  def tick(n):
+                      old=snap()["tick"];assert old<=n,(old,n)
+                      ev=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old)
+                      assert snap()["tick"]==n;return ev
+                  assert snap()["seed"]==20260728 and snap()["timeScale"]==.5 and not snap()["pointerLocked"]
+                  def shopopen():p.get_by_test_id("shop-toggle").tap();expect(p.get_by_test_id("shop-dialog")).to_be_visible()
+                  def shopclose():p.get_by_test_id("shop-dialog").get_by_role("button",name="关闭 B / Esc").tap();expect(p.get_by_test_id("shop-dialog")).to_have_count(0)
+                  def buy(id):
+                      el=p.get_by_test_id("buy-"+id);expect(el).to_be_enabled();el.tap()
+                  fullcontrol=None
+                  if not purchased:
+                      tick(30);shopopen();s=snap();assert s["player"]["health"]==s["player"]["stats"]["maxHealth"]==660
+                      buy("renewal_tonic");z=snap();assert z["player"]["health"]==660 and s["player"]["gold"]-z["player"]["gold"]==125 and z["player"]["inventory"]==[] and z["tick"]==30
+                      fullcontrol={"tick":30,"healthBefore":660,"healthAfter":660,"paid":125}
+                      shopclose()
+                  tick(1101)
+                  if purchased:
+                      shopopen();s=snap();assert s["player"]["gold"]==760 and s["player"]["stats"]["lifeSteal"]==0
+                      buy("blood_fang");z=snap();assert z["player"]["gold"]==0 and z["player"]["inventory"]==["blood_fang"] and z["tick"]==1101
+                      close(z["player"]["stats"]["lifeSteal"],.12);close(z["player"]["stats"]["attackDamage"]-s["player"]["stats"]["attackDamage"],12);shopclose()
+                  else:assert snap()["player"]["stats"]["lifeSteal"]==0 and snap()["player"]["inventory"]==[]
+                  mm=p.get_by_test_id("minimap");b=mm.bounding_box();assert b and (b["width"],b["height"])==(204,142)
+                  xy=(b["x"]+93,b["y"]+75);assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
+                  p.mouse.click(*xy,button="right");s=snap();assert s["order"]["type"]=="move";close(s["order"]["destination"]["x"],93/204*3200);close(s["order"]["destination"]["y"],75/142*2200)
+                  tick(1356)
+                  assert snap()["player"]["alive"] and snap()["player"]["health"]<snap()["player"]["stats"]["maxHealth"];close(snap()["player"]["health"],246.49972451790663)
+                  p.set_viewport_size({"width":w,"height":h});p.get_by_test_id("recenter-hero").tap();p.get_by_test_id("hold-position").tap();assert snap()["order"]=={"type":"hold"}
+                  cv=p.get_by_test_id("battle-canvas")
+                  assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  p.evaluate("""()=>{window.r140Text=[];const old=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(s,x,y,...a){if(this.canvas.dataset.testid==='battle-canvas'&&this.font.includes('800 16px')){window.r140Text.push({s:String(s),x,y,c:String(this.fillStyle)});if(window.r140Text.length>300)window.r140Text.shift()}return old.call(this,s,x,y,...a)}}""")
+                  pre=snap();events=tick(1357);post=snap()
+                  attacks=[e for e in events if e["type"]=="attack" and e["sourceId"]==OWN]
+                  damage=[e for e in events if e["type"]=="damage" and e["sourceId"]==OWN]
+                  received=[e for e in events if e["type"]=="damage" and e["targetId"]==OWN]
+                  heals=[e for e in events if e["type"]=="heal" and e["targetId"]==OWN]
+                  assert len(attacks)==len(damage)==1 and attacks[0]["targetId"]==damage[0]["targetId"]=="creep-ember-mid-ranged-70" and not received
+                  assert attacks[0]["tick"]==damage[0]["tick"]==1357 and post["player"]["alive"] and post["order"]==pre["order"]
+                  close(damage[0]["amount"],66 if purchased else 54)
+                  assert len(heals)==int(purchased)
+                  if purchased:close(heals[0]["amount"],7.92);assert heals[0]["tick"]==1357
+                  close(post["player"]["health"]-pre["player"]["health"],(7.92 if purchased else 0)+2/30)
+                  p.wait_for_function("v=>window.r140Text.some(t=>t.s===v&&t.c==='#ffe6a0')",arg=str(66 if purchased else 54),timeout=5000)
+                  texts=p.evaluate("window.r140Text")
+                  assert all(not t["s"].startswith("+") for t in texts)
+                  assert any(d["label"]==str(66 if purchased else 54) and d["direction"]=="outgoing" for d in post["damagePopups"])
+                  assert "回复" not in p.locator(".hero-status").inner_text() and all("回复" not in x for x in p.locator(".event-feed").all_inner_texts())
+                  expect(cv).to_be_visible();assert not errors,errors
+                  print("R140_RESULT "+json.dumps({"viewport":[w,h],"smooth":smooth,"purchase":purchased,"tick":1357,"preHealth":pre["player"]["health"],"postHealth":post["player"]["health"],"attack":attacks[0],"damage":damage[0],"heals":heals,"nativeRegen":2/30,"fullControl":fullcontrol,"nativeDamagePopup":[x for x in post["damagePopups"] if x["direction"]=="outgoing"],"renderedText":texts[-30:],"heroHud":p.locator(".hero-status").inner_text(),"eventFeed":p.locator(".event-feed").inner_text(),"noPositiveHealText":True},ensure_ascii=False),flush=True)
+              finally:ctx.close()
+          def main():
+              a=argparse.ArgumentParser();a.add_argument("--url",required=True);a.add_argument("--chromium",required=True);a.add_argument("--baseline",action="store_true");a.add_argument("--smooth",action="store_true");args=a.parse_args()
+              with sync_playwright() as pl:
+                  b=pl.chromium.launch(executable_path=args.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+                  try:
+                      for w,h in SIZES:
+                          for purchased in [True,False]:scenario(b,args.url,w,h,args.smooth,purchased)
+                  finally:b.close()
+          if __name__=="__main__":main()
+          PY
+          timeout 600s python -u "$RUNNER_TEMP/r140-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
