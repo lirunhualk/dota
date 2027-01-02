@@ -291,6 +291,7 @@ interface TargetInspection {
   ability?:PlayerInspectionSelection["ability"];
   observedAction?:ObservedHeroAction|null;
   visibleTowerLock?:{id:string;name:string};
+  towerRangeMargin?:number;
   visibleEffects?:PlayerEffectSummary[];
   automaticAttack?:AutomaticAttackContext|null;
 }
@@ -328,6 +329,7 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null,act
     ?state.heroes.find(h=>h.id===target.targetId&&h.id!==state.playerHeroId&&h.alive&&h.team!==target.team&&visible(h.position)):undefined;
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
     ...(visibleTowerLock?{visibleTowerLock:{id:visibleTowerLock.id,name:visibleTowerLock.name}}:{}),
+    ...(towerThreat&&source==="hover"&&aim===null&&visible(target.position)?{towerRangeMargin:towerThreat.centerRange-towerThreat.centerDistance}:{}),
     ...(visibleEffects.length?{visibleEffects}:{}),
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
     source,ability,preview,towerThreat,
@@ -387,6 +389,7 @@ function TargetInspectionPanel({info,paused,lockedAttack,showAutomatic}:{info:Ta
     </div>}
     {info.towerThreat&&<div className={"inspection-tower-threat"+(info.towerThreat.playerLocked?" locked":"")} data-testid="tower-inspection-threat">
       {towerThreatText(info.towerThreat)} · 塔冷却 {info.towerThreat.cooldown.toFixed(1)} 秒
+      {info.towerRangeMargin!==undefined&&<> · <span data-testid="tower-range-margin" title="当前自身与这一座敌塔的射程边缘几何距离，不保证安全或命中">{info.towerRangeMargin>=0?"射程内·距边缘约 ":"距射程边缘约 "}{Math.ceil(Math.abs(info.towerRangeMargin))}</span></>}
     </div>}
     {info.visibleTowerLock&&<div className="inspection-observed-action" data-testid="inspected-enemy-tower-lock"
       data-target-id={info.visibleTowerLock.id}>当前可见锁定：{info.visibleTowerLock.name}</div>}
