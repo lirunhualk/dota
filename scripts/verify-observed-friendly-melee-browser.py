@@ -74,16 +74,25 @@ def scenario(b,url,w,h,smooth,baseline,treatment):
             camera(890,525);inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(False)
             assert snap()["tick"]==525 and snap()["player"]==before["player"]
         else:
-            for n in (531,537,543,549,555,561):
+            # Same fixed native source casts W at530 and E at536. The
+            # observed melee must disappear on that real newer action,
+            # not be shown as if no intervening action had happened.
+            for n in (529,530,536,543,549,555,561):
                 ev=tick(n);assert not any(a["type"]=="attack" and a["sourceId"]==SOURCE for a in ev)
                 screen(hero(SOURCE)["position"]);screen(hero(TARGET)["position"])
-            inspect(SOURCE,True);check(True)
+                if n==529:
+                    inspect(SOURCE,True);check(True)
+                elif n in (530,536):
+                    expected="W" if n==530 else "E"
+                    assert any(a["type"]=="cast" and a["tick"]==n and a["heroId"]==SOURCE and a["slot"]==expected for a in ev)
+                    inspect(SOURCE,True);check(False)
+            inspect(SOURCE,True);check(False)
             ev=tick(562);assert not any(a["type"]=="attack" and a["sourceId"]==SOURCE for a in ev)
             a=inspect(SOURCE,True);q=hero(TARGET);screen(q["position"])
             for stateHero,z in [(a,FIX["expire"]["source"]),(q,FIX["expire"]["target"])]:assert abs(stateHero["position"]["x"]-z["position"]["x"])<1e-7 and abs(stateHero["position"]["y"]-z["position"]["y"])<1e-7 and abs(stateHero["health"]-z["health"])<1e-7
             check(False)
         assert snap()["order"]=={"type":"idle"} and snap()["timeScale"]==.5 and not errors,errors
-        return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"treatment":treatment,"source":SOURCE,"target":TARGET,"actualAttackTick":525,"actualDamage":d["amount"],"actualSourceHP":source["health"],"actualTargetHP":target["health"],"actualTracer":matches[-1],"visibleCue":not baseline,"cueGeometry":geom,"pauseRetains":True,"expiryOrPanClears":True,"oldEnemyCue":True,"nativePlayerOrderUnchanged":True,"pageErrors":errors}
+        return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"treatment":treatment,"source":SOURCE,"target":TARGET,"actualAttackTick":525,"actualDamage":d["amount"],"actualSourceHP":source["health"],"actualTargetHP":target["health"],"actualTracer":matches[-1],"visibleCue":not baseline,"cueGeometry":geom,"pauseRetains":True,"newActionOrPanClears":True,"supersededBeforeExpiry":treatment!="pan","oldEnemyCue":True,"nativePlayerOrderUnchanged":True,"pageErrors":errors}
     finally:ctx.close()
 def main():
     ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--baseline",action="store_true");ap.add_argument("--smooth",action="store_true");args=ap.parse_args()
@@ -91,6 +100,6 @@ def main():
         b=pl.chromium.launch(executable_path=args.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
         try:
             for w,h in SIZES:
-                for t in ("expiry","pan"):print("R129_RESULT "+json.dumps(scenario(b,args.url,w,h,args.smooth,args.baseline,t),ensure_ascii=False),flush=True)
+                for t in ("supersede","pan"):print("R129_RESULT "+json.dumps(scenario(b,args.url,w,h,args.smooth,args.baseline,t),ensure_ascii=False),flush=True)
         finally:b.close()
 if __name__=="__main__":main()

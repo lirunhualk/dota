@@ -1,4 +1,4 @@
-name: R129 current visible ally settled melee candidate
+name: R129 current visible ally melee same-fixture new-action supersession
 on:
   push:
     branches:
@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '26aec5d1aead3f70bf39e3ab23ebe05affd53c1a'
+          ref: '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '26aec5d1aead3f70bf39e3ab23ebe05affd53c1a'
-          test "$(git rev-parse HEAD^{tree})" = '69a23ed44973bdff519a1e771a26fbda3ead07a8'
+          test "$(git rev-parse HEAD)" = '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
+          test "$(git rev-parse HEAD^{tree})" = '8fc2785d3afed2f79d48386b19da468d129fef3f'
           test "$(git rev-parse HEAD^)" = '820d6546af38c7596a3a709951ce5af30fb9d074'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -157,13 +157,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '26aec5d1aead3f70bf39e3ab23ebe05affd53c1a'
+          ref: '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '26aec5d1aead3f70bf39e3ab23ebe05affd53c1a'
-          test "$(git rev-parse HEAD^{tree})" = '69a23ed44973bdff519a1e771a26fbda3ead07a8'
+          test "$(git rev-parse HEAD)" = '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
+          test "$(git rev-parse HEAD^{tree})" = '8fc2785d3afed2f79d48386b19da468d129fef3f'
           test "$(git rev-parse HEAD^)" = '820d6546af38c7596a3a709951ce5af30fb9d074'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
