@@ -2552,14 +2552,9 @@ export function MobaGame() {
                 <div><h2 id="scoreboard-title">对局战绩</h2><p>{paused?"游戏已暂停":"比赛仍在继续"} · 实时状态 · T / Esc 返回战场</p></div>
                 <button type="button" className="secondary-button" data-testid="scoreboard-close" onClick={(event)=>{restoreFocusAfterPointerClose(event);setScoreboardOpen(false);}}>返回 T / Esc</button>
               </div>
-              {buildScoreboard(state).map(team=>{
-                const core=team.team==="verdant"?verdantCore:emberCore;
-                return <section key={team.team} className={`scoreboard-team ${team.team}`} data-testid={`scoreboard-${team.team}`}>
-                  <h3>{team.name} · 击杀 {team.kills} · 存活 {team.alive}/{team.rows.length} · 防御塔 {team.towers}/6
-                    {core&&<span data-testid={`scoreboard-core-${team.team}`} style={{display:"inline-block",whiteSpace:"nowrap",marginInlineStart:8}}>
-                      核心生命 {Math.ceil(core.health)} / {Math.round(core.maxHealth)}
-                    </span>}
-                  </h3>
+              {buildScoreboard(state).map(team=>(
+                <section key={team.team} className={`scoreboard-team ${team.team}`} data-testid={`scoreboard-${team.team}`}>
+                  <h3>{team.name} · 击杀 {team.kills} · 存活 {team.alive}/{team.rows.length} · 防御塔 {team.towers}/6</h3>
                   <table><thead><tr><th>英雄 / 职业</th><th>分路</th><th>等级</th><th>K/D/A</th><th>补刀</th><th>状态</th></tr></thead>
                     <tbody>{team.rows.map(row=><tr key={row.id} className={(row.isPlayer?" own-row ":"")+(row.alive?"":"dead-row")} data-hero-id={row.id} data-testid="scoreboard-row">
                       <td>{row.name} · {row.className}{row.isPlayer?"（你）":""}</td><td>{({top:"上",mid:"中",bottom:"下"})[row.lane]}</td>
@@ -2567,8 +2562,8 @@ export function MobaGame() {
                       <td className={row.alive?"scoreboard-alive":"scoreboard-dead"}>{row.alive?`存活 ${row.healthPercent}%`:`复活 ${row.respawnSeconds}s`}</td>
                     </tr>)}</tbody>
                   </table>
-                </section>;
-              })}
+                </section>
+              ))}
             </section>
           </div>
         )}
