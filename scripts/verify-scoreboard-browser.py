@@ -47,7 +47,10 @@ def run(browser,url,size,artifacts):
         page.keyboard.press("Escape");expect(dialog).to_have_count(0);page.wait_for_function("document.pointerLockElement===null")
         page.get_by_test_id("scoreboard-toggle").click();expect(dialog).to_be_visible()
         expect(page.get_by_test_id("scoreboard-close")).to_be_focused()
+        page.keyboard.press("Tab");expect(page.get_by_test_id("scoreboard-match-pause")).to_be_focused()
         page.keyboard.press("Tab");expect(page.get_by_test_id("scoreboard-close")).to_be_focused()
+        page.keyboard.press("Shift+Tab");expect(page.get_by_test_id("scoreboard-match-pause")).to_be_focused()
+        page.keyboard.press("Shift+Tab");expect(page.get_by_test_id("scoreboard-close")).to_be_focused()
         dead=None
         for _ in range(60):
             page.evaluate("window.__TRILANE_TEST__.advanceSeconds(5)")
