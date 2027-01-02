@@ -211,12 +211,21 @@ const ABILITY_GLYPHS: Record<AbilitySlot, string> = {
 function HeroAbilityGuide({heroClass,location,state}:{heroClass:HeroClass;location:"menu"|"help";state?:GameState}){
   const [expanded,setExpanded]=useState(false);
   const hero=HERO_CLASSES[heroClass],panelId=`ability-guide-${location}`;
+  const ordinaryStats=state?getPlayer(state)?.stats:hero.baseStats;
   return <section className="hero-ability-guide" aria-label={`${hero.name}技能说明`}>
     <button type="button" className="secondary-button ability-guide-toggle" data-testid={`ability-guide-toggle-${location}`}
       aria-expanded={expanded} aria-controls={panelId} onClick={()=>setExpanded(value=>!value)}>
       {expanded?"收起":"查看"}{hero.name}技能说明 Q/W/E/R
     </button>
     {expanded&&<div className="ability-guide-panel" id={panelId} data-testid={panelId}>
+      {ordinaryStats&&<article className="ability-guide-row" style={{gridColumn:"1 / -1"}} data-testid="ordinary-attack-profile"
+        data-attack-range={ordinaryStats.attackRange} data-attack-interval={ordinaryStats.attackInterval}
+        data-profile-source={state?"current":"initial"}>
+        <strong>普通攻击 · {state?"当前基础属性（含装备）":"初始基础属性"}</strong>
+        <p>普攻射程 {ordinaryStats.attackRange} · 基础攻击间隔 {ordinaryStats.attackInterval.toFixed(2)} 游戏秒</p>
+        <small>射程按双方边缘计算；不含临时效果，不是当前剩余冷却或命中保证。</small>
+      </article>}
+
       {(["Q","W","E","R"] as const).map(slot=>{
         const ability=hero.abilities[slot],live=state?previewPlayerAbilityReadiness(state,slot):null;
         const targeting=ability.targetMode==="self"?"自身":ability.targetMode==="unit"?"敌方单位":"地面";
