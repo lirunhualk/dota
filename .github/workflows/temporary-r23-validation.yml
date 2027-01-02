@@ -1,4 +1,4 @@
-name: R136 actual first settled visible allied ranger arrow parent audit
+name: R137 actual Help modal pending aim parent audit
 on:
   push:
     branches:
@@ -149,107 +149,141 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r136-parent.py" <<'PY'
-          """Actual first eligible positive settled allied ranger arrow, no hidden cue."""
-          import argparse,json,math
+          cat > "$RUNNER_TEMP/r137-parent.py" <<'PY'
+          """Actual Help modal leaves pending commands armed unlike shop and scoreboard."""
+          import argparse,ctypes,json,math
           from playwright.sync_api import sync_playwright,expect
-          FIX=json.loads("{\"seed\":20260728,\"first\":{\"tick\":1299,\"event\":{\"at\":43.300000000000104,\"tick\":1299,\"type\":\"attack\",\"sourceId\":\"hero-verdant-3-3\",\"targetId\":\"hero-ember-1-6\",\"sourcePosition\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"targetPosition\":{\"x\":1269.4321894115055,\"y\":454.32664925945346},\"sourceTeam\":\"verdant\",\"attackStyle\":\"arrow\"},\"damage\":{\"at\":43.300000000000104,\"tick\":1299,\"type\":\"damage\",\"sourceId\":\"hero-verdant-3-3\",\"targetId\":\"hero-ember-1-6\",\"amount\":33.75,\"damageType\":\"physical\",\"targetPosition\":{\"x\":1269.4321894115055,\"y\":454.32664925945346},\"targetRadius\":25},\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"health\":551.6906666666763,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1264.87454733544,\"y\":459.41804819794976},\"health\":434.2916666666913,\"radius\":25},\"camera\":{\"x\":1169.7532335158432,\"y\":427.0123189577332},\"previous\":[],\"excluded\":52,\"player\":{\"id\":\"hero-verdant-1-1\",\"name\":\"青岚\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":415,\"y\":1845},\"health\":660,\"radius\":25}},\"excluded\":52,\"later\":[{\"tick\":1303,\"events\":[{\"at\":43.43333333333343,\"tick\":1303,\"type\":\"cast\",\"heroId\":\"hero-verdant-3-3\",\"slot\":\"Q\",\"abilityName\":\"贯风箭\",\"position\":{\"x\":1251.4596651027628,\"y\":474.91879669557835},\"sourcePosition\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"sourceTeam\":\"verdant\",\"heroClass\":\"ranger\"}],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"health\":551.9573333333432,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1247.0665922043668,\"y\":480.1528539128644},\"health\":362.68333333335795,\"radius\":25}},{\"tick\":1318,\"events\":[{\"at\":43.9333333333334,\"tick\":1318,\"type\":\"attack\",\"sourceId\":\"hero-verdant-3-3\",\"targetId\":\"hero-ember-1-6\",\"sourcePosition\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"targetPosition\":{\"x\":1188.5470410056355,\"y\":555.813464592842},\"sourceTeam\":\"verdant\",\"attackStyle\":\"arrow\"}],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"health\":552.957333333344,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1184.5232345843617,\"y\":561.3364552979365},\"health\":329.9333333333579,\"radius\":25}},{\"tick\":1335,\"events\":[],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"health\":554.0906666666782,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1117.8060076061192,\"y\":656.4292560467826},\"health\":331.06666666669116,\"radius\":25}},{\"tick\":1336,\"events\":[],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"health\":554.1573333333449,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1113.9489574469858,\"y\":662.0699659767803},\"health\":331.1333333333578,\"radius\":25}}]}")
-          SOURCE=FIX["first"]["source"]["id"];TARGET=FIX["first"]["target"]["id"]
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          INIT="""()=>{const proto=CanvasRenderingContext2D.prototype,paths=new WeakMap();window.r136Lines=[];
-          const begin=proto.beginPath,move=proto.moveTo,line=proto.lineTo,stroke=proto.stroke;
-          const on=c=>c.canvas?.dataset?.testid==='battle-canvas';
-          proto.beginPath=function(){const r=begin.call(this);if(on(this))paths.set(this,[]);return r;};
-          proto.moveTo=function(x,y){const r=move.call(this,x,y);if(on(this))paths.get(this)?.push(['M',x,y]);return r;};
-          proto.lineTo=function(x,y){const r=line.call(this,x,y);if(on(this))paths.get(this)?.push(['L',x,y]);return r;};
-          proto.stroke=function(...args){const r=stroke.apply(this,args);if(on(this)&&this.strokeStyle==='#69e5a7'&&this.lineWidth===2&&this.globalAlpha>0){const d=paths.get(this);if(d?.length===2&&d[0][0]==='M'&&d[1][0]==='L'){window.r136Lines.push({path:d.slice(),color:this.strokeStyle,width:this.lineWidth,alpha:this.globalAlpha});if(window.r136Lines.length>400)window.r136Lines.splice(0,200);}}return r;};}"""
-          def scenario(b,url,w,h,smooth,baseline,treatment):
-              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2 if smooth else 1);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)));p.add_init_script("("+INIT+")()")
+          class NativeMouse:
+              def __init__(self):
+                  self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
+                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
+                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
+                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
+                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
+                  self.d=self.x11.XOpenDisplay(None);assert self.d
+              def move(self,x,y):
+                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
+              def press(self):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,1,0);self.x11.XFlush(self.d)
+              def release(self):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,0,0);self.x11.XFlush(self.d)
+              def close(self):
+                  self.release();self.x11.XCloseDisplay(self.d)
+          def scenario(browser,mouse,url,w,h,smooth,baseline,mode):
+              locked=mode=="locked";touch=mode=="touch"
+              ctx=browser.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1,has_touch=not locked);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
+              def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
               try:
                   p.goto(url,wait_until="networkidle",timeout=20000)
                   if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续");assert p.evaluate("document.pointerLockElement===null")
-                  canvas=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");panel=p.get_by_test_id("friendly-hero-inspection");enemy=p.get_by_test_id("target-inspection");old=p.get_by_test_id("observed-enemy-action");cue=p.get_by_test_id("observed-friendly-action")
-                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-                  assert snap()["seed"]==FIX["seed"] and snap()["timeScale"]==.5
-                  assert canvas.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
-                  def tick(n):
-                      old=snap()["tick"];assert old<=n
-                      ev=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;p.wait_for_timeout(150);return ev
-                  def camera(x,y):
-                      box=mm.bounding_box();pt=(box["x"]+math.floor(x/3200*box["width"]+.5),box["y"]+math.floor(y/2200*box["height"]+.5));assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pt)
-                      p.mouse.click(*pt);p.wait_for_timeout(160)
-                  def screen(position,visible=True):
-                      c=snap()["camera"];r=canvas.bounding_box();pt=(r["x"]+r["width"]/2+position["x"]-c["x"],r["y"]+r["height"]/2+position["y"]-c["y"])
-                      if visible:assert 0<=pt[0]<w and 0<=pt[1]<h and canvas.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pt),(pt,c,position)
-                      return pt
-                  def hero(id):
-                      q=next(h for h in snap()["aiTactics"] if h["id"]==id);assert q["alive"];return q
-                  def inspect(id,ally):
-                      q=hero(id);pt=screen(q["position"]);p.mouse.move(pt[0]-2,pt[1]);p.mouse.move(*pt);expect(panel if ally else enemy).to_have_attribute("data-hero-id" if ally else "data-target-id",id);return q
-                  def settlement(ev,source,target):
-                      for i,e in enumerate(ev):
-                          if e["type"]=="attack" and e["sourceId"]==source and e["targetId"]==target:
-                              d=ev[i+1];assert d["type"]=="damage" and d["tick"]==e["tick"] and d["sourceId"]==source and d["targetId"]==target and d["damageType"]=="physical" and d["amount"]>0,(e,d)
-                              return e,d
-                      raise AssertionError((source,target,ev))
-                  def eqevent(real,expected):
-                      assert real.keys()==expected.keys(),(real,expected)
-                      for k,v in expected.items():
-                          if isinstance(v,dict):assert all(abs(real[k][a]-z)<1e-7 for a,z in v.items()),(real,expected)
-                          elif isinstance(v,float):assert abs(real[k]-v)<1e-7,(real,expected)
-                          else:assert real[k]==v,(real,expected)
-                  def check(show):
-                      if baseline or not show:expect(cue).to_have_count(0);return None
-                      expect(cue).to_have_attribute("data-action-source",SOURCE);expect(cue).to_have_attribute("data-action-target",TARGET);expect(cue).to_have_attribute("data-action-kind","attack");expect(cue).to_have_text("最近普攻 → 赤烬")
-                      r=cue.bounding_box();assert 0<=r["x"] and 0<=r["y"] and r["x"]+r["width"]<=w+1 and r["y"]+r["height"]<=h+1
-                      assert cue.evaluate("e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1&&getComputedStyle(e).pointerEvents==='none'")
-                      for k in ["ability-Q","ability-W","ability-E","ability-R","move-target-toggle","attack-move-toggle","hold-position","stop-command","shop-toggle","recenter-hero"]:
-                          el=p.get_by_test_id(k);z=el.bounding_box();assert z;assert el.evaluate("e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}")
-                          assert not(min(r["x"]+r["width"],z["x"]+z["width"])-max(r["x"],z["x"])>1 and min(r["y"]+r["height"],z["y"]+z["height"])-max(r["y"],z["y"])>1),(r,z)
-                      return r
-                  # Existing exact enemy and melee observations remain independent.
-                  camera(2265,1785);tick(485);inspect("hero-ember-4-9",False);expect(old).to_have_count(0)
-                  e,d=settlement(tick(486),"hero-ember-4-9","hero-verdant-4-4");screen(e["sourcePosition"]);screen(e["targetPosition"]);inspect(e["sourceId"],False);expect(old).to_have_text("最近普攻 → 灵杉")
-                  camera(890,525);tick(524);inspect("hero-verdant-2-2",True);expect(cue).to_have_count(0)
-                  e,d=settlement(tick(525),"hero-verdant-2-2","hero-ember-1-6");assert e["attackStyle"]=="melee" and d["amount"]==36.25;inspect(e["sourceId"],True);expect(cue).to_have_text("最近普攻 → 赤烬")
-                  # Exact first eligible arrow from frozen native audit, not another seed.
-                  m=FIX["first"]["camera"];camera(245,1970);tick(1298);camera(m["x"],m["y"]);inspect(SOURCE,True);expect(cue).to_have_count(0)
-                  p.evaluate("window.r136Lines=[]");ev=tick(1299);e,d=settlement(ev,SOURCE,TARGET);eqevent(e,FIX["first"]["event"]);eqevent(d,FIX["first"]["damage"]);assert d["amount"]==33.75
-                  source=inspect(SOURCE,True);target=hero(TARGET);screen(target["position"]);frm=screen(e["sourcePosition"]);to=screen(e["targetPosition"])
-                  for q,k in ((source,"source"),(target,"target")):assert abs(q["health"]-FIX["first"][k]["health"])<1e-7,(q,FIX["first"][k])
-                  v=[x for x in snap()["visuals"] if x["kind"]=="arrow" and x["from"]==e["sourcePosition"] and x["to"]==e["targetPosition"]]
-                  assert v and v[-1]["settledHead"]==e["targetPosition"] and v[-1]["duration"]==.32
-                  lines=[x for x in p.evaluate("window.r136Lines") if all(abs(x["path"][i][j+1]-z[j])<.02 for i,z in enumerate((frm,to)) for j in (0,1))]
-                  assert lines,(frm,to)
-                  geom=check(True);before=snap();p.wait_for_timeout(1200);assert snap()["tick"]==1299 and snap()["player"]==before["player"];check(True)
-                  if treatment=="pan":
-                      camera(245,1970)
-                      for q in (source,target):
-                          x,y=screen(q["position"],False);assert x<0 or x>=w or y<0 or y>=h
-                      expect(cue).to_have_count(0);camera(m["x"],m["y"]);inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(False)
-                  else:
-                      tick(1302);inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(True)
-                      events=tick(1303);assert any(a["type"]=="cast" and a["tick"]==1303 and a["heroId"]==SOURCE and a["slot"]=="Q" for a in events)
-                      inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(False)
-                      events=tick(1318);a,h=settlement(events,SOURCE,TARGET);assert a["tick"]==1318 and a["attackStyle"]=="arrow" and h["amount"]>0;inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(True)
-                  assert snap()["order"]=={"type":"idle"}
-                  if treatment=="pan":assert snap()["player"]==before["player"] and snap()["tick"]==1299
-                  assert snap()["timeScale"]==.5 and not errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"treatment":treatment,"actualArrowTick":1299,"source":SOURCE,"target":TARGET,"actualDamage":d["amount"],"sourceHP":source["health"],"targetHP":target["health"],"actualTracer":lines[-1],"visibleCue":not baseline,"cueGeometry":geom,"existingMeleeAndEnemy":True,"newCastOrPanClears":True,"newArrowAfterCast":treatment=="supersede","nativeOrderUnchanged":True,"pageErrors":errors}
+                  hero=p.get_by_test_id("hero-ranger");start=p.get_by_test_id("start-game")
+                  if locked:hero.click();start.click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot()?.pointerLocked")
+                  else:hero.tap();start.tap();p.wait_for_function("document.pointerLockElement===null && window.__TRILANE_TEST__.snapshot()?.player")
+                  cv=p.get_by_test_id("battle-canvas");pause=p.get_by_test_id("pause-toggle");helpbutton=p.get_by_role("button",name="打开操作说明");helpdialog=p.get_by_role("dialog",name="战场操作");banner=p.get_by_test_id("targeting-status")
+                  if locked:p.keyboard.press("p")
+                  else:pause.tap()
+                  expect(pause).to_contain_text("继续");assert snap()["timeScale"]==.5
+                  assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  def aim_point(x,y,loc):
+                      if locked:
+                          for _ in range(16):
+                              cur=snap()["cursor"];assert cur
+                              dx=x-cur["x"];dy=y-cur["y"]
+                              if abs(dx)<=3 and abs(dy)<=3:break
+                              mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
+                          cur=snap()["cursor"];assert abs(cur["x"]-x)<=4 and abs(cur["y"]-y)<=4,(cur,x,y);x,y=cur["x"],cur["y"]
+                      elif not touch:
+                          p.mouse.move(x-3,y);p.mouse.move(x,y)
+                      assert loc.evaluate("(e,p)=>{const h=document.elementFromPoint(...p);return e===h||e.contains(h)}",[x,y]),(x,y,loc)
+                      return (x,y)
+                  def press_point(x,y,loc):
+                      x,y=aim_point(x,y,loc)
+                      if locked:mouse.press();p.wait_for_timeout(70);mouse.release()
+                      elif touch:p.touchscreen.tap(x,y)
+                      else:p.mouse.click(x,y)
+                      p.wait_for_timeout(120);return (x,y)
+                  def click(loc):
+                      r=loc.bounding_box();assert r;return press_point(r["x"]+r["width"]/2,r["y"]+r["height"]/2,loc)
+                  def check_unchanged(before,camera=True):
+                      after=snap();assert all(before[k]==after[k] for k in ("player","order","tick","timeScale")),(before["order"],after["order"],before["player"],after["player"])
+                      if camera:assert math.hypot(after["camera"]["x"]-before["camera"]["x"],after["camera"]["y"]-before["camera"]["y"])<2
+                      assert after["pointerLocked"]==locked and p.evaluate("!!document.pointerLockElement")==locked
+                  def world_point():
+                      s=snap();r=cv.bounding_box();x=s["player"]["position"]["x"]+120;y=s["player"]["position"]["y"]-100
+                      return (r["x"]+r["width"]/2+x-s["camera"]["x"],r["y"]+r["height"]/2+y-s["camera"]["y"])
+                  def ground():
+                      xy=world_point();xy=aim_point(*xy,cv);s=snap();r=cv.bounding_box();expected={"x":s["camera"]["x"]+xy[0]-r["x"]-r["width"]/2,"y":s["camera"]["y"]+xy[1]-r["y"]-r["height"]/2}
+                      return xy,expected
+                  def compare_destination(s,expected,kind):
+                      assert s["order"]["type"]==kind and math.hypot(s["order"]["destination"]["x"]-expected["x"],s["order"]["destination"]["y"]-expected["y"])<=5,(s["order"],expected)
+                  def arm(slot):
+                      if touch:click(p.get_by_test_id({"A":"attack-move-toggle","M":"move-target-toggle","Q":"ability-Q"}[slot]))
+                      else:p.keyboard.press(slot.lower())
+                      expect(banner).to_be_visible();expect(banner).to_contain_text({"A":"攻击移动 A","M":"强制移动 M","Q":"贯风箭"}[slot])
+                  def hold():
+                      click(p.get_by_test_id("hold-position"));assert snap()["order"]=={"type":"hold"};expect(cv).to_be_focused()
+                  def close_help():
+                      close=helpdialog.get_by_role("button",name="返回游戏 Esc");expect(close).to_be_focused()
+                      if mode=="keyboard":p.keyboard.press("Enter")
+                      else:click(close)
+                      expect(helpdialog).to_have_count(0)
+                  def open_help():
+                      if mode=="keyboard":
+                          for _ in range(30):
+                              if helpbutton.evaluate("e=>e===document.activeElement"):break
+                              p.keyboard.press("Tab")
+                          expect(helpbutton).to_be_focused();p.keyboard.press("Enter")
+                      else:click(helpbutton)
+                      expect(helpdialog).to_be_visible()
+                  rows=[]
+                  for slot in ("A","M","Q"):
+                      hold()
+                      # Both existing other modal paths cancel pending modes while the
+                      # committed native H order and actual resources remain intact.
+                      for key,testid in (("b","shop-dialog"),("t","scoreboard-dialog")):
+                          arm(slot);before=snap()
+                          if touch:click(p.get_by_test_id("shop-toggle" if key=="b" else "scoreboard-toggle"))
+                          else:p.keyboard.press(key)
+                          d=p.get_by_test_id(testid);expect(d).to_be_visible();expect(banner).to_have_count(0)
+                          p.keyboard.press(key);expect(d).to_have_count(0);expect(cv).to_be_focused();check_unchanged(before)
+                          point,_=ground();press_point(*point,cv);check_unchanged(before)
+                      arm(slot);before=snap()
+                      open_help();check_unchanged(before)
+                      if baseline:expect(banner).to_have_count(1)
+                      else:expect(banner).to_have_count(0)
+                      close_help();check_unchanged(before)
+                      if baseline:expect(banner).to_be_visible()
+                      else:expect(banner).to_have_count(0)
+                      xy,expected=ground()
+                      if baseline and slot=="Q" and not touch:
+                          p.wait_for_timeout(150);assert snap()["abilityAim"]["valid"],snap()["abilityAim"]
+                      press_point(*xy,cv);after=snap();expect(banner).to_have_count(0)
+                      if baseline:
+                          if slot=="Q":
+                              assert before["player"]["mana"]-after["player"]["mana"]==55 and after["order"]==before["order"] and any(v["kind"]=="beam" for v in after["visuals"]),(before,after)
+                          else:compare_destination(after,expected,"attackMove" if slot=="A" else "move");assert after["player"]==before["player"]
+                      else:
+                          check_unchanged(before)
+                          arm(slot);xy,expected=ground();press_point(*xy,cv);after=snap();expect(banner).to_have_count(0)
+                          if slot=="Q":
+                              assert before["player"]["mana"]-after["player"]["mana"]==55 and after["order"]==before["order"] and any(v["kind"]=="beam" for v in after["visuals"])
+                          else:compare_destination(after,expected,"attackMove" if slot=="A" else "move");assert after["player"]==before["player"]
+                      assert after["tick"]==before["tick"] and after["timeScale"]==.5
+                      rows.append({"slot":slot,"parentCarryOver":baseline,"actualDestination":after["order"].get("destination"),"actualOrder":after["order"],"manaSpent":before["player"]["mana"]-after["player"]["mana"],"actualBeam":any(v["kind"]=="beam" for v in after["visuals"]),"shopAndScoreCancel":True})
+                  assert not errors
+                  return {"viewport":[w,h],"smooth":smooth,"mode":mode,"baseline":baseline,"rows":rows,"nativeHRetainedThroughModal":True,"realSubsequentInput":True,"pageErrors":errors}
               finally:ctx.close()
           def main():
               ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--baseline",action="store_true");ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
               with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000);mouse=NativeMouse()
                   try:
-                      for w,h in SIZES:
-                          for t in ("supersede","pan"):print("R136_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline,t),ensure_ascii=False),flush=True)
-                  finally:b.close()
+                      for w,h,mode in [(1368,912,"mouse"),(1024,768,"keyboard"),(390,844,"touch"),(1368,912,"locked"),(1024,768,"locked"),(390,844,"locked")]:
+                          print("R137_RESULT "+json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
+                  finally:mouse.close();b.close()
           if __name__=="__main__":main()
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r136-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r137-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -393,104 +427,138 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r136-parent.py" <<'PY'
-          """Actual first eligible positive settled allied ranger arrow, no hidden cue."""
-          import argparse,json,math
+          cat > "$RUNNER_TEMP/r137-parent.py" <<'PY'
+          """Actual Help modal leaves pending commands armed unlike shop and scoreboard."""
+          import argparse,ctypes,json,math
           from playwright.sync_api import sync_playwright,expect
-          FIX=json.loads("{\"seed\":20260728,\"first\":{\"tick\":1299,\"event\":{\"at\":43.300000000000104,\"tick\":1299,\"type\":\"attack\",\"sourceId\":\"hero-verdant-3-3\",\"targetId\":\"hero-ember-1-6\",\"sourcePosition\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"targetPosition\":{\"x\":1269.4321894115055,\"y\":454.32664925945346},\"sourceTeam\":\"verdant\",\"attackStyle\":\"arrow\"},\"damage\":{\"at\":43.300000000000104,\"tick\":1299,\"type\":\"damage\",\"sourceId\":\"hero-verdant-3-3\",\"targetId\":\"hero-ember-1-6\",\"amount\":33.75,\"damageType\":\"physical\",\"targetPosition\":{\"x\":1269.4321894115055,\"y\":454.32664925945346},\"targetRadius\":25},\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"health\":551.6906666666763,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1264.87454733544,\"y\":459.41804819794976},\"health\":434.2916666666913,\"radius\":25},\"camera\":{\"x\":1169.7532335158432,\"y\":427.0123189577332},\"previous\":[],\"excluded\":52,\"player\":{\"id\":\"hero-verdant-1-1\",\"name\":\"青岚\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":415,\"y\":1845},\"health\":660,\"radius\":25}},\"excluded\":52,\"later\":[{\"tick\":1303,\"events\":[{\"at\":43.43333333333343,\"tick\":1303,\"type\":\"cast\",\"heroId\":\"hero-verdant-3-3\",\"slot\":\"Q\",\"abilityName\":\"贯风箭\",\"position\":{\"x\":1251.4596651027628,\"y\":474.91879669557835},\"sourcePosition\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"sourceTeam\":\"verdant\",\"heroClass\":\"ranger\"}],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1070.074277620181,\"y\":399.697988656013},\"health\":551.9573333333432,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1247.0665922043668,\"y\":480.1528539128644},\"health\":362.68333333335795,\"radius\":25}},{\"tick\":1318,\"events\":[{\"at\":43.9333333333334,\"tick\":1318,\"type\":\"attack\",\"sourceId\":\"hero-verdant-3-3\",\"targetId\":\"hero-ember-1-6\",\"sourcePosition\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"targetPosition\":{\"x\":1188.5470410056355,\"y\":555.813464592842},\"sourceTeam\":\"verdant\",\"attackStyle\":\"arrow\"}],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"health\":552.957333333344,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1184.5232345843617,\"y\":561.3364552979365},\"health\":329.9333333333579,\"radius\":25}},{\"tick\":1335,\"events\":[],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"health\":554.0906666666782,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1117.8060076061192,\"y\":656.4292560467826},\"health\":331.06666666669116,\"radius\":25}},{\"tick\":1336,\"events\":[],\"source\":{\"id\":\"hero-verdant-3-3\",\"name\":\"白羽\",\"heroClass\":\"ranger\",\"team\":\"verdant\",\"alive\":true,\"position\":{\"x\":1069.8456959612115,\"y\":399.5844906351318},\"health\":554.1573333333449,\"radius\":25},\"target\":{\"id\":\"hero-ember-1-6\",\"name\":\"赤烬\",\"heroClass\":\"guardian\",\"team\":\"ember\",\"alive\":true,\"position\":{\"x\":1113.9489574469858,\"y\":662.0699659767803},\"health\":331.1333333333578,\"radius\":25}}]}")
-          SOURCE=FIX["first"]["source"]["id"];TARGET=FIX["first"]["target"]["id"]
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          INIT="""()=>{const proto=CanvasRenderingContext2D.prototype,paths=new WeakMap();window.r136Lines=[];
-          const begin=proto.beginPath,move=proto.moveTo,line=proto.lineTo,stroke=proto.stroke;
-          const on=c=>c.canvas?.dataset?.testid==='battle-canvas';
-          proto.beginPath=function(){const r=begin.call(this);if(on(this))paths.set(this,[]);return r;};
-          proto.moveTo=function(x,y){const r=move.call(this,x,y);if(on(this))paths.get(this)?.push(['M',x,y]);return r;};
-          proto.lineTo=function(x,y){const r=line.call(this,x,y);if(on(this))paths.get(this)?.push(['L',x,y]);return r;};
-          proto.stroke=function(...args){const r=stroke.apply(this,args);if(on(this)&&this.strokeStyle==='#69e5a7'&&this.lineWidth===2&&this.globalAlpha>0){const d=paths.get(this);if(d?.length===2&&d[0][0]==='M'&&d[1][0]==='L'){window.r136Lines.push({path:d.slice(),color:this.strokeStyle,width:this.lineWidth,alpha:this.globalAlpha});if(window.r136Lines.length>400)window.r136Lines.splice(0,200);}}return r;};}"""
-          def scenario(b,url,w,h,smooth,baseline,treatment):
-              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2 if smooth else 1);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)));p.add_init_script("("+INIT+")()")
+          class NativeMouse:
+              def __init__(self):
+                  self.x11=ctypes.CDLL("libX11.so.6");self.xtest=ctypes.CDLL("libXtst.so.6")
+                  self.x11.XOpenDisplay.argtypes=[ctypes.c_char_p];self.x11.XOpenDisplay.restype=ctypes.c_void_p
+                  self.x11.XFlush.argtypes=[ctypes.c_void_p];self.x11.XCloseDisplay.argtypes=[ctypes.c_void_p]
+                  self.xtest.XTestFakeRelativeMotionEvent.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_int,ctypes.c_ulong]
+                  self.xtest.XTestFakeButtonEvent.argtypes=[ctypes.c_void_p,ctypes.c_uint,ctypes.c_int,ctypes.c_ulong]
+                  self.d=self.x11.XOpenDisplay(None);assert self.d
+              def move(self,x,y):
+                  assert self.xtest.XTestFakeRelativeMotionEvent(self.d,x,y,0);self.x11.XFlush(self.d)
+              def press(self):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,1,0);self.x11.XFlush(self.d)
+              def release(self):
+                  assert self.xtest.XTestFakeButtonEvent(self.d,1,0,0);self.x11.XFlush(self.d)
+              def close(self):
+                  self.release();self.x11.XCloseDisplay(self.d)
+          def scenario(browser,mouse,url,w,h,smooth,baseline,mode):
+              locked=mode=="locked";touch=mode=="touch"
+              ctx=browser.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1,has_touch=not locked);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
+              def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
               try:
                   p.goto(url,wait_until="networkidle",timeout=20000)
                   if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续");assert p.evaluate("document.pointerLockElement===null")
-                  canvas=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");panel=p.get_by_test_id("friendly-hero-inspection");enemy=p.get_by_test_id("target-inspection");old=p.get_by_test_id("observed-enemy-action");cue=p.get_by_test_id("observed-friendly-action")
-                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-                  assert snap()["seed"]==FIX["seed"] and snap()["timeScale"]==.5
-                  assert canvas.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
-                  def tick(n):
-                      old=snap()["tick"];assert old<=n
-                      ev=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;p.wait_for_timeout(150);return ev
-                  def camera(x,y):
-                      box=mm.bounding_box();pt=(box["x"]+math.floor(x/3200*box["width"]+.5),box["y"]+math.floor(y/2200*box["height"]+.5));assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pt)
-                      p.mouse.click(*pt);p.wait_for_timeout(160)
-                  def screen(position,visible=True):
-                      c=snap()["camera"];r=canvas.bounding_box();pt=(r["x"]+r["width"]/2+position["x"]-c["x"],r["y"]+r["height"]/2+position["y"]-c["y"])
-                      if visible:assert 0<=pt[0]<w and 0<=pt[1]<h and canvas.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pt),(pt,c,position)
-                      return pt
-                  def hero(id):
-                      q=next(h for h in snap()["aiTactics"] if h["id"]==id);assert q["alive"];return q
-                  def inspect(id,ally):
-                      q=hero(id);pt=screen(q["position"]);p.mouse.move(pt[0]-2,pt[1]);p.mouse.move(*pt);expect(panel if ally else enemy).to_have_attribute("data-hero-id" if ally else "data-target-id",id);return q
-                  def settlement(ev,source,target):
-                      for i,e in enumerate(ev):
-                          if e["type"]=="attack" and e["sourceId"]==source and e["targetId"]==target:
-                              d=ev[i+1];assert d["type"]=="damage" and d["tick"]==e["tick"] and d["sourceId"]==source and d["targetId"]==target and d["damageType"]=="physical" and d["amount"]>0,(e,d)
-                              return e,d
-                      raise AssertionError((source,target,ev))
-                  def eqevent(real,expected):
-                      assert real.keys()==expected.keys(),(real,expected)
-                      for k,v in expected.items():
-                          if isinstance(v,dict):assert all(abs(real[k][a]-z)<1e-7 for a,z in v.items()),(real,expected)
-                          elif isinstance(v,float):assert abs(real[k]-v)<1e-7,(real,expected)
-                          else:assert real[k]==v,(real,expected)
-                  def check(show):
-                      if baseline or not show:expect(cue).to_have_count(0);return None
-                      expect(cue).to_have_attribute("data-action-source",SOURCE);expect(cue).to_have_attribute("data-action-target",TARGET);expect(cue).to_have_attribute("data-action-kind","attack");expect(cue).to_have_text("最近普攻 → 赤烬")
-                      r=cue.bounding_box();assert 0<=r["x"] and 0<=r["y"] and r["x"]+r["width"]<=w+1 and r["y"]+r["height"]<=h+1
-                      assert cue.evaluate("e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1&&getComputedStyle(e).pointerEvents==='none'")
-                      for k in ["ability-Q","ability-W","ability-E","ability-R","move-target-toggle","attack-move-toggle","hold-position","stop-command","shop-toggle","recenter-hero"]:
-                          el=p.get_by_test_id(k);z=el.bounding_box();assert z;assert el.evaluate("e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}")
-                          assert not(min(r["x"]+r["width"],z["x"]+z["width"])-max(r["x"],z["x"])>1 and min(r["y"]+r["height"],z["y"]+z["height"])-max(r["y"],z["y"])>1),(r,z)
-                      return r
-                  # Existing exact enemy and melee observations remain independent.
-                  camera(2265,1785);tick(485);inspect("hero-ember-4-9",False);expect(old).to_have_count(0)
-                  e,d=settlement(tick(486),"hero-ember-4-9","hero-verdant-4-4");screen(e["sourcePosition"]);screen(e["targetPosition"]);inspect(e["sourceId"],False);expect(old).to_have_text("最近普攻 → 灵杉")
-                  camera(890,525);tick(524);inspect("hero-verdant-2-2",True);expect(cue).to_have_count(0)
-                  e,d=settlement(tick(525),"hero-verdant-2-2","hero-ember-1-6");assert e["attackStyle"]=="melee" and d["amount"]==36.25;inspect(e["sourceId"],True);expect(cue).to_have_text("最近普攻 → 赤烬")
-                  # Exact first eligible arrow from frozen native audit, not another seed.
-                  m=FIX["first"]["camera"];camera(245,1970);tick(1298);camera(m["x"],m["y"]);inspect(SOURCE,True);expect(cue).to_have_count(0)
-                  p.evaluate("window.r136Lines=[]");ev=tick(1299);e,d=settlement(ev,SOURCE,TARGET);eqevent(e,FIX["first"]["event"]);eqevent(d,FIX["first"]["damage"]);assert d["amount"]==33.75
-                  source=inspect(SOURCE,True);target=hero(TARGET);screen(target["position"]);frm=screen(e["sourcePosition"]);to=screen(e["targetPosition"])
-                  for q,k in ((source,"source"),(target,"target")):assert abs(q["health"]-FIX["first"][k]["health"])<1e-7,(q,FIX["first"][k])
-                  v=[x for x in snap()["visuals"] if x["kind"]=="arrow" and x["from"]==e["sourcePosition"] and x["to"]==e["targetPosition"]]
-                  assert v and v[-1]["settledHead"]==e["targetPosition"] and v[-1]["duration"]==.32
-                  lines=[x for x in p.evaluate("window.r136Lines") if all(abs(x["path"][i][j+1]-z[j])<.02 for i,z in enumerate((frm,to)) for j in (0,1))]
-                  assert lines,(frm,to)
-                  geom=check(True);before=snap();p.wait_for_timeout(1200);assert snap()["tick"]==1299 and snap()["player"]==before["player"];check(True)
-                  if treatment=="pan":
-                      camera(245,1970)
-                      for q in (source,target):
-                          x,y=screen(q["position"],False);assert x<0 or x>=w or y<0 or y>=h
-                      expect(cue).to_have_count(0);camera(m["x"],m["y"]);inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(False)
-                  else:
-                      tick(1302);inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(True)
-                      events=tick(1303);assert any(a["type"]=="cast" and a["tick"]==1303 and a["heroId"]==SOURCE and a["slot"]=="Q" for a in events)
-                      inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(False)
-                      events=tick(1318);a,h=settlement(events,SOURCE,TARGET);assert a["tick"]==1318 and a["attackStyle"]=="arrow" and h["amount"]>0;inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(True)
-                  assert snap()["order"]=={"type":"idle"}
-                  if treatment=="pan":assert snap()["player"]==before["player"] and snap()["tick"]==1299
-                  assert snap()["timeScale"]==.5 and not errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"treatment":treatment,"actualArrowTick":1299,"source":SOURCE,"target":TARGET,"actualDamage":d["amount"],"sourceHP":source["health"],"targetHP":target["health"],"actualTracer":lines[-1],"visibleCue":not baseline,"cueGeometry":geom,"existingMeleeAndEnemy":True,"newCastOrPanClears":True,"newArrowAfterCast":treatment=="supersede","nativeOrderUnchanged":True,"pageErrors":errors}
+                  hero=p.get_by_test_id("hero-ranger");start=p.get_by_test_id("start-game")
+                  if locked:hero.click();start.click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot()?.pointerLocked")
+                  else:hero.tap();start.tap();p.wait_for_function("document.pointerLockElement===null && window.__TRILANE_TEST__.snapshot()?.player")
+                  cv=p.get_by_test_id("battle-canvas");pause=p.get_by_test_id("pause-toggle");helpbutton=p.get_by_role("button",name="打开操作说明");helpdialog=p.get_by_role("dialog",name="战场操作");banner=p.get_by_test_id("targeting-status")
+                  if locked:p.keyboard.press("p")
+                  else:pause.tap()
+                  expect(pause).to_contain_text("继续");assert snap()["timeScale"]==.5
+                  assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  def aim_point(x,y,loc):
+                      if locked:
+                          for _ in range(16):
+                              cur=snap()["cursor"];assert cur
+                              dx=x-cur["x"];dy=y-cur["y"]
+                              if abs(dx)<=3 and abs(dy)<=3:break
+                              mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
+                          cur=snap()["cursor"];assert abs(cur["x"]-x)<=4 and abs(cur["y"]-y)<=4,(cur,x,y);x,y=cur["x"],cur["y"]
+                      elif not touch:
+                          p.mouse.move(x-3,y);p.mouse.move(x,y)
+                      assert loc.evaluate("(e,p)=>{const h=document.elementFromPoint(...p);return e===h||e.contains(h)}",[x,y]),(x,y,loc)
+                      return (x,y)
+                  def press_point(x,y,loc):
+                      x,y=aim_point(x,y,loc)
+                      if locked:mouse.press();p.wait_for_timeout(70);mouse.release()
+                      elif touch:p.touchscreen.tap(x,y)
+                      else:p.mouse.click(x,y)
+                      p.wait_for_timeout(120);return (x,y)
+                  def click(loc):
+                      r=loc.bounding_box();assert r;return press_point(r["x"]+r["width"]/2,r["y"]+r["height"]/2,loc)
+                  def check_unchanged(before,camera=True):
+                      after=snap();assert all(before[k]==after[k] for k in ("player","order","tick","timeScale")),(before["order"],after["order"],before["player"],after["player"])
+                      if camera:assert math.hypot(after["camera"]["x"]-before["camera"]["x"],after["camera"]["y"]-before["camera"]["y"])<2
+                      assert after["pointerLocked"]==locked and p.evaluate("!!document.pointerLockElement")==locked
+                  def world_point():
+                      s=snap();r=cv.bounding_box();x=s["player"]["position"]["x"]+120;y=s["player"]["position"]["y"]-100
+                      return (r["x"]+r["width"]/2+x-s["camera"]["x"],r["y"]+r["height"]/2+y-s["camera"]["y"])
+                  def ground():
+                      xy=world_point();xy=aim_point(*xy,cv);s=snap();r=cv.bounding_box();expected={"x":s["camera"]["x"]+xy[0]-r["x"]-r["width"]/2,"y":s["camera"]["y"]+xy[1]-r["y"]-r["height"]/2}
+                      return xy,expected
+                  def compare_destination(s,expected,kind):
+                      assert s["order"]["type"]==kind and math.hypot(s["order"]["destination"]["x"]-expected["x"],s["order"]["destination"]["y"]-expected["y"])<=5,(s["order"],expected)
+                  def arm(slot):
+                      if touch:click(p.get_by_test_id({"A":"attack-move-toggle","M":"move-target-toggle","Q":"ability-Q"}[slot]))
+                      else:p.keyboard.press(slot.lower())
+                      expect(banner).to_be_visible();expect(banner).to_contain_text({"A":"攻击移动 A","M":"强制移动 M","Q":"贯风箭"}[slot])
+                  def hold():
+                      click(p.get_by_test_id("hold-position"));assert snap()["order"]=={"type":"hold"};expect(cv).to_be_focused()
+                  def close_help():
+                      close=helpdialog.get_by_role("button",name="返回游戏 Esc");expect(close).to_be_focused()
+                      if mode=="keyboard":p.keyboard.press("Enter")
+                      else:click(close)
+                      expect(helpdialog).to_have_count(0)
+                  def open_help():
+                      if mode=="keyboard":
+                          for _ in range(30):
+                              if helpbutton.evaluate("e=>e===document.activeElement"):break
+                              p.keyboard.press("Tab")
+                          expect(helpbutton).to_be_focused();p.keyboard.press("Enter")
+                      else:click(helpbutton)
+                      expect(helpdialog).to_be_visible()
+                  rows=[]
+                  for slot in ("A","M","Q"):
+                      hold()
+                      # Both existing other modal paths cancel pending modes while the
+                      # committed native H order and actual resources remain intact.
+                      for key,testid in (("b","shop-dialog"),("t","scoreboard-dialog")):
+                          arm(slot);before=snap()
+                          if touch:click(p.get_by_test_id("shop-toggle" if key=="b" else "scoreboard-toggle"))
+                          else:p.keyboard.press(key)
+                          d=p.get_by_test_id(testid);expect(d).to_be_visible();expect(banner).to_have_count(0)
+                          p.keyboard.press(key);expect(d).to_have_count(0);expect(cv).to_be_focused();check_unchanged(before)
+                          point,_=ground();press_point(*point,cv);check_unchanged(before)
+                      arm(slot);before=snap()
+                      open_help();check_unchanged(before)
+                      if baseline:expect(banner).to_have_count(1)
+                      else:expect(banner).to_have_count(0)
+                      close_help();check_unchanged(before)
+                      if baseline:expect(banner).to_be_visible()
+                      else:expect(banner).to_have_count(0)
+                      xy,expected=ground()
+                      if baseline and slot=="Q" and not touch:
+                          p.wait_for_timeout(150);assert snap()["abilityAim"]["valid"],snap()["abilityAim"]
+                      press_point(*xy,cv);after=snap();expect(banner).to_have_count(0)
+                      if baseline:
+                          if slot=="Q":
+                              assert before["player"]["mana"]-after["player"]["mana"]==55 and after["order"]==before["order"] and any(v["kind"]=="beam" for v in after["visuals"]),(before,after)
+                          else:compare_destination(after,expected,"attackMove" if slot=="A" else "move");assert after["player"]==before["player"]
+                      else:
+                          check_unchanged(before)
+                          arm(slot);xy,expected=ground();press_point(*xy,cv);after=snap();expect(banner).to_have_count(0)
+                          if slot=="Q":
+                              assert before["player"]["mana"]-after["player"]["mana"]==55 and after["order"]==before["order"] and any(v["kind"]=="beam" for v in after["visuals"])
+                          else:compare_destination(after,expected,"attackMove" if slot=="A" else "move");assert after["player"]==before["player"]
+                      assert after["tick"]==before["tick"] and after["timeScale"]==.5
+                      rows.append({"slot":slot,"parentCarryOver":baseline,"actualDestination":after["order"].get("destination"),"actualOrder":after["order"],"manaSpent":before["player"]["mana"]-after["player"]["mana"],"actualBeam":any(v["kind"]=="beam" for v in after["visuals"]),"shopAndScoreCancel":True})
+                  assert not errors
+                  return {"viewport":[w,h],"smooth":smooth,"mode":mode,"baseline":baseline,"rows":rows,"nativeHRetainedThroughModal":True,"realSubsequentInput":True,"pageErrors":errors}
               finally:ctx.close()
           def main():
               ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--baseline",action="store_true");ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
               with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
+                  b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000);mouse=NativeMouse()
                   try:
-                      for w,h in SIZES:
-                          for t in ("supersede","pan"):print("R136_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline,t),ensure_ascii=False),flush=True)
-                  finally:b.close()
+                      for w,h,mode in [(1368,912,"mouse"),(1024,768,"keyboard"),(390,844,"touch"),(1368,912,"locked"),(1024,768,"locked"),(390,844,"locked")]:
+                          print("R137_RESULT "+json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
+                  finally:mouse.close();b.close()
           if __name__=="__main__":main()
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r136-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r137-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
