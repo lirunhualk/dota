@@ -1,4 +1,4 @@
-name: R140 actual candidate own settled healing and lifecycle
+name: R140 exact CSSOM serialization diagnostic candidate
 on:
   push:
     branches:
@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'f439c5c4b80776906340659b9c79cb232f00a78a'
+          ref: '52d8c253e1950d52cdee4325f3b146837a7c4c76'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'f439c5c4b80776906340659b9c79cb232f00a78a'
-          test "$(git rev-parse HEAD^{tree})" = '29254829c9d63d4b8b85c9cffe88dc5731a2b1b8'
+          test "$(git rev-parse HEAD)" = '52d8c253e1950d52cdee4325f3b146837a7c4c76'
+          test "$(git rev-parse HEAD^{tree})" = '55c402151a73cf9db829e3a9056d392628551e42'
           test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -157,13 +157,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: 'f439c5c4b80776906340659b9c79cb232f00a78a'
+          ref: '52d8c253e1950d52cdee4325f3b146837a7c4c76'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = 'f439c5c4b80776906340659b9c79cb232f00a78a'
-          test "$(git rev-parse HEAD^{tree})" = '29254829c9d63d4b8b85c9cffe88dc5731a2b1b8'
+          test "$(git rev-parse HEAD)" = '52d8c253e1950d52cdee4325f3b146837a7c4c76'
+          test "$(git rev-parse HEAD^{tree})" = '55c402151a73cf9db829e3a9056d392628551e42'
           test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"

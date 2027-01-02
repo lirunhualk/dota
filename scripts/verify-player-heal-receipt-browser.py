@@ -68,7 +68,10 @@ def scenario(browser,url,w,h,smooth,purchased,baseline,treatment):
             assert cue.inner_text()=="+"+str(math.floor(amount+.5))
             expect(cue).to_have_attribute("title",f"最近实际回复 {float(f'{amount:.2f}'):g} 生命");expect(cue).to_have_attribute("aria-label",f"最近实际回复 {float(f'{amount:.2f}'):g} 生命")
             native=snap()["player"];expect(health.locator("b")).to_have_text(f'{math.ceil(native["health"])} / {math.floor(native["stats"]["maxHealth"]+.5)}')
-            close(float(health.locator(":scope > span").evaluate("e=>parseFloat(e.style.width)")),100*native["health"]/native["stats"]["maxHealth"],1e-6)
+            ratio=100*native["health"]/native["stats"]["maxHealth"]
+            serialized=health.locator(":scope > span").evaluate("""(e,r)=>{const expected=document.createElement('span');expected.style.width=String(r)+'%';return {actual:e.style.width,expected:expected.style.width,raw:r}}""",ratio)
+            print("R140_WIDTH_SERIALIZATION "+json.dumps({"viewport":p.viewport_size,"smooth":smooth,"tick":snap()["tick"],**serialized}),flush=True)
+            assert serialized["actual"]==serialized["expected"] and serialized["raw"]==ratio,serialized
         def geometry():
             return health.evaluate("""e=>{const R=x=>{const b=x.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom}};const T=x=>{const r=document.createRange();r.selectNodeContents(x);return R(r)};const bar=R(e),hp=T(e.querySelector('b')),heal=T(e.querySelector('small'));const inside=q=>q.left>=bar.left-0.25&&q.right<=bar.right+0.25&&q.top>=bar.top-0.25&&q.bottom<=bar.bottom+0.25;return {bar,hp,heal,inside:inside(hp)&&inside(heal),overlap:Math.max(0,Math.min(hp.right,heal.right)-Math.max(hp.left,heal.left))*Math.max(0,Math.min(hp.bottom,heal.bottom)-Math.max(hp.top,heal.top)),controls:[...document.querySelectorAll('.quick-controls button,.ability-row button,.command-hint button,.shop-button,[data-testid=scoreboard-toggle],[data-testid=minimap]')].map(x=>{const b=R(x);return {id:x.dataset.testid||x.textContent.trim(),hit:x.contains(document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2))}})}}""")
         geo=[];lifecycle={}
