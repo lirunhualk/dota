@@ -1025,14 +1025,7 @@ export function MobaGame() {
       }
       cancelBattleTouch();
       if (ability.targetMode === "self") {
-        const healthBefore=currentPlayer.health;
-        const result=castAbility(state,slot);
-        // Report only the local Guardian's actual synchronous settlement.
-        // A full-health cast can still grant its normal movement boost.
-        const message=result.ok&&currentPlayer.heroClass==="guardian"&&slot==="E"
-          ? `施放 ${ability.name} · 实际回复 ${shopNumber(Math.max(0,currentPlayer.health-healthBefore))} 生命`
-          : `施放 ${ability.name}`;
-        perform(result,message);
+        perform(castAbility(state, slot), `施放 ${ability.name}`);
         setAiming(null);
         return;
       }
