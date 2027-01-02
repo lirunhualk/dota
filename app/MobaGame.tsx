@@ -83,6 +83,7 @@ import {playerExperienceReadout} from "./player-experience";
 import {effectSeconds,effectShield,heroStunRemaining,heroEffectSummaries,playerEffectSummaries,type PlayerEffectSummary} from "./game/player-effects";
 import {meteorExitLabel,playerMeteorThreats} from "./game/player-danger";
 import {collectObservedHeroActions,observedHeroAction,pruneObservedHeroActions,type ObservedHeroAction} from "./game/observed-actions";
+import {collectObservedFriendlyMelee,pruneObservedFriendlyMelee,visibleObservedFriendlyMelee,type ObservedFriendlyMelee} from "./friendly-observed-melee";
 import type {
   AbilitySlot,
   AimMode,
@@ -397,11 +398,16 @@ function FriendlyTowerInspectionPanel({info}:{info:FriendlyTowerInspection}){
   </aside>;
 }
 
-function FriendlyHeroInspectionPanel({info}:{info:FriendlyHeroInspection}){
+type FriendlyHeroReadout=FriendlyHeroInspection&{observedMelee?:ObservedFriendlyMelee&{targetName:string}};
+function FriendlyHeroInspectionPanel({info}:{info:FriendlyHeroReadout}){
   return <aside className="target-inspection friendly-hero-inspection" data-testid="friendly-hero-inspection"
     data-hero-id={info.id} data-health={info.health} data-max-health={info.maxHealth} aria-label="当前画面内友方英雄信息">
     <div className="inspection-heading"><span>友方英雄</span><b>{info.name} · {HERO_CLASSES[info.heroClass].name} Lv.{info.level}</b></div>
     <div className="status-bar inspection-health"><span style={{width:`${percent(info.health,info.maxHealth)}%`}}/><b>{Math.ceil(info.health)} / {Math.round(info.maxHealth)}</b></div>
+    {info.observedMelee&&<div className="inspection-observed-action" data-testid="observed-friendly-action"
+      data-action-source={info.observedMelee.sourceId} data-action-target={info.observedMelee.targetId} data-action-kind="attack">
+      最近普攻 → {info.observedMelee.targetName}
+    </div>}
   </aside>;
 }
 
@@ -631,7 +637,7 @@ export function MobaGame() {
   const [toast, setToast] = useState<string | null>(null);
   const [inspection,setInspection]=useState<TargetInspection|null>(null);
   const [friendlyTowerInspection,setFriendlyTowerInspection]=useState<FriendlyTowerInspection|null>(null);
-  const [friendlyHeroInspection,setFriendlyHeroInspection]=useState<FriendlyHeroInspection|null>(null);
+  const [friendlyHeroInspection,setFriendlyHeroInspection]=useState<FriendlyHeroReadout|null>(null);
   const [abilityAim,setAbilityAim]=useState<(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null>(null);
   const [attackAim,setAttackAim]=useState<AttackAimGuide|null>(null);
 
@@ -648,6 +654,7 @@ export function MobaGame() {
   const restoreBattleFocusRef=useRef(false);
   const combatVisualsRef=useRef<CombatVisual[]>([]);
   const observedActionsRef=useRef(new Map<string,ObservedHeroAction>());
+  const observedFriendlyMeleeRef=useRef(new Map<string,ObservedFriendlyMelee>());
   const damagePopupsRef=useRef<DamagePopup[]>([]);
 
   const minimapRef = useRef<HTMLCanvasElement | null>(null);
@@ -760,6 +767,7 @@ export function MobaGame() {
 
   const pushEvents = useCallback((events: GameEvent[], state: GameState) => {
     collectObservedHeroActions(observedActionsRef.current,state,events,observedVisibility(canvasRef.current,cameraRef.current));
+    collectObservedFriendlyMelee(observedFriendlyMeleeRef.current,state,events,observedVisibility(canvasRef.current,cameraRef.current));
     // The native death/respawn batch invalidates a targeting gesture even
     // when multiple simulation ticks complete before a UI render.
     if (aimingRef.current !== null && shouldCancelPlayerAim(state, events)) {
@@ -826,7 +834,7 @@ export function MobaGame() {
       cancelBattleTouch();suppressBattleTouchMouseRef.current=false;
       middleDragRef.current=null;
       minimapDragRef.current=false;minimapGestureRef.current=null;minimapTouchPointerRef.current=null;
-      combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();
+      combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();observedFriendlyMeleeRef.current.clear();
       keysRef.current.clear();
       setFeed([
         {
@@ -866,7 +874,7 @@ export function MobaGame() {
     setPointerLocked(false);
     mouseScreenRef.current=null;mouseWorldRef.current=null;mouseInsideRef.current=false;keysRef.current.clear();
     aimingRef.current=null;setAiming(null);setAbilityAim(null);setAttackAim(null);setInspection(null);setFriendlyTowerInspection(null);setFriendlyHeroInspection(null);
-    combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();
+    combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();observedFriendlyMeleeRef.current.clear();
     modalOpenRef.current=false;restoreBattleFocusRef.current=false;
     pausedRef.current=false;setPaused(false);timeScaleRef.current=DEFAULT_TIME_SCALE;setTimeScale(DEFAULT_TIME_SCALE);
     if(toastTimerRef.current!==null){window.clearTimeout(toastTimerRef.current);toastTimerRef.current=null;}
@@ -1366,6 +1374,10 @@ export function MobaGame() {
             const p=worldToScreen(point,cameraRef.current,viewport);
             return p.x>=0&&p.y>=0&&p.x<viewport.width&&p.y<viewport.height;
           });
+          pruneObservedFriendlyMelee(observedFriendlyMeleeRef.current,state,point=>{
+            const p=worldToScreen(point,cameraRef.current,viewport);
+            return p.x>=0&&p.y>=0&&p.x<viewport.width&&p.y<viewport.height;
+          });
           // Target against the actual current camera after any permitted pan.
           mouseWorldRef.current=cursor&&hit===canvas?screenToWorld(cursor,cameraRef.current,viewport):null;
           renderBattle(context, state, cameraRef.current, viewport, {
@@ -1416,7 +1428,9 @@ export function MobaGame() {
           setInspection(currentInspection);
           const currentFriendlyTower=modalOpenRef.current||currentInspection?null:visibleFriendlyTowerInspection(state,mouseWorldRef.current,aimingRef.current,visible);
           setFriendlyTowerInspection(currentFriendlyTower);
-          setFriendlyHeroInspection(modalOpenRef.current||currentInspection||currentFriendlyTower?null:visibleFriendlyHeroInspection(state,mouseWorldRef.current,aimingRef.current,visible));
+          const currentFriendlyHero=modalOpenRef.current||currentInspection||currentFriendlyTower?null:visibleFriendlyHeroInspection(state,mouseWorldRef.current,aimingRef.current,visible);
+          const observedMelee=currentFriendlyHero?visibleObservedFriendlyMelee(observedFriendlyMeleeRef.current,currentFriendlyHero.id,state,visible):null;
+          setFriendlyHeroInspection(currentFriendlyHero&&observedMelee?{...currentFriendlyHero,observedMelee}:currentFriendlyHero);
           const aim=aimingRef.current,point=mouseWorldRef.current;
           let aimPreview:(PlayerAbilityPreview&{visibleCoverage?:{heroes:number;creeps:number}})|null=null;
           if(!modalOpenRef.current&&isAbilityAim(aim)&&point){
