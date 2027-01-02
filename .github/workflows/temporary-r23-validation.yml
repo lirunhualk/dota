@@ -1,4 +1,4 @@
-name: R140 actual own settled healing parent audit
+name: R140 exact one hold-target diagnostic correction
 on:
   push:
     branches:
@@ -202,7 +202,8 @@ jobs:
                   received=[e for e in events if e["type"]=="damage" and e["targetId"]==OWN]
                   heals=[e for e in events if e["type"]=="heal" and e["targetId"]==OWN]
                   assert len(attacks)==len(damage)==1 and attacks[0]["targetId"]==damage[0]["targetId"]=="creep-ember-mid-ranged-70" and not received
-                  assert attacks[0]["tick"]==damage[0]["tick"]==1357 and post["player"]["alive"] and post["order"]==pre["order"]
+                  print("R140_ORDER_DIAGNOSTIC "+json.dumps({"viewport":[w,h],"smooth":smooth,"purchase":purchased,"pre":{"tick":pre["tick"],"order":pre["order"],"player":pre["player"]},"post":{"tick":post["tick"],"order":post["order"],"player":post["player"]},"attack":attacks,"damage":damage,"heals":heals},ensure_ascii=False),flush=True)
+                  assert attacks[0]["tick"]==damage[0]["tick"]==1357 and post["player"]["alive"] and pre["order"]=={"type":"hold"} and post["order"]=={"type":"hold","targetId":"creep-ember-mid-ranged-70"} and post["player"]["position"]==pre["player"]["position"]
                   close(damage[0]["amount"],66 if purchased else 54)
                   assert len(heals)==int(purchased)
                   if purchased:close(heals[0]["amount"],7.92);assert heals[0]["tick"]==1357
@@ -422,7 +423,8 @@ jobs:
                   received=[e for e in events if e["type"]=="damage" and e["targetId"]==OWN]
                   heals=[e for e in events if e["type"]=="heal" and e["targetId"]==OWN]
                   assert len(attacks)==len(damage)==1 and attacks[0]["targetId"]==damage[0]["targetId"]=="creep-ember-mid-ranged-70" and not received
-                  assert attacks[0]["tick"]==damage[0]["tick"]==1357 and post["player"]["alive"] and post["order"]==pre["order"]
+                  print("R140_ORDER_DIAGNOSTIC "+json.dumps({"viewport":[w,h],"smooth":smooth,"purchase":purchased,"pre":{"tick":pre["tick"],"order":pre["order"],"player":pre["player"]},"post":{"tick":post["tick"],"order":post["order"],"player":post["player"]},"attack":attacks,"damage":damage,"heals":heals},ensure_ascii=False),flush=True)
+                  assert attacks[0]["tick"]==damage[0]["tick"]==1357 and post["player"]["alive"] and pre["order"]=={"type":"hold"} and post["order"]=={"type":"hold","targetId":"creep-ember-mid-ranged-70"} and post["player"]["position"]==pre["player"]["position"]
                   close(damage[0]["amount"],66 if purchased else 54)
                   assert len(heals)==int(purchased)
                   if purchased:close(heals[0]["amount"],7.92);assert heals[0]["tick"]==1357
