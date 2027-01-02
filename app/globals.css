@@ -2035,3 +2035,16 @@ button {
 @media (min-width:1201px){
   .game-stage:has(> .target-inspection):has(> .pause-banner) > .targeting-banner[data-testid="targeting-status"]{top:126px;}
 }
+
+/* Only an own positive settled healing receipt; HP and its bar remain visible. */
+.hero-status .has-heal-receipt > b { right:40px; }
+.player-heal-receipt {
+  position:absolute; inset:0 0 0 auto; width:40px;
+  display:grid; place-items:center; color:#bbffd0;
+  font:750 10px ui-monospace,monospace; white-space:nowrap;
+  text-shadow:0 1px 2px #000; pointer-events:none;
+}
+@media(max-width:600px) {
+  .hero-status .has-heal-receipt > b { right:20px; }
+  .player-heal-receipt { width:20px; font-size:8px; }
+}
