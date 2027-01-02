@@ -234,7 +234,8 @@ jobs:
                       events=tick(1303);assert any(a["type"]=="cast" and a["tick"]==1303 and a["heroId"]==SOURCE and a["slot"]=="Q" for a in events)
                       inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(False)
                       events=tick(1318);a,h=settlement(events,SOURCE,TARGET);assert a["tick"]==1318 and a["attackStyle"]=="arrow" and h["amount"]>0;inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(True)
-                  assert snap()["order"]=={"type":"idle"}\n        if treatment=="pan":assert snap()["player"]==before["player"] and snap()["tick"]==1299
+                  assert snap()["order"]=={"type":"idle"}
+                  if treatment=="pan":assert snap()["player"]==before["player"] and snap()["tick"]==1299
                   assert snap()["timeScale"]==.5 and not errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"treatment":treatment,"actualArrowTick":1299,"source":SOURCE,"target":TARGET,"actualDamage":d["amount"],"sourceHP":source["health"],"targetHP":target["health"],"actualTracer":lines[-1],"visibleCue":not baseline,"cueGeometry":geom,"existingMeleeAndEnemy":True,"newCastOrPanClears":True,"newArrowAfterCast":treatment=="supersede","nativeOrderUnchanged":True,"pageErrors":errors}
               finally:ctx.close()
@@ -477,7 +478,8 @@ jobs:
                       events=tick(1303);assert any(a["type"]=="cast" and a["tick"]==1303 and a["heroId"]==SOURCE and a["slot"]=="Q" for a in events)
                       inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(False)
                       events=tick(1318);a,h=settlement(events,SOURCE,TARGET);assert a["tick"]==1318 and a["attackStyle"]=="arrow" and h["amount"]>0;inspect(SOURCE,True);screen(hero(TARGET)["position"]);check(True)
-                  assert snap()["order"]=={"type":"idle"}\n        if treatment=="pan":assert snap()["player"]==before["player"] and snap()["tick"]==1299
+                  assert snap()["order"]=={"type":"idle"}
+                  if treatment=="pan":assert snap()["player"]==before["player"] and snap()["tick"]==1299
                   assert snap()["timeScale"]==.5 and not errors
                   return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"treatment":treatment,"actualArrowTick":1299,"source":SOURCE,"target":TARGET,"actualDamage":d["amount"],"sourceHP":source["health"],"targetHP":target["health"],"actualTracer":lines[-1],"visibleCue":not baseline,"cueGeometry":geom,"existingMeleeAndEnemy":True,"newCastOrPanClears":True,"newArrowAfterCast":treatment=="supersede","nativeOrderUnchanged":True,"pageErrors":errors}
               finally:ctx.close()
