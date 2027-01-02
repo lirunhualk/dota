@@ -2,7 +2,6 @@ import {damagePopupColor,damagePopupDisplay,damagePopupLabel,type DamagePopup} f
 import {clampPosition,previewEnemyTowerThreat,previewPlayerAbility,previewPlayerAttack,type PlayerAbilityPreview,type PlayerAttackPreview} from "./engine";
 import { settledTracerGeometry, visualProgress, type CombatVisual } from "./combat-visuals";
 import {playerMeteorThreats} from "./player-danger";
-import {coreObjective} from "./core-objectives";
 import {isAbilityAim} from "./player-input";
 import {
   CORE_POSITIONS,
@@ -1027,15 +1026,6 @@ export const renderMinimap = (
     const point = minimapPoint(CORE_POSITIONS[team], viewport);
     context.fillStyle = TEAM_COLORS[team].main;
     context.fillRect(point.x - 4, point.y - 4, 8, 8);
-    // Reuse the already public objective status. Keep the original team
-    // square, and paint the shield frame before paths, units and camera.
-    if (coreObjective(state, team).status === "shielded") {
-      context.save();
-      context.strokeStyle = "#cde6ff";
-      context.lineWidth = 1.25;
-      context.strokeRect(point.x - 5.5, point.y - 5.5, 11, 11);
-      context.restore();
-    }
   }
   for (const tower of state.towers) {
     if (!tower.alive) continue;
