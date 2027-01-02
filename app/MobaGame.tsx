@@ -290,6 +290,7 @@ interface TargetInspection {
   source:PlayerInspectionSelection["source"];preview:PlayerAttackPreview;towerThreat:PlayerTowerThreat|null;
   ability?:PlayerInspectionSelection["ability"];
   observedAction?:ObservedHeroAction|null;
+  visibleTowerLock?:{id:string;name:string};
   visibleEffects?:PlayerEffectSummary[];
   automaticAttack?:AutomaticAttackContext|null;
 }
@@ -319,10 +320,17 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null,act
   const visibleEffects=target.kind==="hero"&&target.statuses.some(effect=>effect.remaining>0&&
     (effect.type==="stun"||(effect.type==="shield"&&effect.magnitude>0)))&&visible(target.position)
     ?heroEffectSummaries(state,target.id).filter(effect=>effect.type==="stun"||effect.type==="shield"):[];
+  const towerThreat=target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null;
+  // Only the enemy tower's actual valid lock, not its predicted next target.
+  // Resolve a living non-player ally only while both are on the real canvas.
+  const visibleTowerLock=target.kind==="tower"&&source==="hover"&&aim===null&&
+    towerThreat?.targetLocked&&!towerThreat.playerLocked&&towerThreat.targetKind==="hero"&&visible(target.position)
+    ?state.heroes.find(h=>h.id===target.targetId&&h.id!==state.playerHeroId&&h.alive&&h.team!==target.team&&visible(h.position)):undefined;
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
+    ...(visibleTowerLock?{visibleTowerLock:{id:visibleTowerLock.id,name:visibleTowerLock.name}}:{}),
     ...(visibleEffects.length?{visibleEffects}:{}),
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
-    source,ability,preview,towerThreat:target.kind==="tower"?previewEnemyTowerThreat(state,target.id):null,
+    source,ability,preview,towerThreat,
     ...(target.kind==="hero"&&source!=="ability"?{observedAction:observedHeroAction(actions,target.id,state,visible)}:{}),
     ...(aim===null&&source==="hover"?{automaticAttack:currentAutomaticAttack(state,target.id,visible)}:{})};
 }
@@ -380,6 +388,8 @@ function TargetInspectionPanel({info,paused,lockedAttack,showAutomatic}:{info:Ta
     {info.towerThreat&&<div className={"inspection-tower-threat"+(info.towerThreat.playerLocked?" locked":"")} data-testid="tower-inspection-threat">
       {towerThreatText(info.towerThreat)} · 塔冷却 {info.towerThreat.cooldown.toFixed(1)} 秒
     </div>}
+    {info.visibleTowerLock&&<div className="inspection-observed-action" data-testid="inspected-enemy-tower-lock"
+      data-target-id={info.visibleTowerLock.id}>当前可见锁定：{info.visibleTowerLock.name}</div>}
     {skill?<div className={`inspection-advice ${skill.preview.valid?"aim-valid":"aim-invalid"}`} data-testid="unit-skill-target-readiness">{paused?"暂停中 · ":""}{skill.preview.valid?"可施放 · 实际技能目标":skill.preview.reason??"暂不可施放"}</div>:<div className="inspection-advice" data-testid="target-readiness">{paused?"暂停中 · ":""}{blocked??(ready?
       (view.canAttackNow?"当前一击可补刀":"一击可补刀，"+(view.inRange?`等普攻 ${view.cooldown.toFixed(1)} 秒`:"需进入射程")):
       !view.inRange?"射程外 · 需接近":view.cooldown>0?`普攻冷却 ${view.cooldown.toFixed(1)} 秒`:"普攻可用 · 以实际命中为准")}</div>}
