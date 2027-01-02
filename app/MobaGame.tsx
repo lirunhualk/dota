@@ -2566,6 +2566,16 @@ export function MobaGame() {
                 <div><h2 id="scoreboard-title">对局战绩</h2><p>{paused?"游戏已暂停":"比赛仍在继续"} · 实时状态 · T / Esc 返回战场</p></div>
                 <button type="button" className="secondary-button" data-testid="scoreboard-close" onClick={(event)=>{restoreFocusAfterPointerClose(event);setScoreboardOpen(false);}}>返回 T / Esc</button>
               </div>
+              <div className="help-match-control">
+                <button type="button" className="secondary-button" data-testid="scoreboard-match-pause"
+                  aria-pressed={paused} aria-describedby="scoreboard-match-state"
+                  onClick={()=>setPaused(value=>!value)}>
+                  {paused?"继续比赛":"暂停比赛"}
+                </button>
+                <p id="scoreboard-match-state" role="status">
+                  {paused?"比赛已暂停，关闭战绩仍保持暂停。":"比赛仍在继续，可暂停后查看战绩。"}
+                </p>
+              </div>
               {buildScoreboard(state).map(team=>(
                 <section key={team.team} className={`scoreboard-team ${team.team}`} data-testid={`scoreboard-${team.team}`}>
                   <h3>{team.name} · 击杀 {team.kills} · 存活 {team.alive}/{team.rows.length} · 防御塔 {team.towers}/6</h3>
