@@ -640,51 +640,14 @@ const drawCombatVisuals = (
 };
 
 function drawDamagePopups(context:CanvasRenderingContext2D,popups:readonly DamagePopup[],time:number,camera:Camera,viewport:Viewport):void{
-  if(!popups.length)return;
-  // A label may obscure another separately settled number on the same
-  // target. Keep the original fading/lane geometry for isolated labels.
-  type Bounds={left:number;right:number;top:number;bottom:number};
-  const groups=new Map<string,number>();
-  if(popups.length>1)for(const p of popups){
-    if(!damagePopupDisplay(p,time))continue;
-    const k=p.targetId+"/"+p.direction;groups.set(k,(groups.get(k)??0)+1);
-  }
-  const placed=new Map<string,Bounds[]>();
-  const overlaps=(a:Bounds,b:Bounds)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-  let rect:DOMRect|null=null;
-  const visible=(b:Bounds)=>{
-    if(b.left<0||b.top<0||b.right>=viewport.width||b.bottom>=viewport.height)return false;
-    const canvas=context.canvas;rect??=canvas.getBoundingClientRect();
-    // Do not relocate a label normally obscured by the HUD or minimap
-    // into open space, or push a visible number underneath those panels.
-    return [[b.left,b.top],[b.right,b.top],[b.left,b.bottom],[b.right,b.bottom],
-      [(b.left+b.right)/2,(b.top+b.bottom)/2]].every(([x,y])=>
-      canvas.ownerDocument.elementFromPoint(rect!.left+x,rect!.top+y)===canvas);
-  };
   for(const popup of popups){
     const display=damagePopupDisplay(popup,time);if(!display)continue;
-    const target=worldToScreen(popup.position,camera,viewport);
-    let x=target.x+display.offset.x,y=target.y+display.offset.y;
+    const target=worldToScreen(popup.position,camera,viewport),x=target.x+display.offset.x,y=target.y+display.offset.y;
     if(x< -60||x>viewport.width+60||y< -30||y>viewport.height+30)continue;
     context.save();context.textAlign="center";context.textBaseline="middle";
     context.font="800 16px system-ui, sans-serif";context.lineWidth=3.5;context.lineJoin="round";
     context.globalAlpha=display.alpha;context.strokeStyle="rgba(5,10,12,.92)";context.fillStyle=damagePopupColor(popup);
-    const label=damagePopupLabel(popup),key=popup.targetId+"/"+popup.direction;
-    if((groups.get(key)??0)>1){
-      const m=context.measureText(label),pad=context.lineWidth/2;
-      const bounds=(px:number,py:number):Bounds=>({left:px-m.actualBoundingBoxLeft-pad,right:px+m.actualBoundingBoxRight+pad,
-        top:py-m.actualBoundingBoxAscent-pad,bottom:py+m.actualBoundingBoxDescent+pad});
-      const previous=placed.get(key)??[];
-      const original=bounds(x,y),collisions=previous.filter(b=>overlaps(original,b));
-      if(collisions.length&&visible(original)&&collisions.every(visible)){
-        for(const [dx,dy] of [[-18,0],[18,0],[-36,0],[36,0],[0,-18],[0,-36]]){
-          const next=bounds(x+dx,y+dy);
-          if(!previous.some(b=>overlaps(next,b))&&visible(next)){x+=dx;y+=dy;break;}
-        }
-      }
-      previous.push(bounds(x,y));placed.set(key,previous);
-    }
-    context.strokeText(label,x,y);context.fillText(label,x,y);
+    const label=damagePopupLabel(popup);context.strokeText(label,x,y);context.fillText(label,x,y);
     context.restore();
   }
 }
