@@ -1,4 +1,4 @@
-name: R132 actual public ally shield status audit
+name: R132 exact parent event representation diagnostic and shield audit
 on:
   push:
     branches:
@@ -172,6 +172,21 @@ jobs:
                   def tick(n):
                       old=snap()["tick"];assert old<=n
                       e=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;p.wait_for_timeout(150);return e
+                  def actual_events(n,ev):
+                      for expected in FIX[n]["events"]:
+                          identity=("type","tick","heroId","sourceId","targetId","slot")
+                          matches=[e for e in ev if all(e.get(k)==expected.get(k) for k in identity)]
+                          print("R132_EVENT_COMPARE "+json.dumps({"tick":n,"expected":expected,"actual":matches,"same":len(matches)==1 and matches[0]==expected},ensure_ascii=False),flush=True)
+                          assert len(matches)==1,(expected,matches,ev)
+                          found=matches[0]
+                          def compare(a,z,path=()):
+                              if isinstance(a,dict):
+                                  assert isinstance(z,dict) and set(a)==set(z),(path,a,z)
+                                  for k in a:compare(a[k],z[k],path+(k,))
+                              elif path==("at",) or (len(path)==2 and path[0] in ("position","sourcePosition","targetPosition") and path[1] in ("x","y")):
+                                  assert isinstance(a,(int,float)) and isinstance(z,(int,float)) and abs(a-z)<=1e-7,(path,a,z)
+                              else:assert a==z,(path,a,z)
+                          compare(expected,found)
                   def camera(x,y):
                       r=mm.bounding_box();at=(r["x"]+math.floor(x/3200*r["width"]+.5),r["y"]+math.floor(y/2200*r["height"]+.5));assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",at);p.mouse.click(*at);p.wait_for_timeout(160)
                   def screen(pos):
@@ -207,10 +222,10 @@ jobs:
                   results=[]
                   camera(890,525);tick(525);results.append(inspect(525));expect(melee).to_have_attribute("data-action-source",ALLY)
                   tick(529);results.append(inspect(529));expect(melee).to_have_attribute("data-action-source",ALLY)
-                  ev=tick(530);assert FIX[530]["events"][0] in ev;results.append(inspect(530));expect(melee).to_have_count(0)
+                  ev=tick(530);actual_events(530,ev);results.append(inspect(530));expect(melee).to_have_count(0)
                   before=snap();p.wait_for_timeout(650);same(before);inspect(530)
-                  ev=tick(536);assert all(e in ev for e in FIX[536]["events"]);results.append(inspect(536));expect(melee).to_have_count(0)
-                  camera(600,1120);tick(620);results.append(inspect(620));ev=tick(621);assert all(e in ev for e in FIX[621]["events"]);results.append(inspect(621))
+                  ev=tick(536);actual_events(536,ev);results.append(inspect(536));expect(melee).to_have_count(0)
+                  camera(600,1120);tick(620);results.append(inspect(620));ev=tick(621);actual_events(621,ev);results.append(inspect(621))
                   camera(2450,400);assert not hit(screen(FIX[621]["hero"]["position"]));expect(panel).to_have_count(0);expect(cue).to_have_count(0)
                   camera(600,1120);results.append(inspect(621));assert snap()["tick"]==621
                   camera(420,1550);tick(679);results.append(inspect(679));tick(680);results.append(inspect(680));tick(681);results.append(inspect(681))
@@ -393,6 +408,21 @@ jobs:
                   def tick(n):
                       old=snap()["tick"];assert old<=n
                       e=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;p.wait_for_timeout(150);return e
+                  def actual_events(n,ev):
+                      for expected in FIX[n]["events"]:
+                          identity=("type","tick","heroId","sourceId","targetId","slot")
+                          matches=[e for e in ev if all(e.get(k)==expected.get(k) for k in identity)]
+                          print("R132_EVENT_COMPARE "+json.dumps({"tick":n,"expected":expected,"actual":matches,"same":len(matches)==1 and matches[0]==expected},ensure_ascii=False),flush=True)
+                          assert len(matches)==1,(expected,matches,ev)
+                          found=matches[0]
+                          def compare(a,z,path=()):
+                              if isinstance(a,dict):
+                                  assert isinstance(z,dict) and set(a)==set(z),(path,a,z)
+                                  for k in a:compare(a[k],z[k],path+(k,))
+                              elif path==("at",) or (len(path)==2 and path[0] in ("position","sourcePosition","targetPosition") and path[1] in ("x","y")):
+                                  assert isinstance(a,(int,float)) and isinstance(z,(int,float)) and abs(a-z)<=1e-7,(path,a,z)
+                              else:assert a==z,(path,a,z)
+                          compare(expected,found)
                   def camera(x,y):
                       r=mm.bounding_box();at=(r["x"]+math.floor(x/3200*r["width"]+.5),r["y"]+math.floor(y/2200*r["height"]+.5));assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",at);p.mouse.click(*at);p.wait_for_timeout(160)
                   def screen(pos):
@@ -428,10 +458,10 @@ jobs:
                   results=[]
                   camera(890,525);tick(525);results.append(inspect(525));expect(melee).to_have_attribute("data-action-source",ALLY)
                   tick(529);results.append(inspect(529));expect(melee).to_have_attribute("data-action-source",ALLY)
-                  ev=tick(530);assert FIX[530]["events"][0] in ev;results.append(inspect(530));expect(melee).to_have_count(0)
+                  ev=tick(530);actual_events(530,ev);results.append(inspect(530));expect(melee).to_have_count(0)
                   before=snap();p.wait_for_timeout(650);same(before);inspect(530)
-                  ev=tick(536);assert all(e in ev for e in FIX[536]["events"]);results.append(inspect(536));expect(melee).to_have_count(0)
-                  camera(600,1120);tick(620);results.append(inspect(620));ev=tick(621);assert all(e in ev for e in FIX[621]["events"]);results.append(inspect(621))
+                  ev=tick(536);actual_events(536,ev);results.append(inspect(536));expect(melee).to_have_count(0)
+                  camera(600,1120);tick(620);results.append(inspect(620));ev=tick(621);actual_events(621,ev);results.append(inspect(621))
                   camera(2450,400);assert not hit(screen(FIX[621]["hero"]["position"]));expect(panel).to_have_count(0);expect(cue).to_have_count(0)
                   camera(600,1120);results.append(inspect(621));assert snap()["tick"]==621
                   camera(420,1550);tick(679);results.append(inspect(679));tick(680);results.append(inspect(680));tick(681);results.append(inspect(681))
