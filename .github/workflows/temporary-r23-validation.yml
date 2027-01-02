@@ -1,4 +1,4 @@
-name: R123 actual public core shield minimap marker audit
+name: R123 scoped actual core shield minimap marker acceptance
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '820d6546af38c7596a3a709951ce5af30fb9d074'
+          ref: '0135f6aad6ed018c5b31088a22be73ebad3c8973'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '820d6546af38c7596a3a709951ce5af30fb9d074'
-          test "$(git rev-parse HEAD^{tree})" = 'e7cdddd7daf9da077e814d57b790c754a9d6f167'
-          test "$(git rev-parse HEAD^)" = 'f363e6957d589550ea422f1df8e4219f104a1c18'
+          test "$(git rev-parse HEAD)" = '0135f6aad6ed018c5b31088a22be73ebad3c8973'
+          test "$(git rev-parse HEAD^{tree})" = '75ce8c3c5111e499ef1038fae77107c7cc0e5f2c'
+          test "$(git rev-parse HEAD^)" = '820d6546af38c7596a3a709951ce5af30fb9d074'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -59,7 +59,7 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact published parent
+      - name: Build exact isolated candidate
         run: npm run build
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
@@ -149,126 +149,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r123-parent.py" <<'PY'
-          """Natural public core-shield transitions and actual minimap core marker audit."""
-          import argparse,json,math,hashlib
-          from playwright.sync_api import sync_playwright,expect
-          TEAMS=("verdant","ember")
-          TRANSITIONS={"verdant":(22891,"tower-verdant-top-t2-12","core-verdant-17"),"ember":(25861,"tower-ember-mid-t2-21","core-ember-24")}
-          OBSERVE=r"""()=>{
-           const proto=CanvasRenderingContext2D.prototype,fill=proto.fillRect,stroke=proto.strokeRect;
-           const trace={frame:0,fill:[],stroke:[]};window.__r123MinimapTrace=trace;
-           proto.fillRect=function(x,y,w,h){
-             if(this.canvas.dataset?.testid==='minimap'){
-              if(x===0&&y===0){trace.frame++;trace.fill=[];trace.stroke=[]}
-              trace.fill.push({x,y,w,h,color:typeof this.fillStyle==='string'?this.fillStyle:'gradient',alpha:this.globalAlpha});
-             }
-             return fill.apply(this,arguments);
-           };
-           proto.strokeRect=function(x,y,w,h){
-             if(this.canvas.dataset?.testid==='minimap')trace.stroke.push({x,y,w,h,color:this.strokeStyle,width:this.lineWidth,dash:this.getLineDash()});
-             return stroke.apply(this,arguments);
-           };
-          }"""
-          CAPTURE=r"""(c,data)=>{
-           const ctx=c.getContext('2d'),r=c.getBoundingClientRect(),sx=c.width/r.width,sy=c.height/r.height,trace=window.__r123MinimapTrace;
-           const point={x:data.position.x/3200*r.width,y:data.position.y/2200*r.height};
-           const matches=trace.fill.filter(f=>Math.abs(f.x-(point.x-4))<.01&&Math.abs(f.y-(point.y-4))<.01&&f.w===8&&f.h===8);
-           const local=(radius)=>{
-            const l=Math.floor((point.x-radius)*sx),t=Math.floor((point.y-radius)*sy),right=Math.ceil((point.x+radius)*sx),bottom=Math.ceil((point.y+radius)*sy);
-            if(l<0||t<0||right>c.width||bottom>c.height)throw Error(JSON.stringify({point,sx,sy,l,t,right,bottom,width:c.width,height:c.height}));
-            const d=ctx.getImageData(l,t,right-l,bottom-t).data,inside=[];let team=0,outer=0;
-            for(let i=0;i<d.length;i+=4){
-             const p=i/4,x=(l+p%(right-l)+.5)/sx,y=(t+Math.floor(p/(right-l))+.5)/sy;
-             if(Math.abs(x-point.x)<=radius&&Math.abs(y-point.y)<=radius){
-              inside.push(...d.slice(i,i+4));if(data.rgb.every((n,k)=>Math.abs(n-d[i+k])<=4))team++;
-              if(Math.abs(x-point.x)>4.25||Math.abs(y-point.y)>4.25)outer++;
-             }
-            }
-            return {bytes:inside,teamCssPixels:team/(sx*sy),outerCssPixels:outer/(sx*sy)};
-           };
-           return {frame:trace.frame,css:[r.width,r.height],backing:[c.width,c.height],point,matches,stroke:trace.stroke,inner:local(2.5),outer:local(6),
-             actualHit:document.elementFromPoint(r.left+point.x,r.top+point.y)===c};
-          }"""
-          def scenario(b,url,w,h,smooth):
-           p=b.new_page(viewport={"width":1368,"height":912},device_scale_factor=2 if smooth else 1);errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
-           try:
-            p.goto(url,wait_until="networkidle");p.evaluate(OBSERVE)
-            if smooth:p.get_by_test_id("display-quality-menu").click()
-            p.get_by_test_id("hero-ranger").click();p.get_by_test_id("start-game").click()
-            p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked");p.keyboard.press("p");expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
-            p.keyboard.press("Escape");p.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-            def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-            def tick(n):
-             old=snap()["tick"];assert old<=n,(old,n)
-             events=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true).filter(e=>e.type==='coreExposed'||(e.type==='death'&&e.entityKind==='tower')):[]",n-old)
-             assert snap()["tick"]==n,(n,snap()["tick"]);p.wait_for_timeout(170);return events
-            assert snap()["seed"]==20260728 and snap()["timeScale"]==.5
-            tick(30);p.set_viewport_size({"width":w,"height":h});p.mouse.move(w*.44,h*.44);p.wait_for_timeout(170)
-            c=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap")
-            def core(team):return next(x for x in snap()["coreTactics"] if x["team"]==team)
-            def mapclick(x,y):
-             box=mm.bounding_box();xy=(box["x"]+box["width"]*x/3200,box["y"]+box["height"]*y/2200)
-             assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
-             before=snap();p.mouse.click(*xy);p.wait_for_timeout(140);after=snap()
-             assert all(before[k]==after[k] for k in ("tick","time","player","order","timeScale"))
-             return after["camera"]
-            center=mapclick(1600,1100)
-            def capture(team,shielded):
-             s=snap();q=core(team);assert q["alive"] and q["shielded"]==shielded and s["status"]=="playing" and s["player"]["alive"]
-             ref=p.get_by_test_id("core-objective-"+team);expect(ref).to_be_visible();expect(ref).to_have_attribute("data-status","shielded" if shielded else "exposed")
-             color="#63d39b" if team=="verdant" else "#ff775d";rgb=[int(color[i:i+2],16) for i in (1,3,5)]
-             m=mm.evaluate(CAPTURE,{"position":q["position"],"rgb":rgb})
-             assert len(m["matches"])==1 and m["matches"][0]["color"]==color and m["matches"][0]["alpha"]==1 and m["actualHit"],m
-             assert abs(m["backing"][0]-round(m["css"][0]*(1.35 if smooth else 1)))<=1
-             assert m["inner"]["teamCssPixels"]>=12,m
-             for key in ("inner","outer"):
-              a=m[key];a["sha256"]=hashlib.sha256(bytes(a.pop("bytes"))).hexdigest()
-             # Parent draws a solid unchanged team-color square with no core status stroke.
-             assert len(m["stroke"])==1,m["stroke"]
-             return {"tick":s["tick"],"core":q,"label":ref.inner_text(),"openLanes":ref.get_attribute("data-open-lanes"),"aria":ref.get_attribute("aria-label"),"camera":s["camera"],"map":m}
-            def attack_core(shielded):
-             s=snap();q=core("ember");assert s["player"]["alive"] and q["shielded"]==shielded
-             cam=mapclick(q["position"]["x"],q["position"]["y"]);box=c.bounding_box()
-             xy=(box["x"]+box["width"]/2+q["position"]["x"]-cam["x"],box["y"]+box["height"]/2+q["position"]["y"]-cam["y"])
-             assert c.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy),(xy,cam,box)
-             p.mouse.move(*xy);ins=p.get_by_test_id("target-inspection");expect(ins).to_have_attribute("data-target-id",q["id"])
-             before=snap();assert before["inspection"]["preview"]["blocked"]==("shielded-core" if shielded else None)
-             p.mouse.click(*xy,button="right");p.wait_for_timeout(120);after=snap()
-             assert all(before[k]==after[k] for k in ("tick","time","player","timeScale","camera","coreTactics"))
-             if shielded:
-              expect(p.locator(".toast")).to_contain_text("核心仍受内塔护盾保护");assert after["order"]==before["order"]
-             else:
-              assert after["order"]["type"]=="attack" and after["order"]["targetId"]==q["id"]
-             return {"shielded":shielded,"target":q["id"],"actualScreen":xy,"preview":before["inspection"]["preview"],"before":before["order"],"after":after["order"],"tick":after["tick"]}
-            results=[];attacks=[]
-            for team,(at,towerid,coreid) in TRANSITIONS.items():
-             tick(at-1);assert snap()["order"]=={"type":"idle"};assert snap()["camera"]==center
-             pre=capture(team,True);assert pre["openLanes"]==""
-             if team=="ember":
-              attacks.append(attack_core(True));assert mapclick(1600,1100)==center
-             ev=tick(at);post=capture(team,False)
-             assert pre["camera"]==post["camera"]==center and pre["map"]["matches"]==post["map"]["matches"]
-             assert pre["map"]["inner"]["sha256"]==post["map"]["inner"]["sha256"],(team,pre,post)
-             assert pre["map"]["outer"]["sha256"]==post["map"]["outer"]["sha256"],(team,pre,post)
-             assert any(e["type"]=="coreExposed" and e["coreId"]==coreid and e["tick"]==at for e in ev),ev
-             assert any(e["type"]=="death" and e["entityId"]==towerid and e["tick"]==at for e in ev),ev
-             assert post["openLanes"] and not next(t for t in snap()["towerTactics"] if t["id"]==towerid)["alive"]
-             results.append({"team":team,"pre":pre,"post":post,"actualTransitionEvents":ev})
-             if team=="ember":attacks.append(attack_core(False))
-            assert not errors,errors
-            return {"viewport":[w,h],"smooth":smooth,"seed":20260728,"transitions":results,"actualEnemyCoreOrders":attacks,"pageErrors":errors}
-           finally:p.close()
-          def main():
-           x=argparse.ArgumentParser();x.add_argument("--url",required=True);x.add_argument("--chromium",required=True);x.add_argument("--baseline",action="store_true");x.add_argument("--smooth",action="store_true");a=x.parse_args()
-           with sync_playwright() as pl:
-            b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-            try:
-             for w,h in [(1368,912),(1024,768),(390,844)]:print("R123_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth),ensure_ascii=False),flush=True)
-            finally:b.close()
-          if __name__=="__main__":main()
-          PY
-          timeout 600s python -u "$RUNNER_TEMP/r123-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 600s python -u scripts/verify-minimap-core-shield-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -276,14 +157,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '820d6546af38c7596a3a709951ce5af30fb9d074'
+          ref: '0135f6aad6ed018c5b31088a22be73ebad3c8973'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '820d6546af38c7596a3a709951ce5af30fb9d074'
-          test "$(git rev-parse HEAD^{tree})" = 'e7cdddd7daf9da077e814d57b790c754a9d6f167'
-          test "$(git rev-parse HEAD^)" = 'f363e6957d589550ea422f1df8e4219f104a1c18'
+          test "$(git rev-parse HEAD)" = '0135f6aad6ed018c5b31088a22be73ebad3c8973'
+          test "$(git rev-parse HEAD^{tree})" = '75ce8c3c5111e499ef1038fae77107c7cc0e5f2c'
+          test "$(git rev-parse HEAD^)" = '820d6546af38c7596a3a709951ce5af30fb9d074'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -322,7 +203,7 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact published parent
+      - name: Build exact isolated candidate
         run: npm run build
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
@@ -412,123 +293,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r123-parent.py" <<'PY'
-          """Natural public core-shield transitions and actual minimap core marker audit."""
-          import argparse,json,math,hashlib
-          from playwright.sync_api import sync_playwright,expect
-          TEAMS=("verdant","ember")
-          TRANSITIONS={"verdant":(22891,"tower-verdant-top-t2-12","core-verdant-17"),"ember":(25861,"tower-ember-mid-t2-21","core-ember-24")}
-          OBSERVE=r"""()=>{
-           const proto=CanvasRenderingContext2D.prototype,fill=proto.fillRect,stroke=proto.strokeRect;
-           const trace={frame:0,fill:[],stroke:[]};window.__r123MinimapTrace=trace;
-           proto.fillRect=function(x,y,w,h){
-             if(this.canvas.dataset?.testid==='minimap'){
-              if(x===0&&y===0){trace.frame++;trace.fill=[];trace.stroke=[]}
-              trace.fill.push({x,y,w,h,color:typeof this.fillStyle==='string'?this.fillStyle:'gradient',alpha:this.globalAlpha});
-             }
-             return fill.apply(this,arguments);
-           };
-           proto.strokeRect=function(x,y,w,h){
-             if(this.canvas.dataset?.testid==='minimap')trace.stroke.push({x,y,w,h,color:this.strokeStyle,width:this.lineWidth,dash:this.getLineDash()});
-             return stroke.apply(this,arguments);
-           };
-          }"""
-          CAPTURE=r"""(c,data)=>{
-           const ctx=c.getContext('2d'),r=c.getBoundingClientRect(),sx=c.width/r.width,sy=c.height/r.height,trace=window.__r123MinimapTrace;
-           const point={x:data.position.x/3200*r.width,y:data.position.y/2200*r.height};
-           const matches=trace.fill.filter(f=>Math.abs(f.x-(point.x-4))<.01&&Math.abs(f.y-(point.y-4))<.01&&f.w===8&&f.h===8);
-           const local=(radius)=>{
-            const l=Math.floor((point.x-radius)*sx),t=Math.floor((point.y-radius)*sy),right=Math.ceil((point.x+radius)*sx),bottom=Math.ceil((point.y+radius)*sy);
-            if(l<0||t<0||right>c.width||bottom>c.height)throw Error(JSON.stringify({point,sx,sy,l,t,right,bottom,width:c.width,height:c.height}));
-            const d=ctx.getImageData(l,t,right-l,bottom-t).data,inside=[];let team=0,outer=0;
-            for(let i=0;i<d.length;i+=4){
-             const p=i/4,x=(l+p%(right-l)+.5)/sx,y=(t+Math.floor(p/(right-l))+.5)/sy;
-             if(Math.abs(x-point.x)<=radius&&Math.abs(y-point.y)<=radius){
-              inside.push(...d.slice(i,i+4));if(data.rgb.every((n,k)=>Math.abs(n-d[i+k])<=4))team++;
-              if(Math.abs(x-point.x)>4.25||Math.abs(y-point.y)>4.25)outer++;
-             }
-            }
-            return {bytes:inside,teamCssPixels:team/(sx*sy),outerCssPixels:outer/(sx*sy)};
-           };
-           return {frame:trace.frame,css:[r.width,r.height],backing:[c.width,c.height],point,matches,stroke:trace.stroke,inner:local(2.5),outer:local(6),
-             actualHit:document.elementFromPoint(r.left+point.x,r.top+point.y)===c};
-          }"""
-          def scenario(b,url,w,h,smooth):
-           p=b.new_page(viewport={"width":1368,"height":912},device_scale_factor=2 if smooth else 1);errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
-           try:
-            p.goto(url,wait_until="networkidle");p.evaluate(OBSERVE)
-            if smooth:p.get_by_test_id("display-quality-menu").click()
-            p.get_by_test_id("hero-ranger").click();p.get_by_test_id("start-game").click()
-            p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.pointerLocked");p.keyboard.press("p");expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
-            p.keyboard.press("Escape");p.wait_for_function("document.pointerLockElement===null && !window.__TRILANE_TEST__.snapshot().pointerLocked")
-            def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-            def tick(n):
-             old=snap()["tick"];assert old<=n,(old,n)
-             events=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true).filter(e=>e.type==='coreExposed'||(e.type==='death'&&e.entityKind==='tower')):[]",n-old)
-             assert snap()["tick"]==n,(n,snap()["tick"]);p.wait_for_timeout(170);return events
-            assert snap()["seed"]==20260728 and snap()["timeScale"]==.5
-            tick(30);p.set_viewport_size({"width":w,"height":h});p.mouse.move(w*.44,h*.44);p.wait_for_timeout(170)
-            c=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap")
-            def core(team):return next(x for x in snap()["coreTactics"] if x["team"]==team)
-            def mapclick(x,y):
-             box=mm.bounding_box();xy=(box["x"]+box["width"]*x/3200,box["y"]+box["height"]*y/2200)
-             assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
-             before=snap();p.mouse.click(*xy);p.wait_for_timeout(140);after=snap()
-             assert all(before[k]==after[k] for k in ("tick","time","player","order","timeScale"))
-             return after["camera"]
-            center=mapclick(1600,1100)
-            def capture(team,shielded):
-             s=snap();q=core(team);assert q["alive"] and q["shielded"]==shielded and s["status"]=="playing" and s["player"]["alive"]
-             ref=p.get_by_test_id("core-objective-"+team);expect(ref).to_be_visible();expect(ref).to_have_attribute("data-status","shielded" if shielded else "exposed")
-             color="#63d39b" if team=="verdant" else "#ff775d";rgb=[int(color[i:i+2],16) for i in (1,3,5)]
-             m=mm.evaluate(CAPTURE,{"position":q["position"],"rgb":rgb})
-             assert len(m["matches"])==1 and m["matches"][0]["color"]==color and m["matches"][0]["alpha"]==1 and m["actualHit"],m
-             assert abs(m["backing"][0]-round(m["css"][0]*(1.35 if smooth else 1)))<=1
-             assert m["inner"]["teamCssPixels"]>=12,m
-             for key in ("inner","outer"):
-              a=m[key];a["sha256"]=hashlib.sha256(bytes(a.pop("bytes"))).hexdigest()
-             # Parent draws a solid unchanged team-color square with no core status stroke.
-             assert len(m["stroke"])==1,m["stroke"]
-             return {"tick":s["tick"],"core":q,"label":ref.inner_text(),"openLanes":ref.get_attribute("data-open-lanes"),"aria":ref.get_attribute("aria-label"),"camera":s["camera"],"map":m}
-            def attack_core(shielded):
-             s=snap();q=core("ember");assert s["player"]["alive"] and q["shielded"]==shielded
-             cam=mapclick(q["position"]["x"],q["position"]["y"]);box=c.bounding_box()
-             xy=(box["x"]+box["width"]/2+q["position"]["x"]-cam["x"],box["y"]+box["height"]/2+q["position"]["y"]-cam["y"])
-             assert c.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy),(xy,cam,box)
-             p.mouse.move(*xy);ins=p.get_by_test_id("target-inspection");expect(ins).to_have_attribute("data-target-id",q["id"])
-             before=snap();assert before["inspection"]["preview"]["blocked"]==("shielded-core" if shielded else None)
-             p.mouse.click(*xy,button="right");p.wait_for_timeout(120);after=snap()
-             assert all(before[k]==after[k] for k in ("tick","time","player","timeScale","camera","coreTactics"))
-             if shielded:
-              expect(p.locator(".toast")).to_contain_text("核心仍受内塔护盾保护");assert after["order"]==before["order"]
-             else:
-              assert after["order"]["type"]=="attack" and after["order"]["targetId"]==q["id"]
-             return {"shielded":shielded,"target":q["id"],"actualScreen":xy,"preview":before["inspection"]["preview"],"before":before["order"],"after":after["order"],"tick":after["tick"]}
-            results=[];attacks=[]
-            for team,(at,towerid,coreid) in TRANSITIONS.items():
-             tick(at-1);assert snap()["order"]=={"type":"idle"};assert snap()["camera"]==center
-             pre=capture(team,True);assert pre["openLanes"]==""
-             if team=="ember":
-              attacks.append(attack_core(True));assert mapclick(1600,1100)==center
-             ev=tick(at);post=capture(team,False)
-             assert pre["camera"]==post["camera"]==center and pre["map"]["matches"]==post["map"]["matches"]
-             assert pre["map"]["inner"]["sha256"]==post["map"]["inner"]["sha256"],(team,pre,post)
-             assert pre["map"]["outer"]["sha256"]==post["map"]["outer"]["sha256"],(team,pre,post)
-             assert any(e["type"]=="coreExposed" and e["coreId"]==coreid and e["tick"]==at for e in ev),ev
-             assert any(e["type"]=="death" and e["entityId"]==towerid and e["tick"]==at for e in ev),ev
-             assert post["openLanes"] and not next(t for t in snap()["towerTactics"] if t["id"]==towerid)["alive"]
-             results.append({"team":team,"pre":pre,"post":post,"actualTransitionEvents":ev})
-             if team=="ember":attacks.append(attack_core(False))
-            assert not errors,errors
-            return {"viewport":[w,h],"smooth":smooth,"seed":20260728,"transitions":results,"actualEnemyCoreOrders":attacks,"pageErrors":errors}
-           finally:p.close()
-          def main():
-           x=argparse.ArgumentParser();x.add_argument("--url",required=True);x.add_argument("--chromium",required=True);x.add_argument("--baseline",action="store_true");x.add_argument("--smooth",action="store_true");a=x.parse_args()
-           with sync_playwright() as pl:
-            b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-            try:
-             for w,h in [(1368,912),(1024,768),(390,844)]:print("R123_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth),ensure_ascii=False),flush=True)
-            finally:b.close()
-          if __name__=="__main__":main()
-          PY
-          timeout 600s python -u "$RUNNER_TEMP/r123-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 600s python -u scripts/verify-minimap-core-shield-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth

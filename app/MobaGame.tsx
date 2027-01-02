@@ -2291,8 +2291,8 @@ export function MobaGame() {
             ref={minimapRef}
             className="minimap"
             data-testid="minimap"
-            aria-label="小地图；触摸或左键点击、拖拽移动镜头，右键移动英雄，A/M 后点击移动英雄"
-            title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位 · 粉红虚线圈为当前威胁你的敌方星陨"
+            aria-label="小地图；触摸或左键点击、拖拽移动镜头，右键移动英雄，A/M 后点击移动英雄；浅蓝框表示核心护盾，破任一路内塔后消失"
+            title="左键点击或拖拽移动镜头 · 右键移动英雄（青色圆圈） · A 后左键攻击移动（橙色菱形） · 红色方框为当前直接攻击目标，F 定位 · 粉红虚线圈为当前威胁你的敌方星陨 · 浅蓝框表示核心护盾，破任一路内塔后消失"
             onPointerDown={handleMinimapTouchDown}
             onPointerMove={handleMinimapTouchMove}
             onPointerUp={event=>finishMinimapTouch(event,true)}
