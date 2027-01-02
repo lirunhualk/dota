@@ -77,6 +77,7 @@ import {collectDamagePopups,damagePopupLabel,type DamagePopup} from "./game/dama
 import {buildScoreboard,type ScoreboardTeam} from "./game/scoreboard";
 import {isAbilityAim,panelShortcutCloses,shouldCancelPlayerAim,shouldIgnoreBattleShortcut} from "./game/player-input";
 import {playerHitLossLabel,recentPlayerHit} from "./game/player-hit";
+import {playerHealReceiptUpdate,recentPlayerHeal,playerHealLabel,type PlayerHealReceipt} from "./player-heal-receipt";
 import {coreObjective,type CoreObjective} from "./game/core-objectives";
 import {nextWavePreview} from "./game/wave-preview";
 import {playerExperienceReadout} from "./player-experience";
@@ -647,6 +648,7 @@ export function MobaGame() {
   const [exitConfirm,setExitConfirm]=useState(false);
   const [scoreboardOpen,setScoreboardOpen]=useState(false);
   const [feed, setFeed] = useState<FeedEntry[]>([]);
+  const [healReceipt,setHealReceipt]=useState<PlayerHealReceipt|null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [inspection,setInspection]=useState<TargetInspection|null>(null);
   const [friendlyTowerInspection,setFriendlyTowerInspection]=useState<FriendlyTowerInspection|null>(null);
@@ -781,6 +783,8 @@ export function MobaGame() {
   const pushEvents = useCallback((events: GameEvent[], state: GameState) => {
     collectObservedHeroActions(observedActionsRef.current,state,events,observedVisibility(canvasRef.current,cameraRef.current));
     collectObservedFriendlyMelee(observedFriendlyMeleeRef.current,state,events,observedVisibility(canvasRef.current,cameraRef.current));
+    const heal=playerHealReceiptUpdate(events,state.playerHeroId);
+    if(heal!==undefined)setHealReceipt(heal);
     // The native death/respawn batch invalidates a targeting gesture even
     // when multiple simulation ticks complete before a UI render.
     if (aimingRef.current !== null && shouldCancelPlayerAim(state, events)) {
@@ -849,6 +853,7 @@ export function MobaGame() {
       minimapDragRef.current=false;minimapGestureRef.current=null;minimapTouchPointerRef.current=null;
       combatVisualsRef.current=[];damagePopupsRef.current=[];observedActionsRef.current.clear();observedFriendlyMeleeRef.current.clear();
       keysRef.current.clear();
+      setHealReceipt(null);
       setFeed([
         {
           id: (feedSerialRef.current += 1),
@@ -891,7 +896,7 @@ export function MobaGame() {
     modalOpenRef.current=false;restoreBattleFocusRef.current=false;
     pausedRef.current=false;setPaused(false);timeScaleRef.current=DEFAULT_TIME_SCALE;setTimeScale(DEFAULT_TIME_SCALE);
     if(toastTimerRef.current!==null){window.clearTimeout(toastTimerRef.current);toastTimerRef.current=null;}
-    setToast(null);setFeed([]);
+    setToast(null);setFeed([]);setHealReceipt(null);
     setShopOpen(false);setHelpOpen(false);setScoreboardOpen(false);setExitConfirm(false);
     stateRef.current=null;setGameState(null);setScreen("menu");
     // Display-quality preference and the monotonically increasing seed
@@ -2120,6 +2125,7 @@ export function MobaGame() {
   const playerTeamWon = state.status === "victory";
   const towerThreat=playerTowerThreat(state);
   const lastHit=recentPlayerHit(state);
+  const lastHeal=recentPlayerHeal(healReceipt,state.time,player.alive,state.status==="playing");
   const playerEffects=playerEffectSummaries(state);
   const meteorThreats=playerMeteorThreats(state),meteorThreat=meteorThreats[0];
   const unitAimActive=isAbilityAim(aiming)&&HERO_CLASSES[player.heroClass].abilities[aiming].targetMode==="unit";
@@ -2353,7 +2359,7 @@ export function MobaGame() {
                   普攻 {ordinaryAttackLabel}
                 </span>
               </div>
-              <div className="status-bar">
+              <div className={`status-bar${lastHeal?" has-heal-receipt":""}`}>
                 <span
                   style={{
                     width: `${percent(player.health, player.stats.maxHealth)}%`,
@@ -2362,6 +2368,9 @@ export function MobaGame() {
                 <b>
                   {Math.ceil(player.health)} / {Math.round(player.stats.maxHealth)}
                 </b>
+                {lastHeal&&<small className="player-heal-receipt" data-testid="player-last-heal"
+                  data-amount={lastHeal.amount} aria-label={`最近实际回复 ${shopNumber(lastHeal.amount)} 生命`}
+                  title={`最近实际回复 ${shopNumber(lastHeal.amount)} 生命`}>{playerHealLabel(lastHeal.amount)}</small>}
               </div>
               <div className="status-bar mana">
                 <span
