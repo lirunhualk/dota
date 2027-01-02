@@ -2663,6 +2663,7 @@ export function MobaGame() {
                   >
                 ).map(([itemId, item]) => {
                   const eligibility=previewPlayerPurchase(state,itemId);
+                  const purchaseReason=eligibility.reason==="金币不足"?`金币不足 · 缺${Math.ceil(item.cost-player.gold)}金`:eligibility.reason;
                   const effect=previewPlayerItemEffect(state,itemId);
                   const ownedCount=player.inventory.filter(id=>id===itemId).length;
                   return <article className="shop-card" key={itemId}>
@@ -2680,8 +2681,8 @@ export function MobaGame() {
                       className="buy-button"
                       data-testid={`buy-${itemId}`}
                       disabled={!eligibility.ok}
-                      title={eligibility.reason??`购买 ${item.name}`}
-                      aria-label={`${item.name}，${item.cost} 金${eligibility.reason?`，${eligibility.reason}`:"，可购买"}`}
+                      title={purchaseReason??`购买 ${item.name}`}
+                      aria-label={`${item.name}，${item.cost} 金${purchaseReason?`，${purchaseReason}`:"，可购买"}`}
                       onClick={() => {
                         const liveState = stateRef.current;
                         if (!liveState) return;
@@ -2693,7 +2694,7 @@ export function MobaGame() {
                       }}
                     >
                       <span>{item.cost} 金</span>
-                      {!eligibility.ok&&shopStatus.status==="in-range"&&<small>{eligibility.reason}</small>}
+                      {!eligibility.ok&&shopStatus.status==="in-range"&&<small>{purchaseReason}</small>}
                     </button>
                   </article>;
                 })}
