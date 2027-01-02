@@ -1,4 +1,4 @@
-name: R132 exact parent event representation diagnostic and shield audit
+name: R134 actual accepted move during genuine native stun parent audit
 on:
   push:
     branches:
@@ -149,99 +149,95 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r132-parent.py" <<'PY'
-          """Actual public first-two allied Guardian W shield, absorption and expiry."""
+          cat > "$RUNNER_TEMP/r134-parent.py" <<'PY'
+          """Actual accepted ordinary move during published natural hostile meteor stun."""
           import argparse,json,math
+          from pathlib import Path
           from playwright.sync_api import sync_playwright,expect
-          FIX={r["tick"]:r for r in json.loads("[{\"tick\":525,\"time\":17.50000000000003,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"health\":173.80100000000266,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":0.2000000000000024,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":0.2000000000000024,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"summary\":null,\"label\":null,\"events\":[]},{\"tick\":529,\"time\":17.63333333333337,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"health\":145.3176666666693,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":0.0666666666666691,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":0.0666666666666691,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"summary\":null,\"label\":null,\"events\":[]},{\"tick\":530,\"time\":17.666666666666703,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":887.0504085139338,\"y\":420.1678992411386},\"health\":145.38433333333597,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":0.03333333333333576,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":5,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":0.03333333333333576,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":5,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":5,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 5.0\",\"events\":[{\"at\":17.666666666666703,\"tick\":530,\"type\":\"cast\",\"heroId\":\"hero-verdant-2-2\",\"slot\":\"W\",\"abilityName\":\"磐石护盾\",\"position\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"sourcePosition\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"sourceTeam\":\"verdant\",\"heroClass\":\"guardian\"}]},{\"tick\":531,\"time\":17.70000000000004,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":885.428914666325,\"y\":424.0819894478931},\"health\":145.45100000000264,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":2.42861286636753e-15,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":4.966666666666667,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":2.42861286636753e-15,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":4.966666666666667,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":4.966666666666667,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 5.0\",\"events\":[]},{\"tick\":536,\"time\":17.866666666666713,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":871.7246763413734,\"y\":457.1623647436889},\"health\":274.78433333333595,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":4.800000000000001,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":4,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":4.800000000000001,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":4,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":4.800000000000001,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 4.8\",\"events\":[{\"at\":17.866666666666713,\"tick\":536,\"type\":\"cast\",\"heroId\":\"hero-verdant-2-2\",\"slot\":\"E\",\"abilityName\":\"战意怒吼\",\"position\":{\"x\":874.967664036591,\"y\":449.33418433017994},\"sourcePosition\":{\"x\":874.967664036591,\"y\":449.33418433017994},\"sourceTeam\":\"verdant\",\"heroClass\":\"guardian\"},{\"at\":17.866666666666713,\"tick\":536,\"type\":\"heal\",\"targetId\":\"hero-verdant-2-2\",\"amount\":129}]},{\"tick\":620,\"time\":20.666666666666853,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":599.3137099430944,\"y\":1114.7295194784385},\"health\":280.38433333333563,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":2.0000000000000107,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.2000000000000046,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":2.0000000000000107,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.2000000000000046,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":2.0000000000000107,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 2.0\",\"events\":[]},{\"tick\":621,\"time\":20.700000000000188,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":596.0707222478768,\"y\":1122.5576998919475},\"health\":280.4510000000023,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":1.9666666666666772,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.1666666666666712,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":1.9666666666666772,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.1666666666666712,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":1.9666666666666772,\"count\":1,\"shield\":65.32400000000001,\"harmful\":false},\"label\":\"65.3 / 2.0\",\"events\":[{\"at\":20.700000000000188,\"tick\":621,\"type\":\"cast\",\"heroId\":\"hero-ember-2-7\",\"slot\":\"Q\",\"abilityName\":\"奥术弹\",\"targetId\":\"hero-verdant-2-2\",\"position\":{\"x\":599.3137099430944,\"y\":1114.7295194784385},\"sourcePosition\":{\"x\":791.3852996070145,\"y\":777.8550612931109},\"sourceTeam\":\"ember\",\"heroClass\":\"arcanist\"},{\"at\":20.700000000000188,\"tick\":621,\"type\":\"damage\",\"sourceId\":\"hero-ember-2-7\",\"targetId\":\"hero-verdant-2-2\",\"amount\":0,\"damageType\":\"magic\",\"targetPosition\":{\"x\":599.3137099430944,\"y\":1114.7295194784385},\"targetRadius\":25}]},{\"tick\":679,\"time\":22.633333333333617,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":422.4139617942916,\"y\":1541.7441349379126},\"health\":284.31766666666874,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":0.03333333333334109,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":0.03333333333334109,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":0.03333333333334109,\"count\":1,\"shield\":65.32400000000001,\"harmful\":false},\"label\":\"65.3 / 0.1\",\"events\":[]},{\"tick\":680,\"time\":22.666666666666952,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":419.7986491368581,\"y\":1548.0571836584843},\"health\":284.3843333333354,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":7.757683384568281e-15,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":7.757683384568281e-15,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":7.757683384568281e-15,\"count\":1,\"shield\":65.32400000000001,\"harmful\":false},\"label\":\"65.3 / 0.1\",\"events\":[]},{\"tick\":681,\"time\":22.700000000000287,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":417.1833364794246,\"y\":1554.370232379056},\"health\":284.45100000000207,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[],\"firstTwo\":[],\"summary\":null,\"label\":null,\"events\":[]}]")}
-          ALLY="hero-verdant-2-2"
-          INIT="""()=>{const proto=CanvasRenderingContext2D.prototype,original=proto.fillText;window.r132Texts=[];
-          proto.fillText=function(t,x,y,...rest){const result=original.call(this,t,x,y,...rest);if(this.canvas?.dataset?.testid==='battle-canvas'&&this.font==='8px ui-monospace'){
-            window.r132Texts.push({text:String(t),x,y,font:this.font,width:this.measureText(t).width,align:this.textAlign,fill:this.fillStyle});if(window.r132Texts.length>400)window.r132Texts.splice(0,200);}return result;};}"""
+          ROUTE=json.loads((Path.cwd()/"scripts"/"r35-meteor-route.json").read_text())
           def scenario(b,url,w,h,smooth,baseline):
-              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2 if smooth else 1);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)));p.add_init_script("("+INIT+")()")
+              ctx=b.new_context(viewport={"width":1368,"height":912},has_touch=True,device_scale_factor=2 if smooth else 1);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
               try:
                   p.goto(url,wait_until="networkidle",timeout=20000)
                   if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
                   p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
                   pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续");assert p.evaluate("document.pointerLockElement===null")
-                  canvas=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");panel=p.get_by_test_id("friendly-hero-inspection");cue=p.get_by_test_id("inspected-friendly-shield");melee=p.get_by_test_id("observed-friendly-action")
-                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-                  assert snap()["seed"]==20260728 and snap()["timeScale"]==.5
-                  assert canvas.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  mm=p.get_by_test_id("minimap");canvas=p.get_by_test_id("battle-canvas");command=p.get_by_test_id("player-command-status");cue=command.locator("strong");banner=p.get_by_test_id("targeting-status");stun=p.get_by_test_id("player-effect-stun");attack=p.get_by_test_id("player-attack-cycle")
+                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
                   def tick(n):
-                      old=snap()["tick"];assert old<=n
-                      e=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;p.wait_for_timeout(150);return e
-                  def actual_events(n,ev):
-                      for expected in FIX[n]["events"]:
-                          identity=("type","tick","heroId","sourceId","targetId","slot")
-                          matches=[e for e in ev if all(e.get(k)==expected.get(k) for k in identity)]
-                          print("R132_EVENT_COMPARE "+json.dumps({"tick":n,"expected":expected,"actual":matches,"same":len(matches)==1 and matches[0]==expected},ensure_ascii=False),flush=True)
-                          assert len(matches)==1,(expected,matches,ev)
-                          found=matches[0]
-                          def compare(a,z,path=()):
-                              if isinstance(a,dict):
-                                  assert isinstance(z,dict) and set(a)==set(z),(path,a,z)
-                                  for k in a:compare(a[k],z[k],path+(k,))
-                              elif path==("at",) or (len(path)==2 and path[0] in ("position","sourcePosition","targetPosition") and path[1] in ("x","y")):
-                                  assert isinstance(a,(int,float)) and isinstance(z,(int,float)) and abs(a-z)<=1e-7,(path,a,z)
-                              else:assert a==z,(path,a,z)
-                          compare(expected,found)
-                  def camera(x,y):
-                      r=mm.bounding_box();at=(r["x"]+math.floor(x/3200*r["width"]+.5),r["y"]+math.floor(y/2200*r["height"]+.5));assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",at);p.mouse.click(*at);p.wait_for_timeout(160)
-                  def screen(pos):
-                      c=snap()["camera"];r=canvas.bounding_box();return (r["x"]+r["width"]/2+pos["x"]-c["x"],r["y"]+r["height"]/2+pos["y"]-c["y"])
-                  def hit(pnt):
-                      return 0<=pnt[0]<w and 0<=pnt[1]<h and canvas.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pnt)
-                  def same(a):
-                      v=snap();assert all(a[k]==v[k] for k in ["player","order","tick","timeScale","camera"]),(a,v)
-                  def inspect(n):
-                      ref=FIX[n];u=next(x for x in snap()["aiTactics"] if x["id"]==ALLY);assert u["alive"] and abs(u["health"]-ref["hero"]["health"])<1e-7
-                      assert all(abs(u["position"][k]-ref["hero"]["position"][k])<1e-7 for k in ("x","y"))
-                      x,y=screen(u["position"]);assert hit((x,y)),(n,x,y,snap()["camera"])
-                      a=snap();p.mouse.move(x,y);expect(panel).to_have_attribute("data-hero-id",ALLY);expect(panel).to_contain_text("岩卫");assert abs(float(panel.get_attribute("data-health"))-u["health"])<1e-7;same(a)
-                      # Observe exactly the actual rendered status text at this unit's
-                      # position, not a filtered summary or a hidden native status.
-                      p.evaluate("window.r132Texts=[]");p.wait_for_timeout(150)
-                      expected=" ".join(v["type"][:3].upper() for v in ref["firstTwo"]);y+=u["radius"]+12
-                      found=[v for v in p.evaluate("window.r132Texts") if abs(v["x"]-x)<.02 and abs(v["y"]-y)<.02]
-                      if expected:
-                          m=[v for v in found if v["text"]==expected];assert m,(n,expected,found)
-                          v=m[-1];assert v["font"]=="8px ui-monospace" and v["align"]=="center" and v["width"]>0
-                          assert all(hit(k) for k in [(x,y),(x-v["width"]/2,y-4),(x+v["width"]/2,y+4)]),(n,v,w,h)
-                      else:assert not found,(n,found);v=None
-                      if baseline or not ref["summary"]:expect(cue).to_have_count(0);geom=None
-                      else:
-                          summary=ref["summary"];amount,seconds=ref["label"].split(" / ");expect(cue).to_have_text(f"护盾 {amount} · {seconds}s")
-                          assert abs(float(cue.get_attribute("data-shield"))-summary["shield"])<1e-7 and abs(float(cue.get_attribute("data-remaining"))-summary["remaining"])<1e-7
-                          geom=cue.bounding_box();assert geom and geom["x"]>=0 and geom["y"]>=0 and geom["x"]+geom["width"]<=w+1 and geom["y"]+geom["height"]<=h+1
-                          assert cue.evaluate("e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1&&getComputedStyle(e).pointerEvents==='none'")
-                          for item in [mm,pause,p.get_by_test_id("stop-command"),p.get_by_test_id("speed-toggle"),p.get_by_test_id("recenter-hero"),*[p.get_by_test_id("ability-"+k) for k in "QWER"]]:
-                              z=item.bounding_box();assert z;assert not(min(geom["x"]+geom["width"],z["x"]+z["width"])-max(geom["x"],z["x"])>1 and min(geom["y"]+geom["height"],z["y"]+z["height"])-max(geom["y"],z["y"])>1),(geom,z)
-                      return {"tick":n,"nativeReferenceShield":ref["summary"],"actualHP":u["health"],"actualWorldStatus":v,"cueGeometry":geom}
-                  results=[]
-                  camera(890,525);tick(525);results.append(inspect(525));expect(melee).to_have_attribute("data-action-source",ALLY)
-                  tick(529);results.append(inspect(529));expect(melee).to_have_attribute("data-action-source",ALLY)
-                  ev=tick(530);actual_events(530,ev);results.append(inspect(530));expect(melee).to_have_count(0)
-                  before=snap();p.wait_for_timeout(650);same(before);inspect(530)
-                  ev=tick(536);actual_events(536,ev);results.append(inspect(536));expect(melee).to_have_count(0)
-                  camera(600,1120);tick(620);results.append(inspect(620));ev=tick(621);actual_events(621,ev);results.append(inspect(621))
-                  camera(2450,400);assert not hit(screen(FIX[621]["hero"]["position"]));expect(panel).to_have_count(0);expect(cue).to_have_count(0)
-                  camera(600,1120);results.append(inspect(621));assert snap()["tick"]==621
-                  camera(420,1550);tick(679);results.append(inspect(679));tick(680);results.append(inspect(680));tick(681);results.append(inspect(681))
-                  assert snap()["order"]=={"type":"idle"} and snap()["timeScale"]==.5 and not errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"observations":results,"actualW530":True,"actualE536":True,"actualZeroHPDamage621":True,"actualExpiry681":True,"panClearsAndReturnsCurrentOnly":True,"nativeInputUnchanged":True,"pageErrors":errors}
+                      old=snap()["tick"];assert old<=n;ev=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;return ev
+                  def stunremain(s):return max([v["remaining"] for v in s["player"]["statuses"] if v["type"]=="stun" and v["remaining"]>0],default=0)
+                  assert snap()["seed"]==ROUTE["seed"] and snap()["timeScale"]==.5
+                  box=mm.bounding_box();assert (box["width"],box["height"])==(204,142)
+                  for c in ROUTE["route"]:
+                      tick(c["tick"]);p.mouse.click(box["x"]+c["x"],box["y"]+c["y"],button="right");actual=snap()["order"];assert actual["type"]=="move"
+                      dest=actual["destination"];expectd=c["dest"];assert abs(dest["x"]-max(24,min(3176,expectd["x"])))<1e-5 and abs(dest["y"]-max(24,min(2176,expectd["y"])))<1e-5,(c,actual)
+                  obs=ROUTE["nativeObservation"];events=tick(obs["tick"]);cast=next(e for e in events if e["type"]=="cast" and e["tick"]==obs["tick"] and e["heroId"]==obs["event"]["heroId"] and e["slot"]=="R")
+                  assert cast["position"]==obs["event"]["position"] and snap()["player"]["position"]==obs["player"]["position"]
+                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"}
+                  impact=None;damage=None
+                  for _ in range(40):
+                      events=tick(snap()["tick"]+1)
+                      if any(e["type"]=="abilityImpact" and e["sourceId"]==cast["heroId"] and e["position"]==cast["position"] for e in events):
+                          impact=snap();own=next(r["id"] for t in impact["scoreboard"] for r in t["rows"] if r["isPlayer"]);damage=next(e["amount"] for e in events if e["type"]=="damage" and e["sourceId"]==cast["heroId"] and e["targetId"]==own);break
+                  assert impact and impact["tick"]==15341 and abs(damage-350.222)<1e-7 and impact["player"]["alive"] and abs(stunremain(impact)-1.2166666666666666)<1e-7
+                  p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(180)
+                  # Actual non-edge movement after resize; camera and game state are
+                  # not measured across a stale old physical cursor.
+                  p.mouse.move(w*.43,h*.44);p.wait_for_timeout(120);assert snap()["tick"]==impact["tick"] and snap()["player"]==impact["player"]
+                  assert canvas.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  expect(stun).to_be_visible();expect(attack).to_have_attribute("data-status","stunned")
+                  expect(cue).to_have_text("待命")
+                  # Other native orders/aim retain their current rules during stun.
+                  p.get_by_test_id("hold-position").tap();assert snap()["order"]["type"]=="hold";expect(cue).to_have_text("原地防守")
+                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"};expect(cue).to_have_text("待命")
+                  n=snap();p.keyboard.press("q");expect(banner).to_have_count(0);assert snap()["player"]==n["player"] and snap()["order"]==n["order"]
+                  expect(p.get_by_test_id("ability-Q")).to_have_attribute("data-readiness","stunned")
+                  # Real move input at current viewport, no teleport or native mutation.
+                  box=mm.bounding_box();rx=math.floor(400/3200*box["width"]+.5);ry=math.floor(1800/2200*box["height"]+.5);xy=(box["x"]+rx,box["y"]+ry)
+                  assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
+                  if w==390:
+                      p.get_by_test_id("move-target-toggle").tap();expect(banner).to_be_visible();p.touchscreen.tap(*xy)
+                  elif w==1024:
+                      p.keyboard.press("m");expect(banner).to_be_visible();p.mouse.click(*xy)
+                  else:p.mouse.click(*xy,button="right")
+                  expect(banner).to_have_count(0);before=snap();order=before["order"];actual=order["destination"]
+                  assert order["type"]=="move" and abs(actual["x"]-rx*3200/box["width"])<1e-5 and abs(actual["y"]-ry*2200/box["height"])<1e-5,(order,xy,box)
+                  assert before["tick"]==impact["tick"] and before["player"]==impact["player"]
+                  expect(command).to_have_attribute("data-order","move");expect(command).to_have_attribute("data-phase","order")
+                  def readout(blocked):
+                      expect(cue).to_have_text("普通移动" if baseline or not blocked else "移动·眩晕")
+                      expect(command).to_have_attribute("aria-label","当前实际指令：普通移动" if baseline or not blocked else "当前实际指令：普通移动；眩晕中，暂不能移动")
+                      r=command.bounding_box();assert r and r["x"]>=0 and r["y"]>=0 and r["x"]+r["width"]<=w+1 and r["y"]+r["height"]<=h+1
+                      assert command.evaluate("e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1")
+                      for testid in ["ability-Q","ability-W","ability-E","ability-R","move-target-toggle","attack-move-toggle","hold-position","stop-command","shop-toggle","recenter-hero"]:
+                          el=p.get_by_test_id(testid);z=el.bounding_box();assert z
+                          assert not(min(r["x"]+r["width"],z["x"]+z["width"])-max(r["x"],z["x"])>1 and min(r["y"]+r["height"],z["y"]+z["height"])-max(r["y"],z["y"])>1),(r,z)
+                          assert el.evaluate("e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}")
+                      return r
+                  geom=readout(True);p.wait_for_timeout(550);afterwall=snap();assert before["tick"]==afterwall["tick"] and before["player"]==afterwall["player"] and before["order"]==afterwall["order"]
+                  rows=p.evaluate("""()=>{const t=window.__TRILANE_TEST__,r=[];for(let i=0;i<6;i++){t.advanceSeconds(1/30,true);r.push(t.snapshot())}return r}""")
+                  for row in rows:assert row["player"]["alive"] and stunremain(row)>0 and row["player"]["position"]==before["player"]["position"] and row["order"]==order
+                  readout(True)
+                  rows2=p.evaluate("""()=>{const t=window.__TRILANE_TEST__,r=[];for(let i=0;i<90;i++){t.advanceSeconds(1/30,true);const s=t.snapshot();r.push(s);if(!s.player.statuses.some(x=>x.type==='stun'&&x.remaining>0))break}return r}""")
+                  for row in rows2[:-1]:assert row["player"]["alive"] and stunremain(row)>0 and row["player"]["position"]==before["player"]["position"] and row["order"]==order
+                  end=rows2[-1];assert end["player"]["alive"] and stunremain(end)==0 and end["tick"]==15378 and end["order"]==order
+                  moved=math.hypot(end["player"]["position"]["x"]-before["player"]["position"]["x"],end["player"]["position"]["y"]-before["player"]["position"]["y"])
+                  assert moved>0 and moved<=end["player"]["stats"]["moveSpeed"]/30+1e-7 and math.hypot(end["player"]["position"]["x"]-actual["x"],end["player"]["position"]["y"]-actual["y"])<math.hypot(before["player"]["position"]["x"]-actual["x"],before["player"]["position"]["y"]-actual["y"])
+                  expect(stun).to_have_count(0);readout(False);assert snap()["timeScale"]==.5
+                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"};expect(cue).to_have_text("待命");assert not errors
+                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"actualStunTick":impact["tick"],"actualDamage":damage,"nativeStun":stunremain(impact),"actualMoveInput":"touch-M" if w==390 else "keyboard-M" if w==1024 else "right-click","nativeAcceptedDestination":actual,"whileStunnedFixedTicks":len(rows)+len(rows2)-1,"recoveredTick":end["tick"],"actualFirstMotion":moved,"sameNativeOrder":True,"displayedBlocked":not baseline,"cueGeometry":geom,"otherOrderAndAimControlsUnchanged":True,"pageErrors":errors}
               finally:ctx.close()
           def main():
               ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--baseline",action="store_true");ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
                   try:
-                      for w,h in [(1368,912),(1024,768),(390,844)]:print("R132_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                      for w,h in [(1368,912),(1024,768),(390,844)]:print("R134_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
                   finally:b.close()
           if __name__=="__main__":main()
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r132-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 600s python -u "$RUNNER_TEMP/r134-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -385,96 +381,92 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r132-parent.py" <<'PY'
-          """Actual public first-two allied Guardian W shield, absorption and expiry."""
+          cat > "$RUNNER_TEMP/r134-parent.py" <<'PY'
+          """Actual accepted ordinary move during published natural hostile meteor stun."""
           import argparse,json,math
+          from pathlib import Path
           from playwright.sync_api import sync_playwright,expect
-          FIX={r["tick"]:r for r in json.loads("[{\"tick\":525,\"time\":17.50000000000003,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"health\":173.80100000000266,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":0.2000000000000024,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":0.2000000000000024,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"summary\":null,\"label\":null,\"events\":[]},{\"tick\":529,\"time\":17.63333333333337,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"health\":145.3176666666693,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":0.0666666666666691,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":0.0666666666666691,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"}],\"summary\":null,\"label\":null,\"events\":[]},{\"tick\":530,\"time\":17.666666666666703,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":887.0504085139338,\"y\":420.1678992411386},\"health\":145.38433333333597,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":0.03333333333333576,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":5,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":0.03333333333333576,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":5,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":5,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 5.0\",\"events\":[{\"at\":17.666666666666703,\"tick\":530,\"type\":\"cast\",\"heroId\":\"hero-verdant-2-2\",\"slot\":\"W\",\"abilityName\":\"磐石护盾\",\"position\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"sourcePosition\":{\"x\":888.6719023615426,\"y\":416.2538090343842},\"sourceTeam\":\"verdant\",\"heroClass\":\"guardian\"}]},{\"tick\":531,\"time\":17.70000000000004,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":885.428914666325,\"y\":424.0819894478931},\"health\":145.45100000000264,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"slow\",\"remaining\":2.42861286636753e-15,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":4.966666666666667,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"slow\",\"remaining\":2.42861286636753e-15,\"magnitude\":0.38,\"sourceId\":\"hero-ember-2-7\"},{\"type\":\"shield\",\"remaining\":4.966666666666667,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":4.966666666666667,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 5.0\",\"events\":[]},{\"tick\":536,\"time\":17.866666666666713,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":871.7246763413734,\"y\":457.1623647436889},\"health\":274.78433333333595,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":4.800000000000001,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":4,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":4.800000000000001,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":4,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":4.800000000000001,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 4.8\",\"events\":[{\"at\":17.866666666666713,\"tick\":536,\"type\":\"cast\",\"heroId\":\"hero-verdant-2-2\",\"slot\":\"E\",\"abilityName\":\"战意怒吼\",\"position\":{\"x\":874.967664036591,\"y\":449.33418433017994},\"sourcePosition\":{\"x\":874.967664036591,\"y\":449.33418433017994},\"sourceTeam\":\"verdant\",\"heroClass\":\"guardian\"},{\"at\":17.866666666666713,\"tick\":536,\"type\":\"heal\",\"targetId\":\"hero-verdant-2-2\",\"amount\":129}]},{\"tick\":620,\"time\":20.666666666666853,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":599.3137099430944,\"y\":1114.7295194784385},\"health\":280.38433333333563,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":2.0000000000000107,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.2000000000000046,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":2.0000000000000107,\"magnitude\":198,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.2000000000000046,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":2.0000000000000107,\"count\":1,\"shield\":198,\"harmful\":false},\"label\":\"198 / 2.0\",\"events\":[]},{\"tick\":621,\"time\":20.700000000000188,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":596.0707222478768,\"y\":1122.5576998919475},\"health\":280.4510000000023,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":1.9666666666666772,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.1666666666666712,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":1.9666666666666772,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"},{\"type\":\"move-speed\",\"remaining\":1.1666666666666712,\"magnitude\":0.24,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":1.9666666666666772,\"count\":1,\"shield\":65.32400000000001,\"harmful\":false},\"label\":\"65.3 / 2.0\",\"events\":[{\"at\":20.700000000000188,\"tick\":621,\"type\":\"cast\",\"heroId\":\"hero-ember-2-7\",\"slot\":\"Q\",\"abilityName\":\"奥术弹\",\"targetId\":\"hero-verdant-2-2\",\"position\":{\"x\":599.3137099430944,\"y\":1114.7295194784385},\"sourcePosition\":{\"x\":791.3852996070145,\"y\":777.8550612931109},\"sourceTeam\":\"ember\",\"heroClass\":\"arcanist\"},{\"at\":20.700000000000188,\"tick\":621,\"type\":\"damage\",\"sourceId\":\"hero-ember-2-7\",\"targetId\":\"hero-verdant-2-2\",\"amount\":0,\"damageType\":\"magic\",\"targetPosition\":{\"x\":599.3137099430944,\"y\":1114.7295194784385},\"targetRadius\":25}]},{\"tick\":679,\"time\":22.633333333333617,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":422.4139617942916,\"y\":1541.7441349379126},\"health\":284.31766666666874,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":0.03333333333334109,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":0.03333333333334109,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":0.03333333333334109,\"count\":1,\"shield\":65.32400000000001,\"harmful\":false},\"label\":\"65.3 / 0.1\",\"events\":[]},{\"tick\":680,\"time\":22.666666666666952,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":419.7986491368581,\"y\":1548.0571836584843},\"health\":284.3843333333354,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[{\"type\":\"shield\",\"remaining\":7.757683384568281e-15,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"firstTwo\":[{\"type\":\"shield\",\"remaining\":7.757683384568281e-15,\"magnitude\":65.32400000000001,\"sourceId\":\"hero-verdant-2-2\"}],\"summary\":{\"type\":\"shield\",\"label\":\"护盾\",\"remaining\":7.757683384568281e-15,\"count\":1,\"shield\":65.32400000000001,\"harmful\":false},\"label\":\"65.3 / 0.1\",\"events\":[]},{\"tick\":681,\"time\":22.700000000000287,\"hero\":{\"id\":\"hero-verdant-2-2\",\"name\":\"岩卫\",\"alive\":true,\"position\":{\"x\":417.1833364794246,\"y\":1554.370232379056},\"health\":284.45100000000207,\"radius\":25,\"level\":1,\"maxHealth\":1020},\"all\":[],\"firstTwo\":[],\"summary\":null,\"label\":null,\"events\":[]}]")}
-          ALLY="hero-verdant-2-2"
-          INIT="""()=>{const proto=CanvasRenderingContext2D.prototype,original=proto.fillText;window.r132Texts=[];
-          proto.fillText=function(t,x,y,...rest){const result=original.call(this,t,x,y,...rest);if(this.canvas?.dataset?.testid==='battle-canvas'&&this.font==='8px ui-monospace'){
-            window.r132Texts.push({text:String(t),x,y,font:this.font,width:this.measureText(t).width,align:this.textAlign,fill:this.fillStyle});if(window.r132Texts.length>400)window.r132Texts.splice(0,200);}return result;};}"""
+          ROUTE=json.loads((Path.cwd()/"scripts"/"r35-meteor-route.json").read_text())
           def scenario(b,url,w,h,smooth,baseline):
-              ctx=b.new_context(viewport={"width":w,"height":h},has_touch=True,device_scale_factor=2 if smooth else 1);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)));p.add_init_script("("+INIT+")()")
+              ctx=b.new_context(viewport={"width":1368,"height":912},has_touch=True,device_scale_factor=2 if smooth else 1);p=ctx.new_page();errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
               try:
                   p.goto(url,wait_until="networkidle",timeout=20000)
                   if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
                   p.get_by_test_id("hero-ranger").tap();p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
                   pause=p.get_by_test_id("pause-toggle");pause.tap();expect(pause).to_contain_text("继续");assert p.evaluate("document.pointerLockElement===null")
-                  canvas=p.get_by_test_id("battle-canvas");mm=p.get_by_test_id("minimap");panel=p.get_by_test_id("friendly-hero-inspection");cue=p.get_by_test_id("inspected-friendly-shield");melee=p.get_by_test_id("observed-friendly-action")
-                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot(true)")
-                  assert snap()["seed"]==20260728 and snap()["timeScale"]==.5
-                  assert canvas.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  mm=p.get_by_test_id("minimap");canvas=p.get_by_test_id("battle-canvas");command=p.get_by_test_id("player-command-status");cue=command.locator("strong");banner=p.get_by_test_id("targeting-status");stun=p.get_by_test_id("player-effect-stun");attack=p.get_by_test_id("player-attack-cycle")
+                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
                   def tick(n):
-                      old=snap()["tick"];assert old<=n
-                      e=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;p.wait_for_timeout(150);return e
-                  def actual_events(n,ev):
-                      for expected in FIX[n]["events"]:
-                          identity=("type","tick","heroId","sourceId","targetId","slot")
-                          matches=[e for e in ev if all(e.get(k)==expected.get(k) for k in identity)]
-                          print("R132_EVENT_COMPARE "+json.dumps({"tick":n,"expected":expected,"actual":matches,"same":len(matches)==1 and matches[0]==expected},ensure_ascii=False),flush=True)
-                          assert len(matches)==1,(expected,matches,ev)
-                          found=matches[0]
-                          def compare(a,z,path=()):
-                              if isinstance(a,dict):
-                                  assert isinstance(z,dict) and set(a)==set(z),(path,a,z)
-                                  for k in a:compare(a[k],z[k],path+(k,))
-                              elif path==("at",) or (len(path)==2 and path[0] in ("position","sourcePosition","targetPosition") and path[1] in ("x","y")):
-                                  assert isinstance(a,(int,float)) and isinstance(z,(int,float)) and abs(a-z)<=1e-7,(path,a,z)
-                              else:assert a==z,(path,a,z)
-                          compare(expected,found)
-                  def camera(x,y):
-                      r=mm.bounding_box();at=(r["x"]+math.floor(x/3200*r["width"]+.5),r["y"]+math.floor(y/2200*r["height"]+.5));assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",at);p.mouse.click(*at);p.wait_for_timeout(160)
-                  def screen(pos):
-                      c=snap()["camera"];r=canvas.bounding_box();return (r["x"]+r["width"]/2+pos["x"]-c["x"],r["y"]+r["height"]/2+pos["y"]-c["y"])
-                  def hit(pnt):
-                      return 0<=pnt[0]<w and 0<=pnt[1]<h and canvas.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pnt)
-                  def same(a):
-                      v=snap();assert all(a[k]==v[k] for k in ["player","order","tick","timeScale","camera"]),(a,v)
-                  def inspect(n):
-                      ref=FIX[n];u=next(x for x in snap()["aiTactics"] if x["id"]==ALLY);assert u["alive"] and abs(u["health"]-ref["hero"]["health"])<1e-7
-                      assert all(abs(u["position"][k]-ref["hero"]["position"][k])<1e-7 for k in ("x","y"))
-                      x,y=screen(u["position"]);assert hit((x,y)),(n,x,y,snap()["camera"])
-                      a=snap();p.mouse.move(x,y);expect(panel).to_have_attribute("data-hero-id",ALLY);expect(panel).to_contain_text("岩卫");assert abs(float(panel.get_attribute("data-health"))-u["health"])<1e-7;same(a)
-                      # Observe exactly the actual rendered status text at this unit's
-                      # position, not a filtered summary or a hidden native status.
-                      p.evaluate("window.r132Texts=[]");p.wait_for_timeout(150)
-                      expected=" ".join(v["type"][:3].upper() for v in ref["firstTwo"]);y+=u["radius"]+12
-                      found=[v for v in p.evaluate("window.r132Texts") if abs(v["x"]-x)<.02 and abs(v["y"]-y)<.02]
-                      if expected:
-                          m=[v for v in found if v["text"]==expected];assert m,(n,expected,found)
-                          v=m[-1];assert v["font"]=="8px ui-monospace" and v["align"]=="center" and v["width"]>0
-                          assert all(hit(k) for k in [(x,y),(x-v["width"]/2,y-4),(x+v["width"]/2,y+4)]),(n,v,w,h)
-                      else:assert not found,(n,found);v=None
-                      if baseline or not ref["summary"]:expect(cue).to_have_count(0);geom=None
-                      else:
-                          summary=ref["summary"];amount,seconds=ref["label"].split(" / ");expect(cue).to_have_text(f"护盾 {amount} · {seconds}s")
-                          assert abs(float(cue.get_attribute("data-shield"))-summary["shield"])<1e-7 and abs(float(cue.get_attribute("data-remaining"))-summary["remaining"])<1e-7
-                          geom=cue.bounding_box();assert geom and geom["x"]>=0 and geom["y"]>=0 and geom["x"]+geom["width"]<=w+1 and geom["y"]+geom["height"]<=h+1
-                          assert cue.evaluate("e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1&&getComputedStyle(e).pointerEvents==='none'")
-                          for item in [mm,pause,p.get_by_test_id("stop-command"),p.get_by_test_id("speed-toggle"),p.get_by_test_id("recenter-hero"),*[p.get_by_test_id("ability-"+k) for k in "QWER"]]:
-                              z=item.bounding_box();assert z;assert not(min(geom["x"]+geom["width"],z["x"]+z["width"])-max(geom["x"],z["x"])>1 and min(geom["y"]+geom["height"],z["y"]+z["height"])-max(geom["y"],z["y"])>1),(geom,z)
-                      return {"tick":n,"nativeReferenceShield":ref["summary"],"actualHP":u["health"],"actualWorldStatus":v,"cueGeometry":geom}
-                  results=[]
-                  camera(890,525);tick(525);results.append(inspect(525));expect(melee).to_have_attribute("data-action-source",ALLY)
-                  tick(529);results.append(inspect(529));expect(melee).to_have_attribute("data-action-source",ALLY)
-                  ev=tick(530);actual_events(530,ev);results.append(inspect(530));expect(melee).to_have_count(0)
-                  before=snap();p.wait_for_timeout(650);same(before);inspect(530)
-                  ev=tick(536);actual_events(536,ev);results.append(inspect(536));expect(melee).to_have_count(0)
-                  camera(600,1120);tick(620);results.append(inspect(620));ev=tick(621);actual_events(621,ev);results.append(inspect(621))
-                  camera(2450,400);assert not hit(screen(FIX[621]["hero"]["position"]));expect(panel).to_have_count(0);expect(cue).to_have_count(0)
-                  camera(600,1120);results.append(inspect(621));assert snap()["tick"]==621
-                  camera(420,1550);tick(679);results.append(inspect(679));tick(680);results.append(inspect(680));tick(681);results.append(inspect(681))
-                  assert snap()["order"]=={"type":"idle"} and snap()["timeScale"]==.5 and not errors
-                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"observations":results,"actualW530":True,"actualE536":True,"actualZeroHPDamage621":True,"actualExpiry681":True,"panClearsAndReturnsCurrentOnly":True,"nativeInputUnchanged":True,"pageErrors":errors}
+                      old=snap()["tick"];assert old<=n;ev=p.evaluate("n=>n?window.__TRILANE_TEST__.advanceSeconds(n/30,true):[]",n-old);assert snap()["tick"]==n;return ev
+                  def stunremain(s):return max([v["remaining"] for v in s["player"]["statuses"] if v["type"]=="stun" and v["remaining"]>0],default=0)
+                  assert snap()["seed"]==ROUTE["seed"] and snap()["timeScale"]==.5
+                  box=mm.bounding_box();assert (box["width"],box["height"])==(204,142)
+                  for c in ROUTE["route"]:
+                      tick(c["tick"]);p.mouse.click(box["x"]+c["x"],box["y"]+c["y"],button="right");actual=snap()["order"];assert actual["type"]=="move"
+                      dest=actual["destination"];expectd=c["dest"];assert abs(dest["x"]-max(24,min(3176,expectd["x"])))<1e-5 and abs(dest["y"]-max(24,min(2176,expectd["y"])))<1e-5,(c,actual)
+                  obs=ROUTE["nativeObservation"];events=tick(obs["tick"]);cast=next(e for e in events if e["type"]=="cast" and e["tick"]==obs["tick"] and e["heroId"]==obs["event"]["heroId"] and e["slot"]=="R")
+                  assert cast["position"]==obs["event"]["position"] and snap()["player"]["position"]==obs["player"]["position"]
+                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"}
+                  impact=None;damage=None
+                  for _ in range(40):
+                      events=tick(snap()["tick"]+1)
+                      if any(e["type"]=="abilityImpact" and e["sourceId"]==cast["heroId"] and e["position"]==cast["position"] for e in events):
+                          impact=snap();own=next(r["id"] for t in impact["scoreboard"] for r in t["rows"] if r["isPlayer"]);damage=next(e["amount"] for e in events if e["type"]=="damage" and e["sourceId"]==cast["heroId"] and e["targetId"]==own);break
+                  assert impact and impact["tick"]==15341 and abs(damage-350.222)<1e-7 and impact["player"]["alive"] and abs(stunremain(impact)-1.2166666666666666)<1e-7
+                  p.set_viewport_size({"width":w,"height":h});p.wait_for_timeout(180)
+                  # Actual non-edge movement after resize; camera and game state are
+                  # not measured across a stale old physical cursor.
+                  p.mouse.move(w*.43,h*.44);p.wait_for_timeout(120);assert snap()["tick"]==impact["tick"] and snap()["player"]==impact["player"]
+                  assert canvas.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  expect(stun).to_be_visible();expect(attack).to_have_attribute("data-status","stunned")
+                  expect(cue).to_have_text("待命")
+                  # Other native orders/aim retain their current rules during stun.
+                  p.get_by_test_id("hold-position").tap();assert snap()["order"]["type"]=="hold";expect(cue).to_have_text("原地防守")
+                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"};expect(cue).to_have_text("待命")
+                  n=snap();p.keyboard.press("q");expect(banner).to_have_count(0);assert snap()["player"]==n["player"] and snap()["order"]==n["order"]
+                  expect(p.get_by_test_id("ability-Q")).to_have_attribute("data-readiness","stunned")
+                  # Real move input at current viewport, no teleport or native mutation.
+                  box=mm.bounding_box();rx=math.floor(400/3200*box["width"]+.5);ry=math.floor(1800/2200*box["height"]+.5);xy=(box["x"]+rx,box["y"]+ry)
+                  assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",xy)
+                  if w==390:
+                      p.get_by_test_id("move-target-toggle").tap();expect(banner).to_be_visible();p.touchscreen.tap(*xy)
+                  elif w==1024:
+                      p.keyboard.press("m");expect(banner).to_be_visible();p.mouse.click(*xy)
+                  else:p.mouse.click(*xy,button="right")
+                  expect(banner).to_have_count(0);before=snap();order=before["order"];actual=order["destination"]
+                  assert order["type"]=="move" and abs(actual["x"]-rx*3200/box["width"])<1e-5 and abs(actual["y"]-ry*2200/box["height"])<1e-5,(order,xy,box)
+                  assert before["tick"]==impact["tick"] and before["player"]==impact["player"]
+                  expect(command).to_have_attribute("data-order","move");expect(command).to_have_attribute("data-phase","order")
+                  def readout(blocked):
+                      expect(cue).to_have_text("普通移动" if baseline or not blocked else "移动·眩晕")
+                      expect(command).to_have_attribute("aria-label","当前实际指令：普通移动" if baseline or not blocked else "当前实际指令：普通移动；眩晕中，暂不能移动")
+                      r=command.bounding_box();assert r and r["x"]>=0 and r["y"]>=0 and r["x"]+r["width"]<=w+1 and r["y"]+r["height"]<=h+1
+                      assert command.evaluate("e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1")
+                      for testid in ["ability-Q","ability-W","ability-E","ability-R","move-target-toggle","attack-move-toggle","hold-position","stop-command","shop-toggle","recenter-hero"]:
+                          el=p.get_by_test_id(testid);z=el.bounding_box();assert z
+                          assert not(min(r["x"]+r["width"],z["x"]+z["width"])-max(r["x"],z["x"])>1 and min(r["y"]+r["height"],z["y"]+z["height"])-max(r["y"],z["y"])>1),(r,z)
+                          assert el.evaluate("e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}")
+                      return r
+                  geom=readout(True);p.wait_for_timeout(550);afterwall=snap();assert before["tick"]==afterwall["tick"] and before["player"]==afterwall["player"] and before["order"]==afterwall["order"]
+                  rows=p.evaluate("""()=>{const t=window.__TRILANE_TEST__,r=[];for(let i=0;i<6;i++){t.advanceSeconds(1/30,true);r.push(t.snapshot())}return r}""")
+                  for row in rows:assert row["player"]["alive"] and stunremain(row)>0 and row["player"]["position"]==before["player"]["position"] and row["order"]==order
+                  readout(True)
+                  rows2=p.evaluate("""()=>{const t=window.__TRILANE_TEST__,r=[];for(let i=0;i<90;i++){t.advanceSeconds(1/30,true);const s=t.snapshot();r.push(s);if(!s.player.statuses.some(x=>x.type==='stun'&&x.remaining>0))break}return r}""")
+                  for row in rows2[:-1]:assert row["player"]["alive"] and stunremain(row)>0 and row["player"]["position"]==before["player"]["position"] and row["order"]==order
+                  end=rows2[-1];assert end["player"]["alive"] and stunremain(end)==0 and end["tick"]==15378 and end["order"]==order
+                  moved=math.hypot(end["player"]["position"]["x"]-before["player"]["position"]["x"],end["player"]["position"]["y"]-before["player"]["position"]["y"])
+                  assert moved>0 and moved<=end["player"]["stats"]["moveSpeed"]/30+1e-7 and math.hypot(end["player"]["position"]["x"]-actual["x"],end["player"]["position"]["y"]-actual["y"])<math.hypot(before["player"]["position"]["x"]-actual["x"],before["player"]["position"]["y"]-actual["y"])
+                  expect(stun).to_have_count(0);readout(False);assert snap()["timeScale"]==.5
+                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"};expect(cue).to_have_text("待命");assert not errors
+                  return {"viewport":[w,h],"smooth":smooth,"baseline":baseline,"actualStunTick":impact["tick"],"actualDamage":damage,"nativeStun":stunremain(impact),"actualMoveInput":"touch-M" if w==390 else "keyboard-M" if w==1024 else "right-click","nativeAcceptedDestination":actual,"whileStunnedFixedTicks":len(rows)+len(rows2)-1,"recoveredTick":end["tick"],"actualFirstMotion":moved,"sameNativeOrder":True,"displayedBlocked":not baseline,"cueGeometry":geom,"otherOrderAndAimControlsUnchanged":True,"pageErrors":errors}
               finally:ctx.close()
           def main():
               ap=argparse.ArgumentParser();ap.add_argument("--url",required=True);ap.add_argument("--chromium",required=True);ap.add_argument("--baseline",action="store_true");ap.add_argument("--smooth",action="store_true");a=ap.parse_args()
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000)
                   try:
-                      for w,h in [(1368,912),(1024,768),(390,844)]:print("R132_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
+                      for w,h in [(1368,912),(1024,768),(390,844)]:print("R134_RESULT "+json.dumps(scenario(b,a.url,w,h,a.smooth,a.baseline),ensure_ascii=False),flush=True)
                   finally:b.close()
           if __name__=="__main__":main()
           PY
-          timeout 600s python -u "$RUNNER_TEMP/r132-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 600s python -u "$RUNNER_TEMP/r134-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
