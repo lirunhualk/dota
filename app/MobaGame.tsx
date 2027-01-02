@@ -318,6 +318,14 @@ function inspectTarget(state:GameState,mouseWorld:Vec2|null,aim:AimMode|null,act
   const visibleEffects=target.kind==="hero"&&target.statuses.some(effect=>effect.remaining>0&&
     (effect.type==="stun"||(effect.type==="shield"&&effect.magnitude>0)))&&visible(target.position)
     ?heroEffectSummaries(state,target.id).filter(effect=>effect.type==="stun"||effect.type==="shield"):[];
+  if(target.kind==="hero"&&target.alive&&state.status==="playing"){
+    // Match drawHero's first two status labels only. Never summarize a
+    // hidden third effect or a slow whose world label is outside the canvas.
+    const slow=target.statuses.slice(0,2).filter(effect=>effect.type==="slow"&&effect.remaining>0&&effect.magnitude>0);
+    if(slow.length&&visible(target.position)&&[-16,0,16].every(dx=>visible({x:target.position.x+dx,y:target.position.y+target.radius+12}))){
+      visibleEffects.push({type:"slow",label:"减速",remaining:Math.max(...slow.map(effect=>effect.remaining)),count:slow.length,shield:null,harmful:true});
+    }
+  }
   return {id:target.id,kind:target.kind,name,team:target.team,health:target.health,maxHealth:target.kind==="hero"?target.stats.maxHealth:target.maxHealth,
     ...(visibleEffects.length?{visibleEffects}:{}),
     armor:target.kind==="hero"?target.stats.armor:target.armor,attack:target.kind==="hero"?target.stats.attackDamage:target.kind==="core"?null:target.attackDamage,
