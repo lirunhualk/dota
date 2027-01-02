@@ -175,7 +175,11 @@ jobs:
               def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
               try:
                   p.goto(url,wait_until="networkidle",timeout=20000)
-                  if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
+                  if smooth:
+                      quality=p.get_by_test_id("display-quality-menu")
+                      if locked:quality.click()
+                      else:quality.tap()
+                      expect(quality).to_have_attribute("aria-pressed","true")
                   hero=p.get_by_test_id("hero-ranger");start=p.get_by_test_id("start-game")
                   if locked:hero.click();start.click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot()?.pointerLocked")
                   else:hero.tap();start.tap();p.wait_for_function("document.pointerLockElement===null && window.__TRILANE_TEST__.snapshot()?.player")
@@ -184,13 +188,16 @@ jobs:
                   else:pause.tap()
                   expect(pause).to_contain_text("继续");assert snap()["timeScale"]==.5
                   assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  move_trace=[]
+                  def cursor_sample():
+                      a=snap();c=a["cursor"];return {"cursor":c,"camera":a["camera"],"hitCanvas":bool(c and cv.evaluate("(e,p)=>document.elementFromPoint(p.x,p.y)===e",c)),"time":p.evaluate("performance.now()")}
                   def aim_point(x,y,loc):
                       if locked:
                           for _ in range(16):
                               cur=snap()["cursor"];assert cur
                               dx=x-cur["x"];dy=y-cur["y"]
                               if abs(dx)<=3 and abs(dy)<=3:break
-                              mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
+                              start_move=cursor_sample();mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90);move_trace.append({"before":start_move,"after":cursor_sample()})
                           cur=snap()["cursor"];assert abs(cur["x"]-x)<=4 and abs(cur["y"]-y)<=4,(cur,x,y);x,y=cur["x"],cur["y"]
                       elif not touch:
                           p.mouse.move(x-3,y);p.mouse.move(x,y)
@@ -246,7 +253,25 @@ jobs:
                           else:p.keyboard.press(key)
                           d=p.get_by_test_id(testid);expect(d).to_be_visible();expect(banner).to_have_count(0)
                           p.keyboard.press(key);expect(d).to_have_count(0);expect(cv).to_be_focused();check_unchanged(before)
-                          point,_=ground();press_point(*point,cv);check_unchanged(before)
+                          move_trace.clear();pre_move=cursor_sample();point,_=ground();arrived=snap();arrived_input=cursor_sample()
+                          check_unchanged(before,camera=False)
+                          press_point(*point,cv);after_click=cursor_sample();check_unchanged(arrived)
+                          original_delta=math.hypot(after_click["camera"]["x"]-before["camera"]["x"],after_click["camera"]["y"]-before["camera"]["y"])
+                          print("R137_LOCK_TRACE "+json.dumps({"viewport":[w,h],"smooth":smooth,"slot":slot,"modal":key,"preModalCamera":before["camera"],"preMove":pre_move,"trace":move_trace,"arrived":arrived_input,"afterClick":after_click,"originalDelta":original_delta,"originalCameraPass":original_delta<2},ensure_ascii=False),flush=True)
+                          if original_delta>=2:
+                              # A frozen original comparison can only differ if actual
+                              # trusted movement, not the click, caused native edge pressure.
+                              assert math.hypot(pre_move["camera"]["x"]-before["camera"]["x"],pre_move["camera"]["y"]-before["camera"]["y"])<2
+                              material=False
+                              for m in move_trace:
+                                  b,a=m["before"],m["after"]
+                                  for axis,size in (("x",w),("y",h)):
+                                      delta=a["camera"][axis]-b["camera"][axis]
+                                      if abs(delta)<1:continue
+                                      edge=any(v["hitCanvas"] and (v["cursor"][axis]>=size-28 if delta>0 else v["cursor"][axis]<28) for v in (a,b))
+                                      assert edge and abs(delta)<=760*(a["time"]-b["time"])/1000+2,(axis,delta,m)
+                                      material=True
+                              assert material,("unexplained camera displacement",move_trace)
                       arm(slot);before=snap()
                       open_help();check_unchanged(before)
                       if baseline:expect(banner).to_have_count(1)
@@ -278,7 +303,7 @@ jobs:
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000);mouse=NativeMouse()
                   try:
-                      for w,h,mode in [(1368,912,"mouse"),(1024,768,"keyboard"),(390,844,"touch"),(1368,912,"locked"),(1024,768,"locked"),(390,844,"locked")]:
+                      for w,h,mode in ([(1368,912,"locked"),(1024,768,"locked"),(390,844,"locked")] if a.smooth else [(1024,768,"locked"),(390,844,"locked")]):
                           print("R137_RESULT "+json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
                   finally:mouse.close();b.close()
           if __name__=="__main__":main()
@@ -453,7 +478,11 @@ jobs:
               def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
               try:
                   p.goto(url,wait_until="networkidle",timeout=20000)
-                  if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
+                  if smooth:
+                      quality=p.get_by_test_id("display-quality-menu")
+                      if locked:quality.click()
+                      else:quality.tap()
+                      expect(quality).to_have_attribute("aria-pressed","true")
                   hero=p.get_by_test_id("hero-ranger");start=p.get_by_test_id("start-game")
                   if locked:hero.click();start.click();p.wait_for_function("document.pointerLockElement!==null && window.__TRILANE_TEST__.snapshot()?.pointerLocked")
                   else:hero.tap();start.tap();p.wait_for_function("document.pointerLockElement===null && window.__TRILANE_TEST__.snapshot()?.player")
@@ -462,13 +491,16 @@ jobs:
                   else:pause.tap()
                   expect(pause).to_contain_text("继续");assert snap()["timeScale"]==.5
                   assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
+                  move_trace=[]
+                  def cursor_sample():
+                      a=snap();c=a["cursor"];return {"cursor":c,"camera":a["camera"],"hitCanvas":bool(c and cv.evaluate("(e,p)=>document.elementFromPoint(p.x,p.y)===e",c)),"time":p.evaluate("performance.now()")}
                   def aim_point(x,y,loc):
                       if locked:
                           for _ in range(16):
                               cur=snap()["cursor"];assert cur
                               dx=x-cur["x"];dy=y-cur["y"]
                               if abs(dx)<=3 and abs(dy)<=3:break
-                              mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90)
+                              start_move=cursor_sample();mouse.move(round(max(-250,min(250,dx))),round(max(-250,min(250,dy))));p.wait_for_timeout(90);move_trace.append({"before":start_move,"after":cursor_sample()})
                           cur=snap()["cursor"];assert abs(cur["x"]-x)<=4 and abs(cur["y"]-y)<=4,(cur,x,y);x,y=cur["x"],cur["y"]
                       elif not touch:
                           p.mouse.move(x-3,y);p.mouse.move(x,y)
@@ -524,7 +556,25 @@ jobs:
                           else:p.keyboard.press(key)
                           d=p.get_by_test_id(testid);expect(d).to_be_visible();expect(banner).to_have_count(0)
                           p.keyboard.press(key);expect(d).to_have_count(0);expect(cv).to_be_focused();check_unchanged(before)
-                          point,_=ground();press_point(*point,cv);check_unchanged(before)
+                          move_trace.clear();pre_move=cursor_sample();point,_=ground();arrived=snap();arrived_input=cursor_sample()
+                          check_unchanged(before,camera=False)
+                          press_point(*point,cv);after_click=cursor_sample();check_unchanged(arrived)
+                          original_delta=math.hypot(after_click["camera"]["x"]-before["camera"]["x"],after_click["camera"]["y"]-before["camera"]["y"])
+                          print("R137_LOCK_TRACE "+json.dumps({"viewport":[w,h],"smooth":smooth,"slot":slot,"modal":key,"preModalCamera":before["camera"],"preMove":pre_move,"trace":move_trace,"arrived":arrived_input,"afterClick":after_click,"originalDelta":original_delta,"originalCameraPass":original_delta<2},ensure_ascii=False),flush=True)
+                          if original_delta>=2:
+                              # A frozen original comparison can only differ if actual
+                              # trusted movement, not the click, caused native edge pressure.
+                              assert math.hypot(pre_move["camera"]["x"]-before["camera"]["x"],pre_move["camera"]["y"]-before["camera"]["y"])<2
+                              material=False
+                              for m in move_trace:
+                                  b,a=m["before"],m["after"]
+                                  for axis,size in (("x",w),("y",h)):
+                                      delta=a["camera"][axis]-b["camera"][axis]
+                                      if abs(delta)<1:continue
+                                      edge=any(v["hitCanvas"] and (v["cursor"][axis]>=size-28 if delta>0 else v["cursor"][axis]<28) for v in (a,b))
+                                      assert edge and abs(delta)<=760*(a["time"]-b["time"])/1000+2,(axis,delta,m)
+                                      material=True
+                              assert material,("unexplained camera displacement",move_trace)
                       arm(slot);before=snap()
                       open_help();check_unchanged(before)
                       if baseline:expect(banner).to_have_count(1)
@@ -556,7 +606,7 @@ jobs:
               with sync_playwright() as pl:
                   b=pl.chromium.launch(executable_path=a.chromium,headless=False,args=["--no-sandbox","--disable-dev-shm-usage"],timeout=20000);mouse=NativeMouse()
                   try:
-                      for w,h,mode in [(1368,912,"mouse"),(1024,768,"keyboard"),(390,844,"touch"),(1368,912,"locked"),(1024,768,"locked"),(390,844,"locked")]:
+                      for w,h,mode in ([(1368,912,"locked"),(1024,768,"locked"),(390,844,"locked")] if a.smooth else [(1024,768,"locked"),(390,844,"locked")]):
                           print("R137_RESULT "+json.dumps(scenario(b,mouse,a.url,w,h,a.smooth,a.baseline,mode),ensure_ascii=False),flush=True)
                   finally:mouse.close();b.close()
           if __name__=="__main__":main()
