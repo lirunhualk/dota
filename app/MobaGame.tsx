@@ -1202,7 +1202,7 @@ export function MobaGame() {
         const nativeLocked=lockedNow();
         if(nativeLocked===pointerLockedRef.current){
           const target=nativeLocked?hitTarget()?.target:event.target;
-          if(target instanceof Element&&shellRef.current?.contains(target)&&target.closest(".hud-bottom,.topbar,.quick-controls"))cancelPendingAim();
+          if(target instanceof Element&&shellRef.current?.contains(target)&&target.closest(".hud-bottom"))cancelPendingAim();
         }
       }
       if(!event.isTrusted||!lockedNow())return;
