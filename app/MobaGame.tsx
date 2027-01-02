@@ -23,7 +23,6 @@ import {
   effectiveMoveSpeed,
   effectiveAttackInterval,
   currentInstantAbilityTargets,
-  scaleAbilityDamage,
   type PlayerAbilityReadiness,
   type PlayerItemEffect,
   previewPlayerShop,
@@ -211,7 +210,6 @@ const ABILITY_GLYPHS: Record<AbilitySlot, string> = {
 function HeroAbilityGuide({heroClass,location,state}:{heroClass:HeroClass;location:"menu"|"help";state?:GameState}){
   const [expanded,setExpanded]=useState(false);
   const hero=HERO_CLASSES[heroClass],panelId=`ability-guide-${location}`;
-  const player=location==="help"&&state?.status==="playing"&&heroClass==="arcanist"?getPlayer(state):null;
   return <section className="hero-ability-guide" aria-label={`${hero.name}技能说明`}>
     <button type="button" className="secondary-button ability-guide-toggle" data-testid={`ability-guide-toggle-${location}`}
       aria-expanded={expanded} aria-controls={panelId} onClick={()=>setExpanded(value=>!value)}>
@@ -221,17 +219,12 @@ function HeroAbilityGuide({heroClass,location,state}:{heroClass:HeroClass;locati
       {(["Q","W","E","R"] as const).map(slot=>{
         const ability=hero.abilities[slot],live=state?previewPlayerAbilityReadiness(state,slot):null;
         const targeting=ability.targetMode==="self"?"自身":ability.targetMode==="unit"?"敌方单位":"地面";
-        // The actual Q formula for the living local Arcanist, not a target damage forecast.
-        const rawDamage=slot==="Q"&&player?.alive&&player.heroClass==="arcanist"?scaleAbilityDamage(player,ability):null;
         return <article key={slot} className="ability-guide-row" data-testid={`ability-guide-row-${slot}`}
           data-mana-cost={ability.manaCost} data-cooldown-seconds={ability.cooldown} data-target-mode={ability.targetMode}
           data-base-range={ability.range} data-readiness={live?.status} data-mana-shortage={live?.manaShortage}>
           <strong><kbd>{slot}</kbd> {ability.name}</strong>
           <p>{ability.description}</p>
           <small>{ability.manaCost} 法力 · {ability.cooldown} 游戏秒冷却 · {targeting}{ability.targetMode!=="self"?` · 基础距离 ${ability.range}`:""}</small>
-          {rawDamage!==null&&<small className="ability-guide-live" data-testid="arcanist-q-raw-damage" data-raw-damage={rawDamage}>
-            当前单次原始魔法伤害 {shopNumber(rawDamage)}（减免前，非实际损血）
-          </small>}
           {live&&<small className="ability-guide-live">当前：{live.ready?"资源与冷却就绪（目标仍需合法）":live.status==="cooldown"?`冷却剩余 ${live.cooldown.toFixed(1)} 游戏秒`:live.status==="mana"?`法力不足 · 缺 ${live.manaShortage.toFixed(2)}`:live.reason??"不可用"}</small>}
         </article>;
       })}

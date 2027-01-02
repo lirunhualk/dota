@@ -1459,7 +1459,7 @@ const pointToSegmentDistance = (
   return distance(point, add(start, scale(segment, projection)));
 };
 
-export const scaleAbilityDamage = (
+const scaleAbilityDamage = (
   hero: HeroState,
   ability: AbilityDefinition,
 ): number =>
