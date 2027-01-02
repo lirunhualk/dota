@@ -1,4 +1,4 @@
-name: R141 exact lossless four-job validation capacity maintenance
+name: R142 measured skew lossless four-job validation capacity maintenance
 on:
   push:
     branches:
@@ -13,13 +13,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
+          ref: '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
           persist-credentials: false
           fetch-depth: 33
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
-          test "$(git rev-parse HEAD^{tree})" = 'fd80e19125b7443c26a9b816e4389d7da8fc0b30'
+          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
           test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -218,39 +218,36 @@ jobs:
         env:
           BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
         run: test "$BROWSER_OUTCOME" = success
-      # R141_C1_R111_BEGIN
-      - name: Restore exact previously released R111 source before primary frozen probes
-        id: history_primary_bootstrap
-        if: steps.history_setup.outcome == 'success'
+      # R142_C1_R118_R113_BEGIN
+      - name: Restore exact R118 preceding historical source and artifact
+        id: restore_r118_preceding
+        if: always() && steps.history_setup.outcome == 'success'
         run: |
-          git checkout --detach '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
-          test "$(git rev-parse HEAD)" = '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
-          test "$(git rev-parse HEAD^{tree})" = 'b48489cca6f20a632e9634a23bfed9cbd0d8d7ec'
-          echo "Primary history exact R111 source ready"
-      - name: Verify exact relocated R111 preceding probe artifact
-        if: always() && steps.history_primary_bootstrap.outcome == 'success'
-        run: |
-          test "$(git rev-parse HEAD:scripts/verify-pending-minimap-destination-browser.py)" = 'b7a2f6974911242044d5166ab61d0db0eb53adee'
-      - name: Exact r111_parent source and bounded production build
-        id: r111_parent_build
-        if: always() && steps.history_setup.outcome == 'success' && steps.history_primary_bootstrap.outcome == 'success'
+          git checkout --detach 'f363e6957d589550ea422f1df8e4219f104a1c18'
+          test "$(git rev-parse HEAD)" = 'f363e6957d589550ea422f1df8e4219f104a1c18'
+          test "$(git rev-parse HEAD^{tree})" = '281e9dbe610b3c08f95341c087be4c53a83bb253'
+          test "$(git rev-parse HEAD:scripts/verify-mana-threshold-browser.py)" = '4b07c5e1d5050c54154b819392da1a62333902d3'
+          echo "R142 exact R118 preceding source and artifact ready"
+      - name: Exact r118_parent source and bounded production build
+        id: r118_parent_build
+        if: always() && steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
-          cp scripts/verify-pending-minimap-destination-browser.py "$RUNNER_TEMP/r111-ui.py"
-          git checkout --detach 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
-          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
-          echo "HISTORY r111_parent build start"
+          cp scripts/verify-mana-threshold-browser.py "$RUNNER_TEMP/r118-ui.py"
+          git checkout --detach '496d1a35af836e23de5b347271141e5123c3b7f5'
+          test "$(git rev-parse HEAD^{tree})" = 'd2c466cc6b559a9a5fa22bf68effe147edec16b2'
+          echo "HISTORY r118_parent build start"
           timeout -k 5s 180s npm run build
-          echo "HISTORY r111_parent build done"
-      - name: Exact released R106 parent actual minimap pending destinations and A boundary pixel controls
-        id: r111_parent
-        if: always() && steps.r111_parent_build.outcome == 'success'
+          echo "HISTORY r118_parent build done"
+      - name: Exact released R113 parent actual instant target markers and aim instructions
+        id: r118_parent
+        if: always() && steps.r118_parent_build.outcome == 'success'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
-          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
-          log="$RUNNER_TEMP/r111-parent-server.log"
-          port=3191
+          test "$(git rev-parse HEAD)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
+          test "$(git rev-parse HEAD^{tree})" = 'd2c466cc6b559a9a5fa22bf68effe147edec16b2'
+          log="$RUNNER_TEMP/r118-parent-server.log"
+          port=3192
           command -v ss
           echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
           test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
@@ -260,14 +257,14 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
-            echo "HISTORY r111_parent own server cleanup start pid=$server"
+            echo "HISTORY r118_parent own server cleanup start pid=$server"
             if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
             for i in $(seq 1 30); do
               if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
             if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r111_parent own server failed to stop; killing its isolated process group"
+              echo "HISTORY r118_parent own server failed to stop; killing its isolated process group"
               if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
               cat "$log"
               exit 1
@@ -282,7 +279,7 @@ jobs:
             if test -n "$remaining"; then
               echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
             fi
-            echo "HISTORY r111_parent own server cleanup done"
+            echo "HISTORY r118_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -332,25 +329,142 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          echo "HISTORY r111_parent actual browser start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r111-ui.py" --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r111-ui.py" --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r111_parent actual browser done"
-          echo "HISTORY r111_parent exact R106 released A boundary start"
-          timeout -k 5s 600s python -u scripts/verify-attack-move-boundary-preview-browser.py --url http://127.0.0.1:3191/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s python -u scripts/verify-attack-move-boundary-preview-browser.py --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r111_parent exact R106 released A boundary done"
-      - name: Require relocated r111_parent exact historical browser baseline success
+          echo "HISTORY r118_parent actual browser start"
+          timeout -k 5s 600s python -u "$RUNNER_TEMP/r118-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline
+          timeout -k 5s 600s python -u "$RUNNER_TEMP/r118-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r118_parent actual browser done"
+          echo "HISTORY r118_parent exact R113 released aim instructions start"
+          timeout -k 5s 600s python -u scripts/verify-aim-instructions-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM"
+          timeout -k 5s 600s python -u scripts/verify-aim-instructions-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --smooth
+          echo "HISTORY r118_parent exact R113 released aim instructions done"
+      - name: Verify exact R113 preceding historical source and artifact
+        id: verify_r113_preceding
+        if: always() && steps.history_setup.outcome == 'success'
+        run: |
+          test "$(git rev-parse HEAD)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
+          test "$(git rev-parse HEAD^{tree})" = 'd2c466cc6b559a9a5fa22bf68effe147edec16b2'
+          test "$(git rev-parse HEAD:scripts/verify-aim-instructions-browser.py)" = '8efe1d95f7ea97567033485a4f95e01d3fe5721f'
+          echo "R142 exact R113 preceding source and artifact ready"
+      - name: Exact r113_parent source and bounded production build
+        id: r113_parent_build
+        if: always() && steps.history_setup.outcome == 'success'
+        run: |
+          set -euo pipefail
+          cp scripts/verify-aim-instructions-browser.py "$RUNNER_TEMP/r113-ui.py"
+          git checkout --detach '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
+          test "$(git rev-parse HEAD^{tree})" = 'b48489cca6f20a632e9634a23bfed9cbd0d8d7ec'
+          echo "HISTORY r113_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r113_parent build done"
+      - name: Exact released R111 parent actual aim instructions and minimap pending destination controls
+        id: r113_parent
+        if: always() && steps.r113_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
+          test "$(git rev-parse HEAD^{tree})" = 'b48489cca6f20a632e9634a23bfed9cbd0d8d7ec'
+          log="$RUNNER_TEMP/r113-parent-server.log"
+          port=3192
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "HISTORY r113_parent own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r113_parent own server failed to stop; killing its isolated process group"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              cat "$log"
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r113_parent own server cleanup done"
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          echo "HISTORY r113_parent actual browser start"
+          timeout -k 5s 600s python -u "$RUNNER_TEMP/r113-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline
+          timeout -k 5s 600s python -u "$RUNNER_TEMP/r113-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r113_parent actual browser done"
+          echo "HISTORY r113_parent exact R111 released pending minimap start"
+          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pending-minimap-destination-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM"
+          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pending-minimap-destination-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --smooth
+          echo "HISTORY r113_parent exact R111 released pending minimap done"
+      - name: Require both relocated exact historical browser baseline successes
         if: always()
         env:
-          BUILD_OUTCOME: '${{ steps.r111_parent_build.outcome }}'
-          HISTORY_OUTCOME: '${{ steps.r111_parent.outcome }}'
+          BUILD_OUTCOMES: '${{ steps.r118_parent_build.outcome }} ${{ steps.r113_parent_build.outcome }}'
+          HISTORY_OUTCOMES: '${{ steps.r118_parent.outcome }} ${{ steps.r113_parent.outcome }}'
         run: |
-          echo "RELOCATED r111_parent BUILD_OUTCOME: $BUILD_OUTCOME"
-          test "$BUILD_OUTCOME" = success
-          echo "RELOCATED r111_parent HISTORY_OUTCOME: $HISTORY_OUTCOME"
-          test "$HISTORY_OUTCOME" = success
-      # R141_C1_R111_END
+          echo "RELOCATED BUILD_OUTCOMES: $BUILD_OUTCOMES"
+          test "$BUILD_OUTCOMES" = 'success success'
+          echo "RELOCATED HISTORY_OUTCOMES: $HISTORY_OUTCOMES"
+          test "$HISTORY_OUTCOMES" = 'success success'
+      # R142_C1_R118_R113_END
   verify_candidate_legacy:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -358,13 +472,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
+          ref: '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
           persist-credentials: false
           fetch-depth: 33
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
-          test "$(git rev-parse HEAD^{tree})" = 'fd80e19125b7443c26a9b816e4389d7da8fc0b30'
+          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
           test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -384,7 +498,6 @@ jobs:
           "$CHROMIUM" --version
           echo "CHROMIUM=$CHROMIUM" >> "$GITHUB_ENV"
       - name: Calibrate actual headed focus loss using standard Chromium and Xvfb
-        id: history_setup
         run: |
           command -v xvfb-run
           xvfb-run -a --server-args="-screen 0 1920x1080x24" python - <<'PY'
@@ -710,136 +823,6 @@ jobs:
         env:
           BROWSER_OUTCOME: ${{ steps.candidate_browser.outcome }}
         run: test "$BROWSER_OUTCOME" = success
-      # R141_C2_R113_BEGIN
-      - name: Restore exact R113 preceding historical source and artifact
-        id: restore_r113_preceding
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          git checkout --detach '496d1a35af836e23de5b347271141e5123c3b7f5'
-          test "$(git rev-parse HEAD)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
-          test "$(git rev-parse HEAD^{tree})" = 'd2c466cc6b559a9a5fa22bf68effe147edec16b2'
-          test "$(git rev-parse HEAD:scripts/verify-aim-instructions-browser.py)" = '8efe1d95f7ea97567033485a4f95e01d3fe5721f'
-          echo "R141 exact R113 preceding source and artifact ready"
-      - name: Exact r113_parent source and bounded production build
-        id: r113_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-aim-instructions-browser.py "$RUNNER_TEMP/r113-ui.py"
-          git checkout --detach '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
-          test "$(git rev-parse HEAD^{tree})" = 'b48489cca6f20a632e9634a23bfed9cbd0d8d7ec'
-          echo "HISTORY r113_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r113_parent build done"
-      - name: Exact released R111 parent actual aim instructions and minimap pending destination controls
-        id: r113_parent
-        if: always() && steps.r113_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
-          test "$(git rev-parse HEAD^{tree})" = 'b48489cca6f20a632e9634a23bfed9cbd0d8d7ec'
-          log="$RUNNER_TEMP/r113-parent-server.log"
-          port=3192
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r113_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r113_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r113_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r113_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r113-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r113-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r113_parent actual browser done"
-          echo "HISTORY r113_parent exact R111 released pending minimap start"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pending-minimap-destination-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u scripts/verify-pending-minimap-destination-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r113_parent exact R111 released pending minimap done"
-      - name: Require relocated r113_parent exact historical browser baseline success
-        if: always()
-        env:
-          BUILD_OUTCOME: '${{ steps.r113_parent_build.outcome }}'
-          HISTORY_OUTCOME: '${{ steps.r113_parent.outcome }}'
-        run: |
-          echo "RELOCATED r113_parent BUILD_OUTCOME: $BUILD_OUTCOME"
-          test "$BUILD_OUTCOME" = success
-          echo "RELOCATED r113_parent HISTORY_OUTCOME: $HISTORY_OUTCOME"
-          test "$HISTORY_OUTCOME" = success
-      # R141_C2_R113_END
   verify_history:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -847,13 +830,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
+          ref: '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
           persist-credentials: false
           fetch-depth: 33
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
-          test "$(git rev-parse HEAD^{tree})" = 'fd80e19125b7443c26a9b816e4389d7da8fc0b30'
+          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
           test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -894,26 +877,35 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Exact r131_parent source and bounded production build
-        id: r131_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
+      # R142_PRIMARY_R131_REMOVED
+      - name: Restore exact previously released R111 source before primary frozen probes
+        id: history_primary_bootstrap
+        if: steps.history_setup.outcome == 'success'
+        run: |
+          git checkout --detach '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
+          test "$(git rev-parse HEAD)" = '2ffa6d6e54afc7e42a14c5d485c99a4ac9943924'
+          test "$(git rev-parse HEAD^{tree})" = 'b48489cca6f20a632e9634a23bfed9cbd0d8d7ec'
+          echo "Primary history exact R111 source ready"
+      - name: Exact r111_parent source and bounded production build
+        id: r111_parent_build
+        if: always() && steps.history_setup.outcome == 'success' && steps.history_primary_bootstrap.outcome == 'success'
         run: |
           set -euo pipefail
-          cp scripts/verify-visible-enemy-tower-lock-browser.py "$RUNNER_TEMP/r131-ui.py"
-          git checkout --detach '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
-          test "$(git rev-parse HEAD^{tree})" = '8fc2785d3afed2f79d48386b19da468d129fef3f'
-          echo "HISTORY r131_parent build start"
+          cp scripts/verify-pending-minimap-destination-browser.py "$RUNNER_TEMP/r111-ui.py"
+          git checkout --detach 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
+          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
+          echo "HISTORY r111_parent build start"
           timeout -k 5s 180s npm run build
-          echo "HISTORY r131_parent build done"
-      - name: Exact released R129 parent enemy tower lock and observed friendly melee controls
-        id: r131_parent
-        if: always() && steps.r131_parent_build.outcome == 'success'
+          echo "HISTORY r111_parent build done"
+      - name: Exact released R106 parent actual minimap pending destinations and A boundary pixel controls
+        id: r111_parent
+        if: always() && steps.r111_parent_build.outcome == 'success'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
-          test "$(git rev-parse HEAD^{tree})" = '8fc2785d3afed2f79d48386b19da468d129fef3f'
-          log="$RUNNER_TEMP/r131-parent-server.log"
-          port=3195
+          test "$(git rev-parse HEAD)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
+          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
+          log="$RUNNER_TEMP/r111-parent-server.log"
+          port=3191
           command -v ss
           echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
           test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
@@ -923,14 +915,14 @@ jobs:
           cleanup() {
             status=$?
             trap - EXIT
-            echo "HISTORY r131_parent own server cleanup start pid=$server"
+            echo "HISTORY r111_parent own server cleanup start pid=$server"
             if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
             for i in $(seq 1 30); do
               if ! kill -0 "$server" 2>/dev/null; then break; fi
               sleep 0.2
             done
             if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r131_parent own server failed to stop; killing its isolated process group"
+              echo "HISTORY r111_parent own server failed to stop; killing its isolated process group"
               if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
               cat "$log"
               exit 1
@@ -945,7 +937,7 @@ jobs:
             if test -n "$remaining"; then
               echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
             fi
-            echo "HISTORY r131_parent own server cleanup done"
+            echo "HISTORY r111_parent own server cleanup done"
             if test "$status" -ne 0; then cat "$log"; fi
             exit "$status"
           }
@@ -995,25 +987,14 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          echo "HISTORY r131_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r131-ui.py" --url http://127.0.0.1:3195/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r131-ui.py" --url http://127.0.0.1:3195/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r131_parent actual browser done"
-          echo "HISTORY r131_parent exact R129 released friendly melee start"
-          timeout -k 5s 600s python -u scripts/verify-observed-friendly-melee-browser.py --url http://127.0.0.1:3195/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s python -u scripts/verify-observed-friendly-melee-browser.py --url http://127.0.0.1:3195/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r131_parent exact R129 released friendly melee done"
-      # R141_PRIMARY_RESTORE_R106_BEGIN
-      - name: Restore exact R106 preceding historical source and artifact
-        id: restore_r106_preceding
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          git checkout --detach 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
-          test "$(git rev-parse HEAD)" = 'a1ebb11fd3d8f4460ed3af38586cd0a6ddc3d2bb'
-          test "$(git rev-parse HEAD^{tree})" = '6ecae74d38073d957b471c05518ac93c883bd497'
-          test "$(git rev-parse HEAD:scripts/verify-attack-move-boundary-preview-browser.py)" = '3fff1ecbef8f11fdf6e330cb8836968d859ea60a'
-          echo "R141 exact R106 preceding source and artifact ready"
-      # R141_PRIMARY_RESTORE_R106_END
+          echo "HISTORY r111_parent actual browser start"
+          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r111-ui.py" --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --baseline
+          timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r111-ui.py" --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r111_parent actual browser done"
+          echo "HISTORY r111_parent exact R106 released A boundary start"
+          timeout -k 5s 600s python -u scripts/verify-attack-move-boundary-preview-browser.py --url http://127.0.0.1:3191/ --chromium "$CHROMIUM"
+          timeout -k 5s 600s python -u scripts/verify-attack-move-boundary-preview-browser.py --url http://127.0.0.1:3191/ --chromium "$CHROMIUM" --smooth
+          echo "HISTORY r111_parent exact R106 released A boundary done"
       - name: Exact r106_parent source and bounded production build
         id: r106_parent_build
         if: always() && steps.history_setup.outcome == 'success'
@@ -2219,136 +2200,16 @@ jobs:
           echo "HISTORY r90_parent actual browser start"
           timeout -k 5s 600s xvfb-run -a --server-args="-screen 0 1920x1080x24" python -u "$RUNNER_TEMP/r90-ui.py" --url http://127.0.0.1:3180/ --chromium "$CHROMIUM" --baseline --smooth
           echo "HISTORY r90_parent actual browser done"
-      # R141_PRIMARY_R118_BEGIN
-      - name: Restore exact R118 preceding historical source and artifact
-        id: restore_r118_preceding
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          git checkout --detach 'f363e6957d589550ea422f1df8e4219f104a1c18'
-          test "$(git rev-parse HEAD)" = 'f363e6957d589550ea422f1df8e4219f104a1c18'
-          test "$(git rev-parse HEAD^{tree})" = '281e9dbe610b3c08f95341c087be4c53a83bb253'
-          test "$(git rev-parse HEAD:scripts/verify-mana-threshold-browser.py)" = '4b07c5e1d5050c54154b819392da1a62333902d3'
-          echo "R141 exact R118 preceding source and artifact ready"
-      - name: Exact r118_parent source and bounded production build
-        id: r118_parent_build
-        if: always() && steps.history_setup.outcome == 'success'
-        run: |
-          set -euo pipefail
-          cp scripts/verify-mana-threshold-browser.py "$RUNNER_TEMP/r118-ui.py"
-          git checkout --detach '496d1a35af836e23de5b347271141e5123c3b7f5'
-          test "$(git rev-parse HEAD^{tree})" = 'd2c466cc6b559a9a5fa22bf68effe147edec16b2'
-          echo "HISTORY r118_parent build start"
-          timeout -k 5s 180s npm run build
-          echo "HISTORY r118_parent build done"
-      - name: Exact released R113 parent actual instant target markers and aim instructions
-        id: r118_parent
-        if: always() && steps.r118_parent_build.outcome == 'success'
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '496d1a35af836e23de5b347271141e5123c3b7f5'
-          test "$(git rev-parse HEAD^{tree})" = 'd2c466cc6b559a9a5fa22bf68effe147edec16b2'
-          log="$RUNNER_TEMP/r118-parent-server.log"
-          port=3192
-          command -v ss
-          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
-          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
-          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
-          server=$!
-          echo "isolated server spawned port=$port pid=$server"
-          cleanup() {
-            status=$?
-            trap - EXIT
-            echo "HISTORY r118_parent own server cleanup start pid=$server"
-            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
-            for i in $(seq 1 30); do
-              if ! kill -0 "$server" 2>/dev/null; then break; fi
-              sleep 0.2
-            done
-            if kill -0 "$server" 2>/dev/null; then
-              echo "HISTORY r118_parent own server failed to stop; killing its isolated process group"
-              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
-              cat "$log"
-              exit 1
-            fi
-            wait "$server" 2>/dev/null || true
-            for i in $(seq 1 30); do
-              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-              test -z "$remaining" && break
-              sleep 0.2
-            done
-            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
-            if test -n "$remaining"; then
-              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
-            fi
-            echo "HISTORY r118_parent own server cleanup done"
-            if test "$status" -ne 0; then cat "$log"; fi
-            exit "$status"
-          }
-          trap cleanup EXIT
-          echo "before bounded isolated PGID readiness pid=$server"
-          pgid=""
-          for i in $(seq 1 30); do
-            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
-            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
-            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
-            if test "$pgid" = "$server"; then break; fi
-            sleep 0.1
-          done
-          test "$pgid" = "$server"
-          echo "isolated server group port=$port; actual identity confirmed"
-          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
-          timeout -k 5s 10s cat "$log"
-          for i in $(seq 1 60); do
-            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
-            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
-          timeout -k 5s 90s python -u - "$port" <<'PY'
-          import sys,os,urllib.request,urllib.parse,hashlib
-          from html.parser import HTMLParser
-          from pathlib import Path
-          from playwright.sync_api import sync_playwright
-          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
-          class Scripts(HTMLParser):
-              def __init__(self): super().__init__();self.paths=[]
-              def handle_starttag(self,t,attrs):
-                  d=dict(attrs)
-                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
-          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
-          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
-          for path in parser.paths:
-              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
-              local=Path(".next")/name;assert local.is_file(),(path,local)
-              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
-              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
-          with sync_playwright() as pl:
-              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
-              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
-              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
-              browser.close()
-          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
-          PY
-          echo "HISTORY r118_parent actual browser start"
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r118-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline
-          timeout -k 5s 600s python -u "$RUNNER_TEMP/r118-ui.py" --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --baseline --smooth
-          echo "HISTORY r118_parent actual browser done"
-          echo "HISTORY r118_parent exact R113 released aim instructions start"
-          timeout -k 5s 600s python -u scripts/verify-aim-instructions-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM"
-          timeout -k 5s 600s python -u scripts/verify-aim-instructions-browser.py --url http://127.0.0.1:3192/ --chromium "$CHROMIUM" --smooth
-          echo "HISTORY r118_parent exact R113 released aim instructions done"
-      # R141_PRIMARY_R118_END
       - name: Require every exact historical browser baseline success
         if: always()
         env:
-          BUILD_OUTCOMES: '${{ steps.r131_parent_build.outcome }} ${{ steps.r106_parent_build.outcome }} ${{ steps.r104_parent_build.outcome }} ${{ steps.r102_parent_build.outcome }} ${{ steps.r97_parent_build.outcome }} ${{ steps.r96_parent_build.outcome }} ${{ steps.r95_parent_build.outcome }} ${{ steps.r94_parent_build.outcome }} ${{ steps.r93_parent_build.outcome }} ${{ steps.r92_parent_build.outcome }} ${{ steps.r91_parent_build.outcome }} ${{ steps.r90_parent_build.outcome }} ${{ steps.r118_parent_build.outcome }}'
-          HISTORY_OUTCOMES: '${{ steps.r131_parent.outcome }} ${{ steps.r106_parent.outcome }} ${{ steps.r104_parent.outcome }} ${{ steps.r102_parent.outcome }} ${{ steps.r97_parent.outcome }} ${{ steps.r96_parent.outcome }} ${{ steps.r95_parent.outcome }} ${{ steps.r94_parent.outcome }} ${{ steps.r93_parent.outcome }} ${{ steps.r92_parent.outcome }} ${{ steps.r91_parent.outcome }} ${{ steps.r90_parent.outcome }} ${{ steps.r118_parent.outcome }}'
+          BUILD_OUTCOMES: '${{ steps.r111_parent_build.outcome }} ${{ steps.r106_parent_build.outcome }} ${{ steps.r104_parent_build.outcome }} ${{ steps.r102_parent_build.outcome }} ${{ steps.r97_parent_build.outcome }} ${{ steps.r96_parent_build.outcome }} ${{ steps.r95_parent_build.outcome }} ${{ steps.r94_parent_build.outcome }} ${{ steps.r93_parent_build.outcome }} ${{ steps.r92_parent_build.outcome }} ${{ steps.r91_parent_build.outcome }} ${{ steps.r90_parent_build.outcome }}'
+          HISTORY_OUTCOMES: '${{ steps.r111_parent.outcome }} ${{ steps.r106_parent.outcome }} ${{ steps.r104_parent.outcome }} ${{ steps.r102_parent.outcome }} ${{ steps.r97_parent.outcome }} ${{ steps.r96_parent.outcome }} ${{ steps.r95_parent.outcome }} ${{ steps.r94_parent.outcome }} ${{ steps.r93_parent.outcome }} ${{ steps.r92_parent.outcome }} ${{ steps.r91_parent.outcome }} ${{ steps.r90_parent.outcome }}'
         run: |
           echo "BUILD_OUTCOMES: $BUILD_OUTCOMES"
-          test "$BUILD_OUTCOMES" = 'success success success success success success success success success success success success success'
+          test "$BUILD_OUTCOMES" = 'success success success success success success success success success success success success'
           echo "HISTORY_OUTCOMES: $HISTORY_OUTCOMES"
-          test "$HISTORY_OUTCOMES" = 'success success success success success success success success success success success success success'
+          test "$HISTORY_OUTCOMES" = 'success success success success success success success success success success success success'
   verify_history_legacy:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -2356,13 +2217,13 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
+          ref: '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
           persist-credentials: false
           fetch-depth: 33
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
-          test "$(git rev-parse HEAD^{tree})" = 'fd80e19125b7443c26a9b816e4389d7da8fc0b30'
+          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
           test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
@@ -2408,16 +2269,16 @@ jobs:
         if: steps.history_setup.outcome == 'success'
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
-          test "$(git rev-parse HEAD^{tree})" = 'fd80e19125b7443c26a9b816e4389d7da8fc0b30'
-          # R141_CURRENT_PARITY_BEGIN
+          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
+          # R142_CURRENT_PARITY_BEGIN
           git diff --exit-code HEAD^ HEAD -- app tests package.json package-lock.json next.config.ts tsconfig.json
           test "$(git rev-parse HEAD:app)" = "$(git rev-parse HEAD^:app)"
-          git worktree add --detach "$RUNNER_TEMP/r141-parent" HEAD^
-          test "$(git -C "$RUNNER_TEMP/r141-parent" rev-parse HEAD^{tree})" = '394f0115fe9d3b250683ce01448f17b6533f6afb'
-          timeout 180s node --import tsx scripts/verify-wave-rule-parity.mjs "$RUNNER_TEMP/r141-parent"
-          git worktree remove "$RUNNER_TEMP/r141-parent"
-          # R141_CURRENT_PARITY_END
+          git worktree add --detach "$RUNNER_TEMP/r142-parent" HEAD^
+          test "$(git -C "$RUNNER_TEMP/r142-parent" rev-parse HEAD^{tree})" = '394f0115fe9d3b250683ce01448f17b6533f6afb'
+          timeout 180s node --import tsx scripts/verify-wave-rule-parity.mjs "$RUNNER_TEMP/r142-parent"
+          git worktree remove "$RUNNER_TEMP/r142-parent"
+          # R142_CURRENT_PARITY_END
           git diff --exit-code HEAD^^ HEAD^ -- app/game app/globals.css scripts/r77-qkill-reference.json scripts/verify-ai-arcanist-q-lethal.mjs
           git worktree add --detach "$RUNNER_TEMP/r135-parent" HEAD^^
           test "$(git -C "$RUNNER_TEMP/r135-parent" rev-parse HEAD^{tree})" = 'd2b20f2d4c2d1dab0f438283ba06c84af5ec6ea1'
@@ -2590,8 +2451,8 @@ jobs:
           test "$(git -C "$RUNNER_TEMP/r77-parent" rev-parse HEAD^{tree})" = '9f62d522a44e62fbb2399cee266d55567fc24868'
           timeout 480s node --import tsx scripts/verify-ai-arcanist-q-lethal.mjs "$RUNNER_TEMP/r77-parent"
           git worktree remove "$RUNNER_TEMP/r77-parent"
-          test "$(git rev-parse HEAD)" = '75f371c1a1eb87833656de1d27f8aa12d0838d7d'
-          test "$(git rev-parse HEAD^{tree})" = 'fd80e19125b7443c26a9b816e4389d7da8fc0b30'
+          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
           test -z "$(git status --porcelain)"
       - name: Exact r135_parent source and bounded production build
         id: r135_parent_build
@@ -2920,7 +2781,7 @@ jobs:
           timeout -k 5s 600s python -u scripts/verify-mana-threshold-browser.py --url http://127.0.0.1:3193/ --chromium "$CHROMIUM"
           timeout -k 5s 600s python -u scripts/verify-mana-threshold-browser.py --url http://127.0.0.1:3193/ --chromium "$CHROMIUM" --smooth
           echo "HISTORY r121_parent exact R118 released mana threshold done"
-      # R141_LEGACY_R118_R113_REMOVED
+      # R142_LEGACY_R118_R113_REMOVED
       - name: Restore exact previous historical source before copying the next frozen probe
         id: history_bootstrap
         if: always() && steps.history_setup.outcome == 'success'
@@ -4322,16 +4183,136 @@ jobs:
           echo "HISTORY r76_parent actual browser start"
           timeout -k 5s 300s python -u "$RUNNER_TEMP/r76-ui.py" --url http://127.0.0.1:3167/ --chromium "$CHROMIUM" --baseline --smooth
           echo "HISTORY r76_parent actual browser done"
+      # R142_LEGACY_R131_BEGIN
+      - name: Restore exact R131 preceding historical source and artifact
+        id: restore_r131_preceding
+        if: always() && steps.history_setup.outcome == 'success'
+        run: |
+          git checkout --detach '844cc98dcb15ba9f328c9f61c7b4ccfe51d5b2a1'
+          test "$(git rev-parse HEAD)" = '844cc98dcb15ba9f328c9f61c7b4ccfe51d5b2a1'
+          test "$(git rev-parse HEAD^{tree})" = 'd2b20f2d4c2d1dab0f438283ba06c84af5ec6ea1'
+          test "$(git rev-parse HEAD:scripts/verify-visible-enemy-tower-lock-browser.py)" = 'bf2bc3ae22289b9213fad268299884ebe5553529'
+          echo "R142 exact R131 preceding source and artifact ready"
+      - name: Exact r131_parent source and bounded production build
+        id: r131_parent_build
+        if: always() && steps.history_setup.outcome == 'success'
+        run: |
+          set -euo pipefail
+          cp scripts/verify-visible-enemy-tower-lock-browser.py "$RUNNER_TEMP/r131-ui.py"
+          git checkout --detach '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
+          test "$(git rev-parse HEAD^{tree})" = '8fc2785d3afed2f79d48386b19da468d129fef3f'
+          echo "HISTORY r131_parent build start"
+          timeout -k 5s 180s npm run build
+          echo "HISTORY r131_parent build done"
+      - name: Exact released R129 parent enemy tower lock and observed friendly melee controls
+        id: r131_parent
+        if: always() && steps.r131_parent_build.outcome == 'success'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '8af6f654e92e1c2bcbcc8265d0b6a547fa82b4fd'
+          test "$(git rev-parse HEAD^{tree})" = '8fc2785d3afed2f79d48386b19da468d129fef3f'
+          log="$RUNNER_TEMP/r131-parent-server.log"
+          port=3195
+          command -v ss
+          echo "isolated readiness preflight port=$port"; timeout 10s ss -ltnp "sport = :$port"
+          test -z "$(timeout 10s ss -H -ltn "sport = :$port")"
+          setsid node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$port" > "$log" 2>&1 &
+          server=$!
+          echo "isolated server spawned port=$port pid=$server"
+          cleanup() {
+            status=$?
+            trap - EXIT
+            echo "HISTORY r131_parent own server cleanup start pid=$server"
+            if test "${pgid:-}" = "$server"; then kill -TERM -- "-$server" 2>/dev/null || true; else kill -TERM "$server" 2>/dev/null || true; fi
+            for i in $(seq 1 30); do
+              if ! kill -0 "$server" 2>/dev/null; then break; fi
+              sleep 0.2
+            done
+            if kill -0 "$server" 2>/dev/null; then
+              echo "HISTORY r131_parent own server failed to stop; killing its isolated process group"
+              if test "${pgid:-}" = "$server"; then kill -KILL -- "-$server" 2>/dev/null || true; else kill -KILL "$server" 2>/dev/null || true; fi
+              cat "$log"
+              exit 1
+            fi
+            wait "$server" 2>/dev/null || true
+            for i in $(seq 1 30); do
+              remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+              test -z "$remaining" && break
+              sleep 0.2
+            done
+            remaining="$(timeout -k 5s 10s ss -H -ltn "sport = :$port")" || { echo "Port query failed"; exit 1; }
+            if test -n "$remaining"; then
+              echo "Unexpected lingering server on port $port"; timeout -k 5s 10s ss -ltnp "sport = :$port"; cat "$log"; exit 1
+            fi
+            echo "HISTORY r131_parent own server cleanup done"
+            if test "$status" -ne 0; then cat "$log"; fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+          echo "before bounded isolated PGID readiness pid=$server"
+          pgid=""
+          for i in $(seq 1 30); do
+            kill -0 "$server" 2>/dev/null || { echo "Spawned child exited before group readiness"; exit 1; }
+            pgid="$(timeout -k 5s 2s ps -o pgid= -p "$server" | tr -d ' ')"
+            echo "PGID observed attempt=$i pgid=$pgid expected=$server"
+            if test "$pgid" = "$server"; then break; fi
+            sleep 0.1
+          done
+          test "$pgid" = "$server"
+          echo "isolated server group port=$port; actual identity confirmed"
+          timeout -k 5s 10s ps -o pid,pgid,stat,comm -p "$server"
+          timeout -k 5s 10s cat "$log"
+          for i in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then cat "$log"; exit 1; fi
+            curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 5 -fsS "http://127.0.0.1:$port/" >/dev/null
+          timeout -k 5s 90s python -u - "$port" <<'PY'
+          import sys,os,urllib.request,urllib.parse,hashlib
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          port=int(sys.argv[1]);url=f"http://127.0.0.1:{port}"
+          class Scripts(HTMLParser):
+              def __init__(self): super().__init__();self.paths=[]
+              def handle_starttag(self,t,attrs):
+                  d=dict(attrs)
+                  if t=="script" and d.get("src","").startswith("/_next/static/"):self.paths.append(d["src"])
+          response=urllib.request.urlopen(url+"/",timeout=10).read().decode()
+          parser=Scripts();parser.feed(response);assert parser.paths,"no built client scripts served"
+          for path in parser.paths:
+              name=urllib.parse.unquote(urllib.parse.urlsplit(path).path).removeprefix("/_next/")
+              local=Path(".next")/name;assert local.is_file(),(path,local)
+              body=urllib.request.urlopen(urllib.request.Request(url+path,headers={"Accept-Encoding":"identity"}),timeout=10).read()
+              assert hashlib.sha256(body).digest()==hashlib.sha256(local.read_bytes()).digest(),("served asset is not current build",path)
+          with sync_playwright() as pl:
+              browser=pl.chromium.launch(executable_path=os.environ["CHROMIUM"],headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
+              page=browser.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+              page.goto(url,wait_until="networkidle",timeout=20000);page.wait_for_function("typeof window.__TRILANE_TEST__?.snapshot === 'function' && window.__TRILANE_TEST__.snapshot()===null",timeout=20000)
+              assert page.get_by_test_id("start-game").is_visible() and not errors,errors
+              browser.close()
+          print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
+          PY
+          echo "HISTORY r131_parent actual browser start"
+          timeout -k 5s 600s python -u "$RUNNER_TEMP/r131-ui.py" --url http://127.0.0.1:3195/ --chromium "$CHROMIUM" --baseline
+          timeout -k 5s 600s python -u "$RUNNER_TEMP/r131-ui.py" --url http://127.0.0.1:3195/ --chromium "$CHROMIUM" --baseline --smooth
+          echo "HISTORY r131_parent actual browser done"
+          echo "HISTORY r131_parent exact R129 released friendly melee start"
+          timeout -k 5s 600s python -u scripts/verify-observed-friendly-melee-browser.py --url http://127.0.0.1:3195/ --chromium "$CHROMIUM"
+          timeout -k 5s 600s python -u scripts/verify-observed-friendly-melee-browser.py --url http://127.0.0.1:3195/ --chromium "$CHROMIUM" --smooth
+          echo "HISTORY r131_parent exact R129 released friendly melee done"
+      # R142_LEGACY_R131_END
       - name: Require every exact historical browser baseline success
         if: always()
         env:
           PARITY_OUTCOME: '${{ steps.native_parity.outcome }}'
-          BUILD_OUTCOMES: '${{ steps.r135_parent_build.outcome }} ${{ steps.r129_parent_build.outcome }} ${{ steps.r121_parent_build.outcome }} ${{ steps.r89_parent_build.outcome }} ${{ steps.r88_parent_build.outcome }} ${{ steps.r87_parent_build.outcome }} ${{ steps.r86_parent_build.outcome }} ${{ steps.r85_parent_build.outcome }} ${{ steps.r84_parent_build.outcome }} ${{ steps.r83_parent_build.outcome }} ${{ steps.r82_parent_build.outcome }} ${{ steps.r81_parent_build.outcome }} ${{ steps.r80_parent_build.outcome }} ${{ steps.r78_parent_build.outcome }} ${{ steps.r77_parent_build.outcome }} ${{ steps.r76_parent_build.outcome }}'
-          HISTORY_OUTCOMES: '${{ steps.r135_parent.outcome }} ${{ steps.r129_parent.outcome }} ${{ steps.r121_parent.outcome }} ${{ steps.r89_parent.outcome }} ${{ steps.r88_parent.outcome }} ${{ steps.r87_parent.outcome }} ${{ steps.r86_parent.outcome }} ${{ steps.r85_parent.outcome }} ${{ steps.r84_parent.outcome }} ${{ steps.r83_parent.outcome }} ${{ steps.r82_parent.outcome }} ${{ steps.r81_parent.outcome }} ${{ steps.r80_parent.outcome }} ${{ steps.r78_parent.outcome }} ${{ steps.r77_parent.outcome }} ${{ steps.r76_parent.outcome }}'
+          BUILD_OUTCOMES: '${{ steps.r135_parent_build.outcome }} ${{ steps.r129_parent_build.outcome }} ${{ steps.r121_parent_build.outcome }} ${{ steps.r89_parent_build.outcome }} ${{ steps.r88_parent_build.outcome }} ${{ steps.r87_parent_build.outcome }} ${{ steps.r86_parent_build.outcome }} ${{ steps.r85_parent_build.outcome }} ${{ steps.r84_parent_build.outcome }} ${{ steps.r83_parent_build.outcome }} ${{ steps.r82_parent_build.outcome }} ${{ steps.r81_parent_build.outcome }} ${{ steps.r80_parent_build.outcome }} ${{ steps.r78_parent_build.outcome }} ${{ steps.r77_parent_build.outcome }} ${{ steps.r76_parent_build.outcome }} ${{ steps.r131_parent_build.outcome }}'
+          HISTORY_OUTCOMES: '${{ steps.r135_parent.outcome }} ${{ steps.r129_parent.outcome }} ${{ steps.r121_parent.outcome }} ${{ steps.r89_parent.outcome }} ${{ steps.r88_parent.outcome }} ${{ steps.r87_parent.outcome }} ${{ steps.r86_parent.outcome }} ${{ steps.r85_parent.outcome }} ${{ steps.r84_parent.outcome }} ${{ steps.r83_parent.outcome }} ${{ steps.r82_parent.outcome }} ${{ steps.r81_parent.outcome }} ${{ steps.r80_parent.outcome }} ${{ steps.r78_parent.outcome }} ${{ steps.r77_parent.outcome }} ${{ steps.r76_parent.outcome }} ${{ steps.r131_parent.outcome }}'
         run: |
           echo "PARITY_OUTCOME: $PARITY_OUTCOME"
           test "$PARITY_OUTCOME" = success
           echo "BUILD_OUTCOMES: $BUILD_OUTCOMES"
-          test "$BUILD_OUTCOMES" = 'success success success success success success success success success success success success success success success success'
+          test "$BUILD_OUTCOMES" = 'success success success success success success success success success success success success success success success success success'
           echo "HISTORY_OUTCOMES: $HISTORY_OUTCOMES"
-          test "$HISTORY_OUTCOMES" = 'success success success success success success success success success success success success success success success success'
+          test "$HISTORY_OUTCOMES" = 'success success success success success success success success success success success success success success success success success'

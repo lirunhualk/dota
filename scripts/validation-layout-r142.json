@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "reference_ci_commit": "8bf02c435db69f0a41c89d18859003f9797560f6",
-  "reference_released_commit": "23483add131e7d4eb241b1f13dd25be63d6cf137",
-  "original_workflow_sha256": "a0db47da65089cd47326ce684349884c3bf01cfa875aa357309f9066058f295c",
-  "approved_template_sha256": "7531adda1fa503540011cbb0acd3a90755acecc40b74088d25b73e3a512f8e9c",
-  "group_sha256": {
+  "released_ci_commit": "8bf02c435db69f0a41c89d18859003f9797560f6",
+  "released_commit": "23483add131e7d4eb241b1f13dd25be63d6cf137",
+  "released_workflow_sha256": "a0db47da65089cd47326ce684349884c3bf01cfa875aa357309f9066058f295c",
+  "approved_template_sha256": "f2b3faaab3f83db3df1006e7a7c7f608f9ccaec2d402da88edc7b821b043367f",
+  "historical_group_sha256": {
     "r131_parent": "fd45f79a9ce06c11848a126651066fcf15523de8324ea520973e9ef9e4933375",
     "r111_parent": "d4bcf908b4fc8327eb9a533e3eb03712e49bb327c4c21311d76a9504cda0fc94",
     "r106_parent": "807cc8d0552aeab4c0047f80cefdda045e2d5ab4dabc092c0273b7897c602d02",
@@ -37,7 +37,7 @@
     "r77_parent": "baabba761790ed5d57f51fd315f6b57077e519cbdf6ae4715b233e7389d5439b",
     "r76_parent": "b91ec94f5c341c82e289e149ceb1867887d2297eac7bdb8cda6b8ad52c2f53c4"
   },
-  "original_groups_by_job": {
+  "original_jobs": {
     "verify_candidate": [],
     "verify_candidate_legacy": [],
     "verify_history": [
@@ -76,15 +76,14 @@
       "r76_parent"
     ]
   },
-  "approved_groups_by_job": {
+  "approved_jobs": {
     "verify_candidate": [
-      "r111_parent"
-    ],
-    "verify_candidate_legacy": [
+      "r118_parent",
       "r113_parent"
     ],
+    "verify_candidate_legacy": [],
     "verify_history": [
-      "r131_parent",
+      "r111_parent",
       "r106_parent",
       "r104_parent",
       "r102_parent",
@@ -95,8 +94,7 @@
       "r93_parent",
       "r92_parent",
       "r91_parent",
-      "r90_parent",
-      "r118_parent"
+      "r90_parent"
     ],
     "verify_history_legacy": [
       "r135_parent",
@@ -114,10 +112,11 @@
       "r80_parent",
       "r78_parent",
       "r77_parent",
-      "r76_parent"
+      "r76_parent",
+      "r131_parent"
     ]
   },
-  "current_command_sha256_by_job": {
+  "current_command_sha256": {
     "verify_candidate": [
       "4db016aecc21580fc43e4d955e4f0c0e605c2f6d6e099ea45d0db29f7508ad72",
       "27b0ef65b2ab916684163967d4d10b7e542be78f9ebbee96bf9f4d23bbc4773e",
@@ -255,7 +254,7 @@
       "31a2061113e01d434790e63df1cb197b249289294023eea4b436a02731c3ebb9"
     ]
   },
-  "old_timeout_sha256_counts": {
+  "original_timeout_counts": {
     "000ec2bedc4c22c14ad5135855c7afeefd7e6fe4b61ba70f40e2783af9dcd83f": 1,
     "0278ef7036c16293babac4c2755f5851353091834fc54ccece17077cec36c10c": 1,
     "02bfb35ae0ac5ad87e10f9bccc41b1d95d3c1afdb6c24dc27863ce1ac6954979": 1,
@@ -523,5 +522,5 @@
     "fd83f81c19f5970a68c1b3624a00104ea6f3ebcb5010b9b4848684b3c06468ca": 1,
     "fe0a56b5eb5826224d41119987abc07c313ffd46bbd203510690890f309cd5e5": 1
   },
-  "additive_parity_sha256": "0299d3617f81bc3948c1d8b573834c039a4323a6ae6b39ea02cf4fc62d7926d6"
+  "current_parity_sha256": "34af1fc9ac1a59c49b551a66c133e4a788924e676b860a6dd7794fca9b825035"
 }
