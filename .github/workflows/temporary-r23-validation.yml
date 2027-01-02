@@ -1,4 +1,4 @@
-name: R143 actual parent ordinary attack profile audit
+name: R143 actual candidate ordinary attack profile
 on:
   push:
     branches:
@@ -13,14 +13,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          ref: '57a7f09f03070fc1bf3b690578e12c3fba1ebaba'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
-          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
-          test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
+          test "$(git rev-parse HEAD)" = '57a7f09f03070fc1bf3b690578e12c3fba1ebaba'
+          test "$(git rev-parse HEAD^{tree})" = 'cb0a4d61c39d3a88b0a24b651098584dc6c8f7bc'
+          test "$(git rev-parse HEAD^)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -59,7 +59,7 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact published parent
+      - name: Build exact candidate
         run: npm run build
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
@@ -149,90 +149,7 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r143-parent.py" <<'PY'
-          """R143 exact real basic ordinary attack profile, selection and in-game help."""
-          import argparse,json,math
-          from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          STATS={"guardian":(58,1.25),"ranger":(310,1.08),"arcanist":(285,1.35)}
-          def close(a,b):assert abs(a-b)<1e-7,(a,b)
-          def scenario(b,url,w,h,smooth,hero,baseline):
-              ctx=b.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1,has_touch=True);p=ctx.new_page();errors=[];p.on("pageerror",lambda x:errors.append(str(x)))
-              try:
-                  p.goto(url,wait_until="networkidle",timeout=20000)
-                  if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  p.get_by_test_id("hero-"+hero).tap()
-                  rng,interval=STATS[hero]
-                  def guide(loc,r,i):
-                      toggle=p.get_by_test_id("ability-guide-toggle-"+loc)
-                      if toggle.get_attribute("aria-expanded")!="true":toggle.tap()
-                      panel=p.get_by_test_id("ability-guide-"+loc);expect(panel).to_be_visible()
-                      for k in "QWER":expect(panel.get_by_test_id("ability-guide-row-"+k)).to_be_visible()
-                      if baseline:
-                          assert panel.get_by_test_id("ordinary-attack-profile").count()==0
-                          txt=panel.inner_text();assert "普攻射程" not in txt and "基础攻击间隔" not in txt,(loc,hero,txt)
-                      else:
-                          profile=panel.get_by_test_id("ordinary-attack-profile");expect(profile).to_be_visible()
-                          expect(profile).to_contain_text(str(r));expect(profile).to_contain_text(f"{i:.2f}")
-                      return panel.inner_text()
-                  selection=guide("menu",rng,interval)
-                  p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  p.get_by_test_id("pause-toggle").tap();expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
-                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
-                  s=snap();assert s["seed"]==20260728 and s["timeScale"]==.5 and not s["pointerLocked"];assert s["player"]["alive"]
-                  close(s["player"]["stats"]["attackRange"],rng);close(s["player"]["stats"]["attackInterval"],interval)
-                  cv=p.get_by_test_id("battle-canvas");assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
-                  def open_help():p.get_by_role("button",name="打开操作说明").tap();expect(p.get_by_role("dialog",name="战场操作")).to_be_visible()
-                  def close_help():p.get_by_role("button",name="返回游戏 Esc").tap();expect(p.get_by_role("dialog",name="战场操作")).to_have_count(0)
-                  def same(a,z):assert all(a[k]==z[k] for k in ("tick","player","order","timeScale"))
-                  open_help();help0=guide("help",rng,interval);close_help();same(s,snap())
-                  p.get_by_test_id("attack-move-toggle").tap()
-                  box=cv.bounding_box();center=(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
-                  assert cv.evaluate("(e,p)=>document.elementFromPoint(...p)===e",center);p.mouse.move(*center)
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().attackAim?.status==='ground'")
-                  g=snap()["attackAim"];assert g["target"] is None;close(g["bodyRange"],rng+25);close(g["centerRange"],rng+25)
-                  p.get_by_test_id("attack-move-toggle").tap();assert snap()["attackAim"] is None and snap()["order"]==s["order"]
-                  mm=p.get_by_test_id("minimap");m=mm.bounding_box();mappt=(m["x"]+math.floor(2080/3200*m["width"]+.5),m["y"]+math.floor(815/2200*m["height"]+.5))
-                  assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",mappt)
-                  if w==390:p.touchscreen.tap(*mappt)
-                  else:p.mouse.click(*mappt)
-                  p.wait_for_timeout(150)
-                  cam=snap()["camera"];pt=(box["x"]+2080-cam["x"]+box["width"]/2,box["y"]+815-cam["y"]+box["height"]/2)
-                  assert cv.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pt)
-                  p.mouse.move(*pt);expect(p.get_by_test_id("target-inspection")).to_contain_text("中路外塔")
-                  p.get_by_test_id("attack-move-toggle").tap();p.mouse.move(*pt)
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().attackAim?.status==='approach'")
-                  target=snap()["attackAim"];assert target["target"]["id"]=="tower-ember-mid-t1-20" and not target["preview"]["inRange"]
-                  close(target["preview"]["range"],rng);close(target["centerRange"],rng+25+target["target"]["radius"])
-                  if w==390:p.touchscreen.tap(*pt)
-                  else:p.mouse.click(*pt)
-                  assert snap()["order"]=={"type":"attack","targetId":"tower-ember-mid-t1-20"}
-                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"}
-                  assert snap()["player"]==s["player"] and snap()["tick"]==s["tick"]
-                  p.get_by_test_id("shop-toggle").tap();expect(p.get_by_test_id("shop-dialog")).to_be_visible();expect(p.get_by_test_id("shop-access-state")).to_have_attribute("data-status","in-range")
-                  effect=p.get_by_test_id("item-effect-swift_gloves").locator("[data-stat=attackInterval]")
-                  expect(effect).to_be_visible();close(float(effect.get_attribute("data-before")),interval);close(float(effect.get_attribute("data-after")),interval/1.22)
-                  before=snap();p.get_by_test_id("buy-swift_gloves").tap();after=snap()
-                  assert after["player"]["gold"]==before["player"]["gold"]-510 and after["player"]["inventory"]==["swift_gloves"] and after["tick"]==before["tick"]
-                  close(after["player"]["stats"]["attackInterval"],interval/1.22);close(after["player"]["stats"]["attackRange"],rng)
-                  assert all(before["player"]["stats"][k]==after["player"]["stats"][k] for k in before["player"]["stats"] if k!="attackInterval")
-                  p.get_by_test_id("shop-dialog").get_by_role("button",name="关闭 B / Esc").tap();expect(p.get_by_test_id("shop-dialog")).to_have_count(0)
-                  p.get_by_test_id("recenter-hero").tap()
-                  beforeHelp=snap();open_help();help1=guide("help",rng,interval/1.22);close_help();same(beforeHelp,snap())
-                  assert not errors,errors
-                  print("R143_RESULT "+json.dumps({"hero":hero,"viewport":[w,h],"smooth":smooth,"baseline":baseline,"seed":s["seed"],"tick":s["tick"],"profileBefore":s["player"]["stats"],"profileAfter":after["player"]["stats"],"ground":g,"target":target,"actualGloveCost":510,"actualInventory":after["player"]["inventory"],"selectionGuide":selection,"beforeHelp":help0,"afterHelp":help1,"realTowerOrderAndStop":True,"actualStatePreserved":True,"pageErrors":errors},ensure_ascii=False),flush=True)
-              finally:ctx.close()
-          def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
-              with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-                  try:
-                      for hero in STATS:
-                          for w,h in SIZES:scenario(b,a.url,w,h,a.smooth,hero,a.baseline)
-                  finally:b.close()
-          if __name__=="__main__":main()
-          PY
-          timeout 600s python -u "$RUNNER_TEMP/r143-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline
+          timeout 600s python -u scripts/verify-ordinary-attack-profile-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM"
   verify_smooth:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -240,14 +157,14 @@ jobs:
       - name: Checkout exact candidate (no workflow changes)
         uses: actions/checkout@v4
         with:
-          ref: '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
+          ref: '57a7f09f03070fc1bf3b690578e12c3fba1ebaba'
           persist-credentials: false
           fetch-depth: 22
       - name: Verify source identity
         run: |
-          test "$(git rev-parse HEAD)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
-          test "$(git rev-parse HEAD^{tree})" = '095d2e59a519657d3aaa7934352bebf55356ad5b'
-          test "$(git rev-parse HEAD^)" = '23483add131e7d4eb241b1f13dd25be63d6cf137'
+          test "$(git rev-parse HEAD)" = '57a7f09f03070fc1bf3b690578e12c3fba1ebaba'
+          test "$(git rev-parse HEAD^{tree})" = 'cb0a4d61c39d3a88b0a24b651098584dc6c8f7bc'
+          test "$(git rev-parse HEAD^)" = '32cd9b976b3b3ecf8d3ced02168b9970feb5241a'
           test "$(git rev-parse HEAD:package-lock.json)" = '9ffb2dd6ba4036bddf700c8017edb45ed1e11998'
           test -z "$(git status --porcelain)"
       - uses: actions/setup-node@v4
@@ -286,7 +203,7 @@ jobs:
               a.bring_to_front();a.wait_for_function("document.hasFocus()",polling=100,timeout=4000)
               ctx.close();browser.close()
           PY
-      - name: Build exact published parent
+      - name: Build exact candidate
         run: npm run build
       - name: Original both-viewport browser regression and targeted actual cues
         id: candidate_browser
@@ -376,87 +293,4 @@ jobs:
               browser.close()
           print(f"isolated current build port={port} assets={len(parser.paths)} actual menu bridge ready")
           PY
-          cat > "$RUNNER_TEMP/r143-parent.py" <<'PY'
-          """R143 exact real basic ordinary attack profile, selection and in-game help."""
-          import argparse,json,math
-          from playwright.sync_api import sync_playwright,expect
-          SIZES=[(1368,912),(1024,768),(390,844)]
-          STATS={"guardian":(58,1.25),"ranger":(310,1.08),"arcanist":(285,1.35)}
-          def close(a,b):assert abs(a-b)<1e-7,(a,b)
-          def scenario(b,url,w,h,smooth,hero,baseline):
-              ctx=b.new_context(viewport={"width":w,"height":h},device_scale_factor=2 if smooth else 1,has_touch=True);p=ctx.new_page();errors=[];p.on("pageerror",lambda x:errors.append(str(x)))
-              try:
-                  p.goto(url,wait_until="networkidle",timeout=20000)
-                  if smooth:p.get_by_test_id("display-quality-menu").tap();expect(p.get_by_test_id("display-quality-menu")).to_have_attribute("aria-pressed","true")
-                  p.get_by_test_id("hero-"+hero).tap()
-                  rng,interval=STATS[hero]
-                  def guide(loc,r,i):
-                      toggle=p.get_by_test_id("ability-guide-toggle-"+loc)
-                      if toggle.get_attribute("aria-expanded")!="true":toggle.tap()
-                      panel=p.get_by_test_id("ability-guide-"+loc);expect(panel).to_be_visible()
-                      for k in "QWER":expect(panel.get_by_test_id("ability-guide-row-"+k)).to_be_visible()
-                      if baseline:
-                          assert panel.get_by_test_id("ordinary-attack-profile").count()==0
-                          txt=panel.inner_text();assert "普攻射程" not in txt and "基础攻击间隔" not in txt,(loc,hero,txt)
-                      else:
-                          profile=panel.get_by_test_id("ordinary-attack-profile");expect(profile).to_be_visible()
-                          expect(profile).to_contain_text(str(r));expect(profile).to_contain_text(f"{i:.2f}")
-                      return panel.inner_text()
-                  selection=guide("menu",rng,interval)
-                  p.get_by_test_id("start-game").tap();p.wait_for_function("window.__TRILANE_TEST__.snapshot()?.player")
-                  p.get_by_test_id("pause-toggle").tap();expect(p.get_by_test_id("pause-toggle")).to_contain_text("继续")
-                  def snap():return p.evaluate("window.__TRILANE_TEST__.snapshot()")
-                  s=snap();assert s["seed"]==20260728 and s["timeScale"]==.5 and not s["pointerLocked"];assert s["player"]["alive"]
-                  close(s["player"]["stats"]["attackRange"],rng);close(s["player"]["stats"]["attackInterval"],interval)
-                  cv=p.get_by_test_id("battle-canvas");assert cv.evaluate("(e,d)=>e.width===Math.round(e.getBoundingClientRect().width*d)",1.35 if smooth else 1)
-                  def open_help():p.get_by_role("button",name="打开操作说明").tap();expect(p.get_by_role("dialog",name="战场操作")).to_be_visible()
-                  def close_help():p.get_by_role("button",name="返回游戏 Esc").tap();expect(p.get_by_role("dialog",name="战场操作")).to_have_count(0)
-                  def same(a,z):assert all(a[k]==z[k] for k in ("tick","player","order","timeScale"))
-                  open_help();help0=guide("help",rng,interval);close_help();same(s,snap())
-                  p.get_by_test_id("attack-move-toggle").tap()
-                  box=cv.bounding_box();center=(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
-                  assert cv.evaluate("(e,p)=>document.elementFromPoint(...p)===e",center);p.mouse.move(*center)
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().attackAim?.status==='ground'")
-                  g=snap()["attackAim"];assert g["target"] is None;close(g["bodyRange"],rng+25);close(g["centerRange"],rng+25)
-                  p.get_by_test_id("attack-move-toggle").tap();assert snap()["attackAim"] is None and snap()["order"]==s["order"]
-                  mm=p.get_by_test_id("minimap");m=mm.bounding_box();mappt=(m["x"]+math.floor(2080/3200*m["width"]+.5),m["y"]+math.floor(815/2200*m["height"]+.5))
-                  assert mm.evaluate("(e,p)=>document.elementFromPoint(...p)===e",mappt)
-                  if w==390:p.touchscreen.tap(*mappt)
-                  else:p.mouse.click(*mappt)
-                  p.wait_for_timeout(150)
-                  cam=snap()["camera"];pt=(box["x"]+2080-cam["x"]+box["width"]/2,box["y"]+815-cam["y"]+box["height"]/2)
-                  assert cv.evaluate("(e,p)=>document.elementFromPoint(...p)===e",pt)
-                  p.mouse.move(*pt);expect(p.get_by_test_id("target-inspection")).to_contain_text("中路外塔")
-                  p.get_by_test_id("attack-move-toggle").tap();p.mouse.move(*pt)
-                  p.wait_for_function("window.__TRILANE_TEST__.snapshot().attackAim?.status==='approach'")
-                  target=snap()["attackAim"];assert target["target"]["id"]=="tower-ember-mid-t1-20" and not target["preview"]["inRange"]
-                  close(target["preview"]["range"],rng);close(target["centerRange"],rng+25+target["target"]["radius"])
-                  if w==390:p.touchscreen.tap(*pt)
-                  else:p.mouse.click(*pt)
-                  assert snap()["order"]=={"type":"attack","targetId":"tower-ember-mid-t1-20"}
-                  p.get_by_test_id("stop-command").tap();assert snap()["order"]=={"type":"idle"}
-                  assert snap()["player"]==s["player"] and snap()["tick"]==s["tick"]
-                  p.get_by_test_id("shop-toggle").tap();expect(p.get_by_test_id("shop-dialog")).to_be_visible();expect(p.get_by_test_id("shop-access-state")).to_have_attribute("data-status","in-range")
-                  effect=p.get_by_test_id("item-effect-swift_gloves").locator("[data-stat=attackInterval]")
-                  expect(effect).to_be_visible();close(float(effect.get_attribute("data-before")),interval);close(float(effect.get_attribute("data-after")),interval/1.22)
-                  before=snap();p.get_by_test_id("buy-swift_gloves").tap();after=snap()
-                  assert after["player"]["gold"]==before["player"]["gold"]-510 and after["player"]["inventory"]==["swift_gloves"] and after["tick"]==before["tick"]
-                  close(after["player"]["stats"]["attackInterval"],interval/1.22);close(after["player"]["stats"]["attackRange"],rng)
-                  assert all(before["player"]["stats"][k]==after["player"]["stats"][k] for k in before["player"]["stats"] if k!="attackInterval")
-                  p.get_by_test_id("shop-dialog").get_by_role("button",name="关闭 B / Esc").tap();expect(p.get_by_test_id("shop-dialog")).to_have_count(0)
-                  p.get_by_test_id("recenter-hero").tap()
-                  beforeHelp=snap();open_help();help1=guide("help",rng,interval/1.22);close_help();same(beforeHelp,snap())
-                  assert not errors,errors
-                  print("R143_RESULT "+json.dumps({"hero":hero,"viewport":[w,h],"smooth":smooth,"baseline":baseline,"seed":s["seed"],"tick":s["tick"],"profileBefore":s["player"]["stats"],"profileAfter":after["player"]["stats"],"ground":g,"target":target,"actualGloveCost":510,"actualInventory":after["player"]["inventory"],"selectionGuide":selection,"beforeHelp":help0,"afterHelp":help1,"realTowerOrderAndStop":True,"actualStatePreserved":True,"pageErrors":errors},ensure_ascii=False),flush=True)
-              finally:ctx.close()
-          def main():
-              p=argparse.ArgumentParser();p.add_argument("--url",required=True);p.add_argument("--chromium",required=True);p.add_argument("--baseline",action="store_true");p.add_argument("--smooth",action="store_true");a=p.parse_args()
-              with sync_playwright() as pl:
-                  b=pl.chromium.launch(executable_path=a.chromium,headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
-                  try:
-                      for hero in STATS:
-                          for w,h in SIZES:scenario(b,a.url,w,h,a.smooth,hero,a.baseline)
-                  finally:b.close()
-          if __name__=="__main__":main()
-          PY
-          timeout 600s python -u "$RUNNER_TEMP/r143-parent.py" --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --baseline --smooth
+          timeout 600s python -u scripts/verify-ordinary-attack-profile-browser.py --url http://127.0.0.1:3165/ --chromium "$CHROMIUM" --smooth
