@@ -2126,6 +2126,7 @@ export function MobaGame() {
   const lockedAttack=aiming===null&&inspection?.source==="hover"?currentLockedAttack(state):null;
   const attackFocus=playerAttackFocus(state);
   const commandReadout=playerCommandReadout(state,attackFocus);
+  const commandMoveStunned=commandReadout.order==="move"&&heroStunRemaining(player)>0;
   const focusAutomatic=attackFocus!==null&&attackFocus.mode!=="attack";
   const shopStatus=shopOpen?previewPlayerShop(state):null;
   const upcomingWave=nextWavePreview(state);
@@ -2390,11 +2391,11 @@ export function MobaGame() {
               </div>
               <div className="player-command-status" data-testid="player-command-status"
                 data-order={commandReadout.order} data-phase={commandReadout.phase}
-                aria-label={`当前实际指令：${commandReadout.label}`}
+                aria-label={commandMoveStunned?"当前实际指令：普通移动；眩晕中，暂不能移动":`当前实际指令：${commandReadout.label}`}
                 title="当前实际指令；不随待确认瞄准变化"
                 onPointerDown={event=>{if(event.pointerType==="touch")event.preventDefault();}}
                 onClick={event=>event.stopPropagation()}>
-                <span aria-hidden="true">指令</span><strong>{commandReadout.label}</strong>
+                <span aria-hidden="true">指令</span><strong>{commandMoveStunned?"移动·眩晕":commandReadout.label}</strong>
               </div>
             </div>
           </section>
